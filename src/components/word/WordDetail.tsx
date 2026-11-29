@@ -177,10 +177,17 @@ export function WordDetail({
     if (phaseId && onboardingState.learningPath) {
       const matched = resolveActivePhase(onboardingState.learningPath, phaseId);
       if (matched) {
+        const shouldKeepCategoryLock =
+          categoryLock && matched.categoryIds.includes(word.category);
+        if (!shouldKeepCategoryLock && categoryLock) {
+          setCategoryLock(false);
+        }
         setSelectedLevel(matched.wordLevel);
         updateVocabStudyState({
           activePhaseId: matched.id,
           studyModeLevel: matched.wordLevel,
+          categoryLocked: shouldKeepCategoryLock,
+          lockedCategoryId: shouldKeepCategoryLock ? word.category : undefined,
           lastWordId: word.id,
         });
         return;

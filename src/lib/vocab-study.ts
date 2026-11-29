@@ -180,11 +180,19 @@ export function getWordsForStudyContext(
 
   if (activePhase) {
     const phaseCats = new Set(activePhase.categoryIds);
+    const effectiveLockedCategory =
+      categoryLocked &&
+      lockedCategoryId &&
+      lockedCategoryId !== 'all' &&
+      phaseCats.has(lockedCategoryId)
+        ? lockedCategoryId
+        : null;
+
     filtered = words.filter((w) => {
       if (!phaseCats.has(w.category)) return false;
       if (w.level !== activePhase.wordLevel) return false;
-      if (categoryLocked && lockedCategoryId && lockedCategoryId !== 'all') {
-        return w.category === lockedCategoryId;
+      if (effectiveLockedCategory) {
+        return w.category === effectiveLockedCategory;
       }
       return true;
     });
@@ -368,15 +376,23 @@ export function getResumeRecommendation(params: {
       learningPath?.currentLevel ||
       'essential';
 
-  const effectiveCategoryLocked = Boolean(
+  const rawCategoryLocked = Boolean(
     studyState?.categoryLocked ?? lastEntry?.categoryLocked
   );
-  const effectiveCategory: CategoryId | undefined = effectiveCategoryLocked
+  const candidateCategory: CategoryId | undefined = rawCategoryLocked
     ? studyState?.lockedCategoryId ||
       (lastEntry?.categoryId && lastEntry.categoryId !== 'all'
         ? lastEntry.categoryId
         : undefined)
     : undefined;
+
+  // Drop a stale category lock when it does not belong to the active learning phase
+  const effectiveCategory: CategoryId | undefined =
+    candidateCategory &&
+    (!activePhase || activePhase.categoryIds.includes(candidateCategory))
+      ? candidateCategory
+      : undefined;
+  const effectiveCategoryLocked = Boolean(effectiveCategory);
 
   const contextWords = getWordsForStudyContext(words, {
     studyModeLevel: effectiveModeLevel,

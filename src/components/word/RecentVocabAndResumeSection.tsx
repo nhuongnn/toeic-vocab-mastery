@@ -162,7 +162,13 @@ export function RecentVocabAndResumeSection({
   const handleSelectPhaseShortcut = (phaseId: string) => {
     setSelectedPathPhaseFilter(phaseId);
     if (phaseId !== 'all') {
-      updateVocabStudyState({ activePhaseId: phaseId });
+      const matched = learningPath?.phases.find((p) => p.id === phaseId);
+      updateVocabStudyState({
+        activePhaseId: phaseId,
+        ...(matched ? { studyModeLevel: matched.wordLevel } : {}),
+        categoryLocked: false,
+        lockedCategoryId: undefined,
+      });
       onSelectPhase?.(phaseId);
     } else {
       updateVocabStudyState({ activePhaseId: undefined });

@@ -7,6 +7,7 @@ import {
   mergeVocabStudyState,
   getWordsForLearningPhase,
   getPhaseProgress,
+  getWordsForStudyContext,
   filterRecentVocabEntries,
   getResumeRecommendation,
   buildWordStudyUrl,
@@ -308,5 +309,62 @@ describe('Recent Vocabulary History, Learning Path Resume & Cross-Device Sync', 
       resume.nextWordUrl,
       buildWordStudyUrl('w-dining-1', { level: 'essential', phaseId: 'phase-1-foundation' })
     );
+  });
+
+  it('ignores stale categoryLocked from outside the active phase so resume nextWord is still found', () => {
+    const resume = getResumeRecommendation({
+      words: sampleWords,
+      wordsById: sampleWordsById,
+      cards: {},
+      recentHistory: [
+        {
+          wordId: 'w-finance-1',
+          viewedAt: '2026-11-29T10:00:00.000Z',
+          studyModeLevel: 'intermediate',
+          categoryId: 'finance',
+          categoryLocked: true,
+        },
+      ],
+      studyState: {
+        lastWordId: 'w-finance-1',
+        lastStudiedAt: '2026-11-29T10:00:00.000Z',
+        studyModeLevel: 'essential',
+        categoryLocked: true,
+        lockedCategoryId: 'finance',
+        activePhaseId: 'phase-1-foundation',
+        updatedAt: '2026-11-29T10:00:00.000Z',
+      },
+      learningPath: sampleLearningPath,
+      preferLearningPath: true,
+    });
+
+    assert.strictEqual(resume.lastWord?.id, 'w-finance-1');
+    assert.strictEqual(resume.activePhase?.id, 'phase-1-foundation');
+    assert.strictEqual(resume.effectiveCategory, undefined);
+    assert.strictEqual(resume.contextWordsCount, 3);
+    assert.strictEqual(resume.nextWord?.id, 'w-office-1');
+    assert.strictEqual(
+      resume.nextWordUrl,
+      buildWordStudyUrl('w-office-1', { level: 'essential', phaseId: 'phase-1-foundation' })
+    );
+
+    // Valid category lock inside active phase still narrows words as expected
+    const diningOnly = getWordsForStudyContext(sampleWords, {
+      activePhase: sampleLearningPath.phases[0],
+      categoryLocked: true,
+      lockedCategoryId: 'dining',
+    });
+    assert.deepStrictEqual(
+      diningOnly.map((w) => w.id),
+      ['w-dining-1']
+    );
+
+    // Stale category lock outside active phase is ignored
+    const phaseWithStaleLock = getWordsForStudyContext(sampleWords, {
+      activePhase: sampleLearningPath.phases[0],
+      categoryLocked: true,
+      lockedCategoryId: 'finance',
+    });
+    assert.strictEqual(phaseWithStaleLock.length, 3);
   });
 });

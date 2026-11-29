@@ -1,22 +1,5 @@
 import { NextResponse } from 'next/server';
-import {
-  isGeminiConfigured,
-  getGeminiModel,
-  generateContentGemini,
-} from '@/lib/ai/gemini-provider';
-import {
-  isCloudflareChatConfigured,
-  getCloudflareChatModel,
-  generateContentCloudflare,
-} from '@/lib/ai/cloudflare-provider';
-import {
-  canUseProvider,
-  checkUserAIQuota,
-  recordUserAIUsage,
-} from '@/lib/ai/system-ai-settings';
-import { allVocabularyWords, getWordById } from '@/data/vocabulary';
-import { getBaseFormInfo } from '@/lib/dictionary';
-import { translateViaMyMemory } from '@/lib/translate-server';
+import { checkUserAIQuota } from '@/lib/ai/system-ai-settings';
 import { VocabularyWord } from '@/types/vocabulary';
 import {
   buildLocalSynonymComparison,
@@ -24,6 +7,12 @@ import {
   RawSynonymComparisonPayload,
   SynonymComparisonData,
 } from '@/lib/mind-map/synonymComparison';
+import {
+  fetchDictionaryHintVi,
+  findVocabWord,
+  formatWordContextForPrompt,
+  runMindMapJsonAI,
+} from '@/lib/mind-map/serverInsightHelpers';
 
 interface RequestBody {
   mainWord: string;
@@ -35,83 +24,6 @@ interface RequestBody {
   userId?: string;
   userEmail?: string;
   guestId?: string;
-}
-
-function safeParseJsonObject<T>(str: string): T | null {
-  try {
-    let clean = str.trim();
-    if (clean.startsWith('```json')) {
-      clean = clean.replace(/^```json\s*/, '').replace(/```\s*$/, '').trim();
-    } else if (clean.startsWith('```')) {
-      clean = clean.replace(/^```\s*/, '').replace(/```\s*$/, '').trim();
-    }
-    const match = clean.match(/\{[\s\S]*\}/);
-    if (match) {
-      clean = match[0];
-    }
-    return JSON.parse(clean) as T;
-  } catch {
-    return null;
-  }
-}
-
-function findVocabWord(wordText: string, wordId?: string): VocabularyWord | undefined {
-  if (wordId) {
-    const byId = getWordById(wordId);
-    if (byId) return byId;
-  }
-  const rawLower = wordText.trim().toLowerCase();
-  const baseLower = getBaseFormInfo(wordText).baseForm.trim().toLowerCase();
-  return allVocabularyWords.find((w) => {
-    const wl = w.word.toLowerCase();
-    return wl === rawLower || wl === baseLower;
-  });
-}
-
-function formatWordContextForPrompt(label: string, w: VocabularyWord): string {
-  return `${label} ("${w.word}", ${w.partOfSpeech.join('/')}):
-- Core Concept: ${w.deepMeaning.coreConcept}
-- Spatial Context: ${w.deepMeaning.spatialContext}
-- Temporal Context: ${w.deepMeaning.temporalContext}
-- Nuance: ${w.deepMeaning.emotionalTone} | Formality: ${w.deepMeaning.formalityLevel} | Connotation: ${w.deepMeaning.connotation}
-- Native Mindset: ${w.nativeMindset.howNativesThink} (Mental image: ${w.nativeMindset.mentalImage})
-- When to use: ${w.nativeMindset.whenToUse}
-- When NOT to use: ${w.nativeMindset.whenNotToUse}
-- Collocations: ${w.examples.collocations.slice(0, 4).join(', ')}`;
-}
-
-async function fetchDictionaryHint(term: string): Promise<{
-  definition?: string;
-  example?: string;
-  partOfSpeech?: string;
-}> {
-  const clean = term.trim().toLowerCase();
-  if (!clean || clean.split(/\s+/).length > 2) return {};
-  try {
-    const res = await fetch(
-      `https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(clean)}`,
-      { next: { revalidate: 86400 } }
-    );
-    if (!res.ok) return {};
-    const data = await res.json();
-    if (!Array.isArray(data) || data.length === 0) return {};
-    const meanings = Array.isArray(data[0]?.meanings) ? data[0].meanings : [];
-    for (const m of meanings) {
-      const defs = Array.isArray(m.definitions) ? m.definitions : [];
-      for (const d of defs) {
-        if (d.definition) {
-          return {
-            definition: d.definition,
-            example: d.example,
-            partOfSpeech: m.partOfSpeech,
-          };
-        }
-      }
-    }
-  } catch {
-    // ignore external dictionary errors
-  }
-  return {};
 }
 
 async function generateSmartComparisonFallback(params: {
@@ -138,13 +50,9 @@ async function generateSmartComparisonFallback(params: {
   let synDefVi = params.synonymNote?.trim() || '';
   let synExample = '';
   if (!params.synonymWordObj) {
-    const dict = await fetchDictionaryHint(params.synonymWord);
-    if (dict.definition && !synDefVi) {
-      try {
-        synDefVi = await translateViaMyMemory(dict.definition, 'en', 'vi');
-      } catch {
-        synDefVi = dict.definition;
-      }
+    const dict = await fetchDictionaryHintVi(params.synonymWord);
+    if (dict.definitionVi && !synDefVi) {
+      synDefVi = dict.definitionVi;
     }
     if (dict.example) {
       synExample = dict.example;
@@ -296,91 +204,35 @@ Output strictly a single valid JSON object matching this exact schema:
 }
 Do NOT include markdown fences, backticks, or extra text outside the JSON object.`;
 
-    const isValidPayload = (p: RawSynonymComparisonPayload | null): p is RawSynonymComparisonPayload =>
-      Boolean(p && p.basicDefinition && p.nativeMindset && p.nuance && p.usageContext);
+    const aiResult = await runMindMapJsonAI<RawSynonymComparisonPayload>({
+      prompt,
+      cloudflareSystemPrompt:
+        'You are an expert English-Vietnamese lexicographer. Output strictly a valid raw JSON object.',
+      isValid: (p): p is RawSynonymComparisonPayload =>
+        Boolean(p && p.basicDefinition && p.nativeMindset && p.nuance && p.usageContext),
+      logPrefix: 'MindMap CompareSynonym',
+      userId: effectiveUserId,
+      userEmail: effectiveEmail,
+      guestId: effectiveGuestId,
+    });
 
-    const callGemini = async (): Promise<SynonymComparisonData | null> => {
-      if (!canUseProvider('gemini') || !isGeminiConfigured()) return null;
-      try {
-        const rawText = await generateContentGemini({
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          config: {
-            temperature: 0.35,
-            responseMimeType: 'application/json',
-          },
-        });
-        const parsed = safeParseJsonObject<RawSynonymComparisonPayload>(rawText);
-        if (isValidPayload(parsed)) {
-          recordUserAIUsage({
-            userId: effectiveUserId,
-            userEmail: effectiveEmail,
-            guestId: effectiveGuestId,
-            provider: 'gemini',
-          });
-          return normalizeSynonymComparisonPayload(parsed, {
-            mainWord: cleanMain,
-            synonymWord: cleanSyn,
-            fallback: localFallback,
-            provider: 'gemini',
-            model: getGeminiModel(),
-          });
-        }
-      } catch (err) {
-        console.warn('[MindMap CompareSynonym] Gemini call failed:', err);
-      }
-      return null;
-    };
-
-    const callCloudflare = async (): Promise<SynonymComparisonData | null> => {
-      if (!canUseProvider('cloudflare') || !isCloudflareChatConfigured()) return null;
-      try {
-        const rawText = await generateContentCloudflare(
-          [{ role: 'user', content: prompt }],
-          'You are an expert English-Vietnamese lexicographer. Output strictly a valid raw JSON object.',
-          { maxTokens: 1400, timeoutMs: 30000 }
-        );
-        const parsed = safeParseJsonObject<RawSynonymComparisonPayload>(rawText);
-        if (isValidPayload(parsed)) {
-          recordUserAIUsage({
-            userId: effectiveUserId,
-            userEmail: effectiveEmail,
-            guestId: effectiveGuestId,
-            provider: 'cloudflare',
-          });
-          return normalizeSynonymComparisonPayload(parsed, {
-            mainWord: cleanMain,
-            synonymWord: cleanSyn,
-            fallback: localFallback,
-            provider: 'cloudflare',
-            model: getCloudflareChatModel(),
-          });
-        }
-      } catch (err) {
-        console.warn('[MindMap CompareSynonym] Cloudflare call failed:', err);
-      }
-      return null;
-    };
-
-    const geminiResult = await callGemini();
-    if (geminiResult) {
-      return NextResponse.json({
-        success: true,
-        comparison: geminiResult,
-        provider: 'gemini',
-        model: geminiResult.model,
-        isFallback: false,
+    if (aiResult) {
+      const normalized = normalizeSynonymComparisonPayload(aiResult.payload, {
+        mainWord: cleanMain,
+        synonymWord: cleanSyn,
+        fallback: localFallback,
+        provider: aiResult.provider,
+        model: aiResult.model,
       });
-    }
-
-    const cfResult = await callCloudflare();
-    if (cfResult) {
       return NextResponse.json({
         success: true,
-        comparison: cfResult,
-        provider: 'cloudflare',
-        model: cfResult.model,
-        isFallback: true,
-        fallbackReason: 'Đã tự động chuyển sang mô hình Cloudflare Workers AI dự phòng.',
+        comparison: normalized,
+        provider: aiResult.provider,
+        model: aiResult.model,
+        isFallback: aiResult.provider === 'cloudflare',
+        ...(aiResult.provider === 'cloudflare'
+          ? { fallbackReason: 'Đã tự động chuyển sang mô hình Cloudflare Workers AI dự phòng.' }
+          : {}),
       });
     }
 

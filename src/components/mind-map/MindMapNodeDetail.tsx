@@ -20,12 +20,14 @@ import { SRSCard } from '@/types/progress';
 import { MindMapGraph, MindMapNode, NODE_TYPE_LABELS } from '@/lib/mind-map/types';
 import { extractMindMapLookupTerms } from '@/lib/mind-map/lookup';
 import { resolveSynonymComparisonTarget } from '@/lib/mind-map/synonymComparison';
+import { resolveRelatedWordTarget } from '@/lib/mind-map/relatedWordAnalysis';
 import { getWordById } from '@/data/vocabulary';
 import { categories } from '@/data/categories';
 import { useSpeech } from '@/hooks/useSpeech';
 import { useProgress } from '@/contexts/ProgressContext';
 import { DictionaryLinks } from '@/components/word/DictionaryLinks';
 import { SynonymComparisonCard } from '@/components/mind-map/SynonymComparisonCard';
+import { RelatedWordDetailCard } from '@/components/mind-map/RelatedWordDetailCard';
 
 interface MindMapNodeDetailProps {
   node: MindMapNode | null;
@@ -71,11 +73,13 @@ export function MindMapNodeDetail({
     : [];
 
   const synonymTarget = resolveSynonymComparisonTarget(node, graph);
-  const mainWordObj = synonymTarget?.mainNode.wordId
-    ? getWordById(synonymTarget.mainNode.wordId)
+  const relatedTarget = resolveRelatedWordTarget(node, graph);
+  const activeMainNode = synonymTarget?.mainNode ?? relatedTarget?.mainNode;
+  const mainWordObj = activeMainNode?.wordId
+    ? getWordById(activeMainNode.wordId)
     : undefined;
-  const mainConceptFallback =
-    synonymTarget?.mainNode.meta?.coreConcept || mainContext;
+  const mainConceptFallback = activeMainNode?.meta?.coreConcept || mainContext;
+  const hasRichInsightCard = Boolean(synonymTarget || relatedTarget);
 
   const synCount = word?.synonyms?.length ?? 0;
   const antCount = word?.antonyms?.length ?? 0;
@@ -105,7 +109,7 @@ export function MindMapNodeDetail({
   return (
     <aside
       className={`w-full shrink-0 rounded-2xl bg-slate-900/95 backdrop-blur-md border border-slate-800 shadow-2xl p-4 sm:p-5 space-y-4 overflow-y-auto lg:max-h-full ${
-        synonymTarget
+        hasRichInsightCard
           ? 'lg:w-[430px] xl:w-[460px] max-h-[60vh]'
           : 'lg:w-88 max-h-[55vh]'
       }`}
@@ -225,6 +229,19 @@ export function MindMapNodeDetail({
           synonymWordObj={word}
           mainConceptFallback={mainConceptFallback}
           synonymNoteFallback={node.meta?.coreConcept}
+        />
+      )}
+
+      {/* Related Word Analysis with Main Word */}
+      {relatedTarget && (
+        <RelatedWordDetailCard
+          key={`${relatedTarget.mainWord.toLowerCase()}::${relatedTarget.relatedWord.toLowerCase()}`}
+          mainWord={relatedTarget.mainWord}
+          relatedWord={relatedTarget.relatedWord}
+          mainWordObj={mainWordObj}
+          relatedWordObj={word}
+          mainConceptFallback={mainConceptFallback}
+          relatedNoteFallback={node.meta?.coreConcept}
         />
       )}
 

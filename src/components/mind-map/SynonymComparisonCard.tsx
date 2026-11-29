@@ -3,11 +3,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   ArrowLeftRight,
-  BookOpen,
-  Brain,
-  Clock,
-  Sparkles,
-  MessageSquareText,
   RefreshCw,
   Loader2,
   Maximize2,
@@ -24,6 +19,11 @@ import {
   SynonymComparisonAxis,
   SynonymComparisonData,
 } from '@/lib/mind-map/synonymComparison';
+import {
+  getInsightProviderLabel,
+  InsightAxisKey,
+  MIND_MAP_INSIGHT_AXES,
+} from './insightUiShared';
 
 interface SynonymComparisonCardProps {
   mainWord: string;
@@ -34,73 +34,13 @@ interface SynonymComparisonCardProps {
   synonymNoteFallback?: string;
 }
 
-type AxisKey =
-  | 'basicDefinition'
-  | 'nativeMindset'
-  | 'spatialTemporal'
-  | 'nuance'
-  | 'usageContext';
-
-interface AxisConfig {
-  key: AxisKey;
-  title: string;
-  icon: React.ComponentType<{ className?: string }>;
-  accentClass: string;
-  bgClass: string;
-}
-
-const COMPARISON_AXES: AxisConfig[] = [
-  {
-    key: 'basicDefinition',
-    title: 'Định nghĩa cơ bản',
-    icon: BookOpen,
-    accentClass: 'text-indigo-400',
-    bgClass: 'border-indigo-500/20 bg-indigo-500/5',
-  },
-  {
-    key: 'nativeMindset',
-    title: 'Tư duy người bản xứ',
-    icon: Brain,
-    accentClass: 'text-purple-400',
-    bgClass: 'border-purple-500/20 bg-purple-500/5',
-  },
-  {
-    key: 'spatialTemporal',
-    title: 'Không gian & Thời gian',
-    icon: Clock,
-    accentClass: 'text-cyan-400',
-    bgClass: 'border-cyan-500/20 bg-cyan-500/5',
-  },
-  {
-    key: 'nuance',
-    title: 'Sắc thái',
-    icon: Sparkles,
-    accentClass: 'text-amber-400',
-    bgClass: 'border-amber-500/20 bg-amber-500/5',
-  },
-  {
-    key: 'usageContext',
-    title: 'Ngữ cảnh được dùng',
-    icon: MessageSquareText,
-    accentClass: 'text-emerald-400',
-    bgClass: 'border-emerald-500/20 bg-emerald-500/5',
-  },
+const SYNONYM_AXIS_ORDER: InsightAxisKey[] = [
+  'basicDefinition',
+  'nativeMindset',
+  'spatialTemporal',
+  'nuance',
+  'usageContext',
 ];
-
-function getProviderLabel(provider?: SynonymComparisonData['provider']): string | null {
-  switch (provider) {
-    case 'gemini':
-      return 'Gemini AI';
-    case 'cloudflare':
-      return 'Cloudflare AI';
-    case 'vocabulary-data':
-      return 'Kho từ vựng';
-    case 'fallback':
-      return 'Từ điển cục bộ';
-    default:
-      return null;
-  }
-}
 
 function AxisComparisonRows({
   axis,
@@ -291,24 +231,27 @@ export function SynonymComparisonCard({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isExpandedModal]);
 
-  const providerLabel = getProviderLabel(comparison.provider);
+  const providerLabel = getInsightProviderLabel(comparison.provider);
 
   const renderAxes = (sideBySide: boolean) => (
     <div className="space-y-2.5">
-      {COMPARISON_AXES.map(({ key, title, icon: Icon, accentClass, bgClass }) => (
-        <div key={key} className={`p-3 rounded-xl border space-y-2 ${bgClass}`}>
-          <div className={`flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider ${accentClass}`}>
-            <Icon className="w-3.5 h-3.5 shrink-0" />
-            <span>{title}</span>
+      {SYNONYM_AXIS_ORDER.map((key) => {
+        const { title, icon: Icon, accentClass, bgClass } = MIND_MAP_INSIGHT_AXES[key];
+        return (
+          <div key={key} className={`p-3 rounded-xl border space-y-2 ${bgClass}`}>
+            <div className={`flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider ${accentClass}`}>
+              <Icon className="w-3.5 h-3.5 shrink-0" />
+              <span>{title}</span>
+            </div>
+            <AxisComparisonRows
+              axis={comparison[key]}
+              mainWord={comparison.mainWord}
+              synonymWord={comparison.synonymWord}
+              sideBySide={sideBySide}
+            />
           </div>
-          <AxisComparisonRows
-            axis={comparison[key]}
-            mainWord={comparison.mainWord}
-            synonymWord={comparison.synonymWord}
-            sideBySide={sideBySide}
-          />
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 

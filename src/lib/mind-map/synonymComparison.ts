@@ -1,5 +1,15 @@
 import { VocabularyWord } from '@/types/vocabulary';
-import { extractMindMapLookupTerms } from './lookup';
+import {
+  cleanInsightText,
+  formatFormalityVi,
+  formatWordNativeMindset,
+  formatWordNuanceSummary,
+  formatWordSpatialTemporal,
+  formatWordUsageSummary,
+  getCachedMindMapInsight,
+  resolveLinkedMainNode,
+  saveCachedMindMapInsight,
+} from './nodeInsightShared';
 import { MindMapGraph, MindMapNode } from './types';
 
 export interface SynonymComparisonAxis {
@@ -38,83 +48,12 @@ export interface RawSynonymComparisonPayload {
 }
 
 const CACHE_STORAGE_KEY = 'toeic_mindmap_synonym_compare_v1';
-const MAX_CACHED_COMPARISONS = 80;
 const memoryComparisonCache = new Map<string, SynonymComparisonData>();
 
-function cleanText(raw: unknown): string {
-  if (typeof raw !== 'string') return '';
-  return raw.replace(/\s+/g, ' ').trim();
-}
-
-function getComparisonCacheKey(mainWord: string, synonymWord: string): string {
-  return `${mainWord.trim().toLowerCase()}::${synonymWord.trim().toLowerCase()}`;
-}
-
-function formatFormalityVi(level: VocabularyWord['deepMeaning']['formalityLevel']): string {
-  switch (level) {
-    case 'formal':
-      return 'Trang trọng (Formal)';
-    case 'informal':
-      return 'Thân mật / Đời thường (Informal)';
-    default:
-      return 'Trung tính (Neutral)';
-  }
-}
-
-function formatConnotationVi(connotation: VocabularyWord['deepMeaning']['connotation']): string {
-  switch (connotation) {
-    case 'positive':
-      return 'Tích cực';
-    case 'negative':
-      return 'Tiêu cực';
-    default:
-      return 'Trung tính';
-  }
-}
-
-function formatWordNuanceSummary(word: VocabularyWord): string {
-  const parts = [
-    word.deepMeaning.emotionalTone,
-    `Mức độ: ${formatFormalityVi(word.deepMeaning.formalityLevel)}`,
-    `Hàm ý: ${formatConnotationVi(word.deepMeaning.connotation)}`,
-  ].filter(Boolean);
-  return parts.join(' • ');
-}
-
-function formatWordUsageSummary(word: VocabularyWord): string {
-  const parts: string[] = [];
-  if (word.nativeMindset.whenToUse) {
-    parts.push(`Khi nên dùng: ${word.nativeMindset.whenToUse}`);
-  }
-  if (word.nativeMindset.whenNotToUse) {
-    parts.push(`Tránh dùng khi: ${word.nativeMindset.whenNotToUse}`);
-  }
-  if (word.examples?.collocations?.length > 0) {
-    parts.push(`Collocations: ${word.examples.collocations.slice(0, 3).join(', ')}`);
-  }
-  return parts.join(' ');
-}
-
-function formatWordSpatialTemporal(word: VocabularyWord): string {
-  const parts: string[] = [];
-  if (word.deepMeaning.spatialContext) {
-    parts.push(`Không gian: ${word.deepMeaning.spatialContext}`);
-  }
-  if (word.deepMeaning.temporalContext) {
-    parts.push(`Thời gian: ${word.deepMeaning.temporalContext}`);
-  }
-  return parts.join(' ');
-}
-
-function formatWordNativeMindset(word: VocabularyWord): string {
-  const parts: string[] = [];
-  if (word.nativeMindset.howNativesThink) {
-    parts.push(word.nativeMindset.howNativesThink);
-  }
-  if (word.nativeMindset.mentalImage) {
-    parts.push(`Hình ảnh liên tưởng: ${word.nativeMindset.mentalImage}`);
-  }
-  return parts.join(' ');
+function isValidSynonymComparison(value: unknown): value is SynonymComparisonData {
+  if (!value || typeof value !== 'object') return false;
+  const v = value as Partial<SynonymComparisonData>;
+  return Boolean(v.basicDefinition && v.nativeMindset && v.spatialTemporal && v.nuance && v.usageContext);
 }
 
 /**
@@ -125,39 +64,12 @@ export function resolveSynonymComparisonTarget(
   node: MindMapNode | null,
   graph: MindMapGraph | null
 ): SynonymComparisonTarget | null {
-  if (!node || !graph || node.type !== 'synonym') return null;
-
-  const isWordGraph =
-    graph.centerNodeId.startsWith('word:') || graph.centerNodeId.startsWith('custom:');
-  if (!isWordGraph) return null;
-
-  const synonymEdges = graph.edges.filter(
-    (e) => e.type === 'synonym' && (e.source === node.id || e.target === node.id)
-  );
-  if (synonymEdges.length === 0) return null;
-
-  const centerEdge = synonymEdges.find(
-    (e) => e.source === graph.centerNodeId || e.target === graph.centerNodeId
-  );
-  const chosenEdge = centerEdge ?? synonymEdges[0];
-  const partnerNodeId =
-    chosenEdge.source === node.id ? chosenEdge.target : chosenEdge.source;
-  const mainNode = graph.nodes.find((n) => n.id === partnerNodeId);
-  if (!mainNode || mainNode.id === node.id) return null;
-
-  const mainWord =
-    extractMindMapLookupTerms(mainNode.label, mainNode.type)[0] || mainNode.label.trim();
-  const synonymWord =
-    extractMindMapLookupTerms(node.label, node.type)[0] || node.label.trim();
-
-  if (!mainWord || !synonymWord || mainWord.toLowerCase() === synonymWord.toLowerCase()) {
-    return null;
-  }
-
+  const resolved = resolveLinkedMainNode(node, graph, 'synonym');
+  if (!resolved) return null;
   return {
-    mainNode,
-    mainWord,
-    synonymWord,
+    mainNode: resolved.mainNode,
+    mainWord: resolved.mainWord,
+    synonymWord: resolved.targetWord,
   };
 }
 
@@ -183,11 +95,11 @@ export function buildLocalSynonymComparison(params: {
 
   const mainDef =
     mainWordObj?.deepMeaning.coreConcept ||
-    cleanText(mainConceptFallback) ||
+    cleanInsightText(mainConceptFallback) ||
     `Từ chính "${mainWordText}" trong sơ đồ tư duy.`;
   const synDef =
     synonymWordObj?.deepMeaning.coreConcept ||
-    cleanText(synonymNoteFallback) ||
+    cleanInsightText(synonymNoteFallback) ||
     `Từ đồng nghĩa "${synonymWordText}" liên kết với "${mainWordText}".`;
 
   const mainMindset = mainWordObj
@@ -271,9 +183,9 @@ function normalizeAxis(
     return fallbackAxis;
   }
   const rec = rawAxis as Record<string, unknown>;
-  const main = cleanText(rec.main) || fallbackAxis.main;
-  const synonym = cleanText(rec.synonym) || fallbackAxis.synonym;
-  const difference = cleanText(rec.difference) || fallbackAxis.difference;
+  const main = cleanInsightText(rec.main) || fallbackAxis.main;
+  const synonym = cleanInsightText(rec.synonym) || fallbackAxis.synonym;
+  const difference = cleanInsightText(rec.difference) || fallbackAxis.difference;
 
   return {
     main,
@@ -299,7 +211,7 @@ export function normalizeSynonymComparisonPayload(
   return {
     mainWord: options.mainWord,
     synonymWord: options.synonymWord,
-    keyDifference: cleanText(raw.keyDifference) || fallback.keyDifference,
+    keyDifference: cleanInsightText(raw.keyDifference) || fallback.keyDifference,
     basicDefinition: normalizeAxis(raw.basicDefinition, fallback.basicDefinition),
     nativeMindset: normalizeAxis(raw.nativeMindset, fallback.nativeMindset),
     spatialTemporal: normalizeAxis(raw.spatialTemporal, fallback.spatialTemporal),
@@ -315,48 +227,21 @@ export function getCachedSynonymComparison(
   mainWord: string,
   synonymWord: string
 ): SynonymComparisonData | null {
-  const key = getComparisonCacheKey(mainWord, synonymWord);
-  const inMem = memoryComparisonCache.get(key);
-  if (inMem) return inMem;
-
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = localStorage.getItem(CACHE_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Record<string, SynonymComparisonData>;
-    const hit = parsed[key];
-    if (hit && hit.basicDefinition && hit.nativeMindset) {
-      memoryComparisonCache.set(key, hit);
-      return hit;
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return null;
+  return getCachedMindMapInsight(
+    CACHE_STORAGE_KEY,
+    memoryComparisonCache,
+    mainWord,
+    synonymWord,
+    isValidSynonymComparison
+  );
 }
 
 export function saveCachedSynonymComparison(data: SynonymComparisonData): void {
-  const key = getComparisonCacheKey(data.mainWord, data.synonymWord);
-  memoryComparisonCache.set(key, data);
-
-  if (typeof window === 'undefined') return;
-  try {
-    const raw = localStorage.getItem(CACHE_STORAGE_KEY);
-    const parsed: Record<string, SynonymComparisonData> = raw ? JSON.parse(raw) : {};
-    parsed[key] = data;
-
-    const entries = Object.entries(parsed);
-    if (entries.length > MAX_CACHED_COMPARISONS) {
-      entries.sort((a, b) =>
-        (b[1]?.generatedAt || '').localeCompare(a[1]?.generatedAt || '')
-      );
-      const trimmed = Object.fromEntries(entries.slice(0, MAX_CACHED_COMPARISONS));
-      localStorage.setItem(CACHE_STORAGE_KEY, JSON.stringify(trimmed));
-      return;
-    }
-
-    localStorage.setItem(CACHE_STORAGE_KEY, JSON.stringify(parsed));
-  } catch {
-    // ignore storage quota errors
-  }
+  saveCachedMindMapInsight(
+    CACHE_STORAGE_KEY,
+    memoryComparisonCache,
+    data.mainWord,
+    data.synonymWord,
+    data
+  );
 }

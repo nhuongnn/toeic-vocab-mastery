@@ -19,10 +19,13 @@ import { VocabularyWord } from '@/types/vocabulary';
 import { SRSCard } from '@/types/progress';
 import { MindMapGraph, MindMapNode, NODE_TYPE_LABELS } from '@/lib/mind-map/types';
 import { extractMindMapLookupTerms } from '@/lib/mind-map/lookup';
+import { resolveSynonymComparisonTarget } from '@/lib/mind-map/synonymComparison';
+import { getWordById } from '@/data/vocabulary';
 import { categories } from '@/data/categories';
 import { useSpeech } from '@/hooks/useSpeech';
 import { useProgress } from '@/contexts/ProgressContext';
 import { DictionaryLinks } from '@/components/word/DictionaryLinks';
+import { SynonymComparisonCard } from '@/components/mind-map/SynonymComparisonCard';
 
 interface MindMapNodeDetailProps {
   node: MindMapNode | null;
@@ -30,6 +33,7 @@ interface MindMapNodeDetailProps {
   graph: MindMapGraph | null;
   srsCard: SRSCard | undefined;
   canExpand: boolean;
+  mainContext?: string;
   onClose: () => void;
   onExploreWord: (word: VocabularyWord) => void;
   onExpandNode: (nodeId: string) => void;
@@ -41,6 +45,7 @@ export function MindMapNodeDetail({
   graph,
   srsCard,
   canExpand,
+  mainContext,
   onClose,
   onExploreWord,
   onExpandNode,
@@ -64,6 +69,13 @@ export function MindMapNodeDetail({
   const lookupTerms = !word
     ? extractMindMapLookupTerms(node.label, node.type)
     : [];
+
+  const synonymTarget = resolveSynonymComparisonTarget(node, graph);
+  const mainWordObj = synonymTarget?.mainNode.wordId
+    ? getWordById(synonymTarget.mainNode.wordId)
+    : undefined;
+  const mainConceptFallback =
+    synonymTarget?.mainNode.meta?.coreConcept || mainContext;
 
   const synCount = word?.synonyms?.length ?? 0;
   const antCount = word?.antonyms?.length ?? 0;
@@ -91,7 +103,13 @@ export function MindMapNodeDetail({
   };
 
   return (
-    <aside className="w-full lg:w-88 shrink-0 rounded-2xl bg-slate-900/95 backdrop-blur-md border border-slate-800 shadow-2xl p-4 sm:p-5 space-y-4 overflow-y-auto max-h-[55vh] lg:max-h-full">
+    <aside
+      className={`w-full shrink-0 rounded-2xl bg-slate-900/95 backdrop-blur-md border border-slate-800 shadow-2xl p-4 sm:p-5 space-y-4 overflow-y-auto lg:max-h-full ${
+        synonymTarget
+          ? 'lg:w-[430px] xl:w-[460px] max-h-[60vh]'
+          : 'lg:w-88 max-h-[55vh]'
+      }`}
+    >
       {/* Header */}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -195,6 +213,19 @@ export function MindMapNodeDetail({
             {word?.deepMeaning?.coreConcept || node.meta?.coreConcept}
           </p>
         </div>
+      )}
+
+      {/* Synonym Comparison with Main Word */}
+      {synonymTarget && (
+        <SynonymComparisonCard
+          key={`${synonymTarget.mainWord.toLowerCase()}::${synonymTarget.synonymWord.toLowerCase()}`}
+          mainWord={synonymTarget.mainWord}
+          synonymWord={synonymTarget.synonymWord}
+          mainWordObj={mainWordObj}
+          synonymWordObj={word}
+          mainConceptFallback={mainConceptFallback}
+          synonymNoteFallback={node.meta?.coreConcept}
+        />
       )}
 
       {/* External Dictionary Links for nodes not in the system's current vocabulary list */}

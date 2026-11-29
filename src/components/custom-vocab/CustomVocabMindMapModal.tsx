@@ -639,6 +639,7 @@ function CustomVocabMindMapModalContent({
                   graph={graph}
                   srsCard={selectedNodeWord ? progress.cards[selectedNodeWord.id] : undefined}
                   canExpand={canExpandSelected}
+                  mainContext={[item.explanation, item.context].filter(Boolean).join(' — ')}
                   onClose={() => setSelectedNodeId(null)}
                   onExploreWord={handleExploreWord}
                   onExpandNode={handleExpandNode}

@@ -21,6 +21,7 @@ import { MindMapGraph, MindMapNode, NODE_TYPE_LABELS } from '@/lib/mind-map/type
 import { extractMindMapLookupTerms } from '@/lib/mind-map/lookup';
 import { resolveSynonymComparisonTarget } from '@/lib/mind-map/synonymComparison';
 import { resolveRelatedWordTarget } from '@/lib/mind-map/relatedWordAnalysis';
+import { resolveRootFamilyTarget } from '@/lib/mind-map/rootFamilyInsight';
 import { getWordById } from '@/data/vocabulary';
 import { categories } from '@/data/categories';
 import { useSpeech } from '@/hooks/useSpeech';
@@ -28,6 +29,7 @@ import { useProgress } from '@/contexts/ProgressContext';
 import { DictionaryLinks } from '@/components/word/DictionaryLinks';
 import { SynonymComparisonCard } from '@/components/mind-map/SynonymComparisonCard';
 import { RelatedWordDetailCard } from '@/components/mind-map/RelatedWordDetailCard';
+import { RootFamilyInsightCard } from '@/components/mind-map/RootFamilyInsightCard';
 
 interface MindMapNodeDetailProps {
   node: MindMapNode | null;
@@ -74,12 +76,23 @@ export function MindMapNodeDetail({
 
   const synonymTarget = resolveSynonymComparisonTarget(node, graph);
   const relatedTarget = resolveRelatedWordTarget(node, graph);
+  const rootFamilyTarget = resolveRootFamilyTarget(node, graph);
+  const rootMemberWords = rootFamilyTarget
+    ? rootFamilyTarget.memberNodeWordIds
+        .map((id) => getWordById(id))
+        .filter((w): w is VocabularyWord => Boolean(w))
+    : [];
   const activeMainNode = synonymTarget?.mainNode ?? relatedTarget?.mainNode;
   const mainWordObj = activeMainNode?.wordId
     ? getWordById(activeMainNode.wordId)
     : undefined;
   const mainConceptFallback = activeMainNode?.meta?.coreConcept || mainContext;
-  const hasRichInsightCard = Boolean(synonymTarget || relatedTarget);
+  const hasRichInsightCard = Boolean(synonymTarget || relatedTarget || rootFamilyTarget);
+  const isStructuralCenter =
+    node.type === 'center' &&
+    (node.id.startsWith('root:') ||
+      node.id.startsWith('category:') ||
+      node.id === 'progress:center');
 
   const synCount = word?.synonyms?.length ?? 0;
   const antCount = word?.antonyms?.length ?? 0;
@@ -155,7 +168,7 @@ export function MindMapNodeDetail({
                   {node.meta.partOfSpeech.join(', ')}
                 </span>
               )}
-              {(lookupTerms.length > 0 || node.type === 'center') && (
+              {(lookupTerms.length > 0 || (node.type === 'center' && !isStructuralCenter)) && (
                 <button
                   type="button"
                   onClick={() => speak(lookupTerms[0] || node.label)}
@@ -242,6 +255,20 @@ export function MindMapNodeDetail({
           relatedWordObj={word}
           mainConceptFallback={mainConceptFallback}
           relatedNoteFallback={node.meta?.coreConcept}
+        />
+      )}
+
+      {/* Root Family Native Mindset & Core Meaning Facets */}
+      {rootFamilyTarget && (
+        <RootFamilyInsightCard
+          key={`root:${rootFamilyTarget.rootKey.toLowerCase()}::${rootFamilyTarget.origin.toLowerCase()}`}
+          rootKey={rootFamilyTarget.rootKey}
+          rootLabel={rootFamilyTarget.rootLabel}
+          origin={rootFamilyTarget.origin}
+          rootMeaning={rootFamilyTarget.rootMeaning}
+          memberWords={rootMemberWords}
+          memberWordLabels={rootFamilyTarget.memberWordLabels}
+          onExploreWord={onExploreWord}
         />
       )}
 

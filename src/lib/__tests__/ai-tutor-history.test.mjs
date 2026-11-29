@@ -10,6 +10,7 @@ import {
   clearAllAiTutorHistory,
   formatConversationTime,
   renameAiTutorConversation,
+  toggleSaveAiTutorConversation,
   MAX_AI_TUTOR_CONVERSATIONS,
 } from '../ai/history.ts';
 import { buildSystemPrompt } from '../ai/system-prompt.ts';
@@ -342,5 +343,101 @@ describe('AI Tutor 10-Conversation History Manager (User-Scoped)', () => {
     assert.ok(promptMulti.includes('Ngữ cảnh #3'));
     assert.ok(promptMulti.includes('HƯỚNG DẪN XỬ LÝ NHIỀU NGỮ CẢNH KHI TRẢ LỜI'));
     assert.ok(promptMulti.includes('So sánh & Phân biệt') || promptMulti.includes('so sánh hoặc phân biệt'));
+  });
+
+  it('allows saving conversations excluded from the 10-recent-conversation limit', () => {
+    const userId = 'user_saved_test';
+
+    // Save 3 older conversations and mark them as saved
+    for (let i = 1; i <= 3; i++) {
+      saveAiTutorConversation(userId, createDummyTutorConversation(`saved_${i}`, i * 100));
+      toggleSaveAiTutorConversation(userId, `saved_${i}`, true);
+    }
+
+    // Add 12 newer unsaved conversations
+    for (let i = 1; i <= 12; i++) {
+      saveAiTutorConversation(userId, createDummyTutorConversation(`recent_${i}`, 10000 + i * 100));
+    }
+
+    const history = getAiTutorHistory(userId);
+    // 3 saved + 10 recent unsaved = 13 total
+    assert.strictEqual(history.length, 13);
+
+    // All 3 saved conversations must remain even though they have oldest timestamps
+    for (let i = 1; i <= 3; i++) {
+      const found = history.find((c) => c.id === `saved_${i}`);
+      assert.ok(found, `Expected saved_${i} to be preserved`);
+      assert.strictEqual(found.isSaved, true);
+      assert.ok(typeof found.savedAt === 'number');
+    }
+
+    // Oldest 2 unsaved (recent_1, recent_2) must be pruned, recent_3..recent_12 kept
+    assert.strictEqual(history.some((c) => c.id === 'recent_1'), false);
+    assert.strictEqual(history.some((c) => c.id === 'recent_2'), false);
+    assert.strictEqual(history.some((c) => c.id === 'recent_3'), true);
+    assert.strictEqual(history.some((c) => c.id === 'recent_12'), true);
+
+    // Updating a saved conversation without passing isSaved must preserve saved state
+    const existingSaved = getAiTutorConversationById(userId, 'saved_1');
+    saveAiTutorConversation(userId, {
+      id: existingSaved.id,
+      title: existingSaved.title,
+      messages: existingSaved.messages,
+      wordContext: existingSaved.wordContext,
+      createdAt: existingSaved.createdAt,
+      updatedAt: 99999,
+      messageCount: 2,
+      lastMessageSnippet: 'New follow-up reply',
+    });
+    const updatedSaved = getAiTutorConversationById(userId, 'saved_1');
+    assert.strictEqual(updatedSaved?.isSaved, true);
+
+    // Unsaving returns it to the recent pool and caps unsaved at 10
+    toggleSaveAiTutorConversation(userId, 'saved_2', false);
+    // saved_2 has updatedAt 200 (older than recent_3..recent_12), so it gets pruned when unsaved
+    const afterUnsave = getAiTutorHistory(userId);
+    assert.strictEqual(afterUnsave.filter((c) => !c.isSaved).length, 10);
+    assert.strictEqual(afterUnsave.some((c) => c.id === 'saved_2'), false);
+  });
+
+  it('supports clearAllAiTutorHistory with keepSaved option', () => {
+    const userId = 'user_keep_saved';
+    saveAiTutorConversation(userId, createDummyTutorConversation('s1', 1000));
+    toggleSaveAiTutorConversation(userId, 's1', true);
+    saveAiTutorConversation(userId, createDummyTutorConversation('r1', 2000));
+
+    const remaining = clearAllAiTutorHistory(userId, { keepSaved: true });
+    assert.strictEqual(remaining.length, 1);
+    assert.strictEqual(remaining[0].id, 's1');
+    assert.strictEqual(getAiTutorHistory(userId).length, 1);
+  });
+
+  it('preserves all saved conversations + 10 recent during mergeUserProgress', () => {
+    const localConvs = [
+      { ...createDummyTutorConversation('saved_old', 100), isSaved: true, savedAt: 500 },
+      ...Array.from({ length: 6 }, (_, idx) =>
+        createDummyTutorConversation(`conv_${idx + 1}`, (idx + 1) * 1000)
+      ),
+    ];
+    const remoteConvs = [
+      { ...createDummyTutorConversation('saved_remote', 200), isSaved: true, savedAt: 600 },
+      ...Array.from({ length: 6 }, (_, idx) =>
+        createDummyTutorConversation(`conv_${idx + 7}`, (idx + 7) * 1000)
+      ),
+    ];
+
+    const merged = mergeUserProgress(
+      { ...DEFAULT_PROGRESS, aiTutorHistory: localConvs },
+      { ...DEFAULT_PROGRESS, aiTutorHistory: remoteConvs }
+    );
+
+    assert.ok(merged.aiTutorHistory);
+    // 2 saved + 10 recent = 12
+    assert.strictEqual(merged.aiTutorHistory.length, 12);
+    assert.strictEqual(merged.aiTutorHistory.some((c) => c.id === 'saved_old'), true);
+    assert.strictEqual(merged.aiTutorHistory.some((c) => c.id === 'saved_remote'), true);
+    assert.strictEqual(merged.aiTutorHistory.some((c) => c.id === 'conv_1'), false);
+    assert.strictEqual(merged.aiTutorHistory.some((c) => c.id === 'conv_2'), false);
+    assert.strictEqual(merged.aiTutorHistory.some((c) => c.id === 'conv_3'), true);
   });
 });

@@ -23,6 +23,7 @@ import {
   clearAllAiTutorHistory,
   generateTutorConversationId,
   renameAiTutorConversation,
+  toggleSaveAiTutorConversation,
 } from '@/lib/ai/history';
 import { getGuestId } from '@/lib/ai/guest-id';
 import { useAuth } from './AuthContext';
@@ -88,7 +89,8 @@ interface ChatContextType {
   loadConversation: (id: string) => void;
   deleteConversation: (id: string) => void;
   renameConversation: (id: string, newTitle: string) => void;
-  clearAllHistory: () => void;
+  toggleSaveConversation: (id: string) => void;
+  clearAllHistory: (options?: { keepSaved?: boolean }) => void;
   addSnippetContext: (snippet: string, initialPrompt?: string, append?: boolean) => void;
 }
 
@@ -415,13 +417,31 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     [user, syncAiTutorHistory]
   );
 
-  const clearAllHistory = useCallback(() => {
-    if (!user?.id) return;
-    clearAllAiTutorHistory(user.id);
-    setHistory([]);
-    syncAiTutorHistory([]);
-    startNewConversation();
-  }, [user, syncAiTutorHistory, startNewConversation]);
+  const toggleSaveConversation = useCallback(
+    (id: string) => {
+      if (!user?.id) return;
+      const updated = toggleSaveAiTutorConversation(user.id, id);
+      setHistory(updated);
+      syncAiTutorHistory(updated);
+    },
+    [user, syncAiTutorHistory]
+  );
+
+  const clearAllHistory = useCallback(
+    (options?: { keepSaved?: boolean }) => {
+      if (!user?.id) return;
+      const remaining = clearAllAiTutorHistory(user.id, options);
+      setHistory(remaining);
+      syncAiTutorHistory(remaining);
+      if (
+        !currentConversationIdRef.current ||
+        !remaining.some((c) => c.id === currentConversationIdRef.current)
+      ) {
+        startNewConversation();
+      }
+    },
+    [user, syncAiTutorHistory, startNewConversation]
+  );
 
   const clearMessages = useCallback(() => {
     if (currentConversationIdRef.current && user?.id) {
@@ -700,6 +720,15 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
             lastMessageSnippet:
               (accumulatedContent || promptSnippet).slice(0, 90).replace(/[*#`_]/g, '') ||
               promptSnippet.slice(0, 90),
+            ...(existingConv?.isSaved !== undefined
+              ? {
+                  isSaved: existingConv.isSaved,
+                  ...(existingConv.savedAt ? { savedAt: existingConv.savedAt } : {}),
+                  ...(existingConv.savedUpdatedAt
+                    ? { savedUpdatedAt: existingConv.savedUpdatedAt }
+                    : {}),
+                }
+              : {}),
           };
 
           const updated = saveAiTutorConversation(user.id, convToSave);
@@ -908,6 +937,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         loadConversation,
         deleteConversation,
         renameConversation,
+        toggleSaveConversation,
         clearAllHistory,
         addSnippetContext,
         quotaExceededInfo,

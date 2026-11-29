@@ -9,6 +9,7 @@ import {
   clearAllChatRoomHistory,
   formatConversationTime,
   renameChatRoomConversation,
+  toggleSaveChatRoomConversation,
   CHAT_ROOM_HISTORY_KEY,
   MAX_CHAT_ROOM_CONVERSATIONS,
 } from '../roleplay/history.ts';
@@ -269,5 +270,84 @@ describe('Chat Room Conversation History Manager', () => {
     assert.ok(loaded.roleplay?.chatHistory);
     assert.strictEqual(loaded.roleplay.chatHistory.length, 1);
     assert.strictEqual(loaded.roleplay.chatHistory[0].id, 'conv_sync_1');
+  });
+
+  it('preserves saved chat room conversations outside the 10-recent limit', () => {
+    for (let i = 1; i <= 3; i++) {
+      saveChatRoomConversation(createDummyConversation(`saved_${i}`, i * 100));
+      toggleSaveChatRoomConversation(`saved_${i}`, true);
+    }
+
+    for (let i = 1; i <= 12; i++) {
+      saveChatRoomConversation(createDummyConversation(`recent_${i}`, 10000 + i * 100));
+    }
+
+    const history = getChatRoomHistory();
+    assert.strictEqual(history.length, 13);
+
+    for (let i = 1; i <= 3; i++) {
+      const found = history.find((c) => c.id === `saved_${i}`);
+      assert.ok(found);
+      assert.strictEqual(found.isSaved, true);
+    }
+
+    assert.strictEqual(history.some((c) => c.id === 'recent_1'), false);
+    assert.strictEqual(history.some((c) => c.id === 'recent_2'), false);
+    assert.strictEqual(history.some((c) => c.id === 'recent_3'), true);
+    assert.strictEqual(history.some((c) => c.id === 'recent_12'), true);
+
+    // Updating a saved conversation without isSaved preserves saved state
+    const existingSaved = getChatRoomConversationById('saved_1');
+    saveChatRoomConversation({
+      ...existingSaved,
+      isSaved: undefined,
+      savedAt: undefined,
+      updatedAt: 99999,
+      lastMessageSnippet: 'Updated saved roleplay',
+    });
+    assert.strictEqual(getChatRoomConversationById('saved_1')?.isSaved, true);
+
+    // loadUserProgress also keeps all 13 (3 saved + 10 recent)
+    const loadedProgress = loadUserProgress();
+    assert.strictEqual(loadedProgress.roleplay?.chatHistory?.length, 13);
+  });
+
+  it('supports clearAllChatRoomHistory with keepSaved option', () => {
+    saveChatRoomConversation(createDummyConversation('saved_keep', 1000));
+    toggleSaveChatRoomConversation('saved_keep', true);
+    saveChatRoomConversation(createDummyConversation('recent_drop', 2000));
+
+    const remaining = clearAllChatRoomHistory({ keepSaved: true });
+    assert.strictEqual(remaining.length, 1);
+    assert.strictEqual(remaining[0].id, 'saved_keep');
+    assert.strictEqual(getChatRoomHistory().length, 1);
+  });
+
+  it('merges saved and recent roleplay conversations cleanly across devices', () => {
+    const localHistory = [
+      { ...createDummyConversation('saved_local', 100), isSaved: true, savedAt: 500 },
+      ...Array.from({ length: 6 }, (_, idx) =>
+        createDummyConversation(`conv_${idx + 1}`, (idx + 1) * 1000)
+      ),
+    ];
+    const remoteHistory = [
+      { ...createDummyConversation('saved_remote', 200), isSaved: true, savedAt: 600 },
+      ...Array.from({ length: 6 }, (_, idx) =>
+        createDummyConversation(`conv_${idx + 7}`, (idx + 7) * 1000)
+      ),
+    ];
+
+    const merged = mergeUserProgress(
+      { ...DEFAULT_PROGRESS, roleplay: { chatHistory: localHistory, updatedAt: new Date(6000).toISOString() } },
+      { ...DEFAULT_PROGRESS, roleplay: { chatHistory: remoteHistory, updatedAt: new Date(12000).toISOString() } }
+    );
+
+    const chatHistory = merged.roleplay?.chatHistory || [];
+    assert.strictEqual(chatHistory.length, 12);
+    assert.strictEqual(chatHistory.some((c) => c.id === 'saved_local'), true);
+    assert.strictEqual(chatHistory.some((c) => c.id === 'saved_remote'), true);
+    assert.strictEqual(chatHistory.some((c) => c.id === 'conv_1'), false);
+    assert.strictEqual(chatHistory.some((c) => c.id === 'conv_2'), false);
+    assert.strictEqual(chatHistory.some((c) => c.id === 'conv_3'), true);
   });
 });

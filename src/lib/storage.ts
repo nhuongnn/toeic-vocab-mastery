@@ -1,5 +1,7 @@
 import { UserProgressData, VocabStudyLevelMode } from '@/types/progress';
 import { STUDY_NAVIGATION_LEVEL_KEY } from './vocab-study';
+import { enforceConversationLimit, mergeConversationSavedState } from './conversation-history';
+import { MAX_CHAT_ROOM_CONVERSATIONS } from './roleplay/history';
 
 const STORAGE_KEY = 'toeic_vocab_mastery_v1';
 
@@ -114,19 +116,30 @@ export function loadUserProgress(): UserProgressData {
             loaded.roleplay = {};
           }
           if (!loaded.roleplay.chatHistory || loaded.roleplay.chatHistory.length === 0) {
-            loaded.roleplay.chatHistory = parsedHistory.slice(0, 10);
+            loaded.roleplay.chatHistory = enforceConversationLimit(
+              parsedHistory,
+              MAX_CHAT_ROOM_CONVERSATIONS
+            );
           } else {
             const map = new Map<string, any>();
             for (const c of [...(loaded.roleplay.chatHistory || []), ...parsedHistory]) {
               if (!c?.id) continue;
               const ex = map.get(c.id);
-              if (!ex || (c.updatedAt || 0) > (ex.updatedAt || 0)) {
+              if (!ex) {
                 map.set(c.id, c);
+              } else {
+                const newer = (c.updatedAt || 0) >= (ex.updatedAt || 0) ? c : ex;
+                const savedFields = mergeConversationSavedState(ex, c, newer);
+                map.set(c.id, {
+                  ...newer,
+                  ...savedFields,
+                });
               }
             }
-            loaded.roleplay.chatHistory = Array.from(map.values())
-              .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
-              .slice(0, 10);
+            loaded.roleplay.chatHistory = enforceConversationLimit(
+              Array.from(map.values()),
+              MAX_CHAT_ROOM_CONVERSATIONS
+            );
           }
         }
       }

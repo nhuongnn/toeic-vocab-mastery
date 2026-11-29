@@ -97,4 +97,7 @@ export interface AiTutorConversation {
   updatedAt: number;
   messageCount: number;
   lastMessageSnippet?: string;
+  isSaved?: boolean;
+  savedAt?: number;
+  savedUpdatedAt?: number;
 }

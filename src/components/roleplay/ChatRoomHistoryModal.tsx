@@ -28,10 +28,12 @@ import {
   Heart,
   Search,
   Pencil,
+  Bookmark,
 } from 'lucide-react';
 import { RoleplayConversation } from '@/types/roleplay';
 import { CharacterAvatar } from './CharacterAvatar';
 import { formatConversationTime, MAX_CHAT_ROOM_CONVERSATIONS } from '@/lib/roleplay/history';
+import { getConversationCounts } from '@/lib/conversation-history';
 
 interface ChatRoomHistoryModalProps {
   isOpen: boolean;
@@ -42,7 +44,8 @@ interface ChatRoomHistoryModalProps {
   onNewConversation: () => void;
   onDeleteConversation: (id: string) => void;
   onRenameConversation?: (id: string, newTitle: string) => void;
-  onClearAll: () => void;
+  onToggleSaveConversation?: (id: string) => void;
+  onClearAll: (options?: { keepSaved?: boolean }) => void;
 }
 
 export function ChatRoomHistoryModal({
@@ -54,6 +57,7 @@ export function ChatRoomHistoryModal({
   onNewConversation,
   onDeleteConversation,
   onRenameConversation,
+  onToggleSaveConversation,
   onClearAll,
 }: ChatRoomHistoryModalProps) {
   const mounted = useMounted();
@@ -61,13 +65,25 @@ export function ChatRoomHistoryModal({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [filterTab, setFilterTab] = useState<'all' | 'saved' | 'recent'>('all');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitleInput, setEditTitleInput] = useState('');
 
+  const { savedCount, recentCount } = useMemo(
+    () => getConversationCounts(history),
+    [history]
+  );
+
+  const tabHistory = useMemo(() => {
+    if (filterTab === 'saved') return history.filter((c) => Boolean(c.isSaved));
+    if (filterTab === 'recent') return history.filter((c) => !c.isSaved);
+    return history;
+  }, [history, filterTab]);
+
   const filteredHistory = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return history;
-    return history.filter((conv) => {
+    if (!q) return tabHistory;
+    return tabHistory.filter((conv) => {
       if (conv.title?.toLowerCase().includes(q)) return true;
       if (conv.character.name.toLowerCase().includes(q)) return true;
       if (conv.scenario.title.toLowerCase().includes(q)) return true;
@@ -75,7 +91,7 @@ export function ChatRoomHistoryModal({
       if (conv.lastMessageSnippet?.toLowerCase().includes(q)) return true;
       return conv.messages.some((m) => m.content.toLowerCase().includes(q));
     });
-  }, [history, searchQuery]);
+  }, [tabHistory, searchQuery]);
 
   const handleStartRename = (conv: RoleplayConversation, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -127,8 +143,8 @@ export function ChatRoomHistoryModal({
     if (expandedId === id) setExpandedId(null);
   };
 
-  const handleConfirmClearAll = () => {
-    onClearAll();
+  const handleConfirmClearAll = (keepSaved = false) => {
+    onClearAll({ keepSaved });
     setShowClearConfirm(false);
     setExpandedId(null);
   };
@@ -150,16 +166,22 @@ export function ChatRoomHistoryModal({
               <History className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <h3 className="text-base sm:text-lg font-bold text-white">Lịch Sử Cuộc Hội Thoại</h3>
                 <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-300">
                   {searchQuery.trim()
-                    ? `${filteredHistory.length}/${history.length} tìm thấy`
-                    : `${history.length}/${MAX_CHAT_ROOM_CONVERSATIONS} gần nhất`}
+                    ? `${filteredHistory.length}/${tabHistory.length} tìm thấy`
+                    : `${recentCount}/${MAX_CHAT_ROOM_CONVERSATIONS} gần nhất`}
                 </span>
+                {savedCount > 0 && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300">
+                    <Bookmark className="w-3 h-3 fill-current" />
+                    <span>{savedCount} đã lưu</span>
+                  </span>
+                )}
               </div>
               <p className="text-xs text-slate-400">
-                Tự động lưu tối đa 10 cuộc trò chuyện gần nhất. Nhấp để xem lại hoặc xóa.
+                Tự động lưu tối đa {MAX_CHAT_ROOM_CONVERSATIONS} cuộc gần nhất. Hội thoại bấm <strong>Lưu</strong> không bị tính vào giới hạn này.
               </p>
             </div>
           </div>
@@ -191,19 +213,42 @@ export function ChatRoomHistoryModal({
 
         {/* Clear All Confirmation Bar */}
         {showClearConfirm && (
-          <div className="px-5 sm:px-6 py-3 bg-rose-500/10 border-b border-rose-500/25 flex items-center justify-between gap-3 text-xs shrink-0 animate-in fade-in duration-150">
+          <div className="px-5 sm:px-6 py-3 bg-rose-500/10 border-b border-rose-500/25 flex flex-wrap items-center justify-between gap-3 text-xs shrink-0 animate-in fade-in duration-150">
             <div className="flex items-center gap-2 text-rose-300">
               <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>Bạn có chắc muốn xóa tất cả lịch sử cuộc trò chuyện không?</span>
+              <span>
+                {savedCount > 0
+                  ? `Bạn có ${savedCount} cuộc hội thoại đã lưu. Bạn muốn xóa thế nào?`
+                  : 'Bạn có chắc muốn xóa tất cả lịch sử cuộc trò chuyện không?'}
+              </span>
             </div>
             <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={handleConfirmClearAll}
-                className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-semibold transition-colors"
-              >
-                Xóa hết
-              </button>
+              {savedCount > 0 ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => handleConfirmClearAll(true)}
+                    className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold transition-colors"
+                  >
+                    Chỉ xóa chưa lưu
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleConfirmClearAll(false)}
+                    className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-semibold transition-colors"
+                  >
+                    Xóa tất cả
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => handleConfirmClearAll(false)}
+                  className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-semibold transition-colors"
+                >
+                  Xóa hết
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setShowClearConfirm(false)}
@@ -215,9 +260,45 @@ export function ChatRoomHistoryModal({
           </div>
         )}
 
-        {/* Search Bar */}
+        {/* Filter Tabs & Search Bar */}
         {history.length > 0 && (
-          <div className="px-5 sm:px-6 pt-3 pb-2 border-b border-slate-800/60 bg-slate-950/40 shrink-0">
+          <div className="px-5 sm:px-6 pt-3 pb-2.5 border-b border-slate-800/60 bg-slate-950/40 shrink-0 space-y-2.5">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setFilterTab('all')}
+                className={`px-3 py-1 rounded-xl text-xs font-semibold transition-all border ${
+                  filterTab === 'all'
+                    ? 'bg-indigo-600/20 border-indigo-500/50 text-indigo-300'
+                    : 'bg-slate-900/80 border-slate-800 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                Tất cả ({history.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setFilterTab('saved')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-semibold transition-all border ${
+                  filterTab === 'saved'
+                    ? 'bg-amber-500/20 border-amber-500/50 text-amber-300'
+                    : 'bg-slate-900/80 border-slate-800 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Bookmark className={`w-3 h-3 ${filterTab === 'saved' ? 'fill-current' : ''}`} />
+                <span>Đã lưu ({savedCount})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setFilterTab('recent')}
+                className={`px-3 py-1 rounded-xl text-xs font-semibold transition-all border ${
+                  filterTab === 'recent'
+                    ? 'bg-indigo-600/20 border-indigo-500/50 text-indigo-300'
+                    : 'bg-slate-900/80 border-slate-800 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                Gần đây ({recentCount}/{MAX_CHAT_ROOM_CONVERSATIONS})
+              </button>
+            </div>
             <div className="relative">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
@@ -269,21 +350,45 @@ export function ChatRoomHistoryModal({
           ) : filteredHistory.length === 0 ? (
             <div className="py-12 px-4 text-center space-y-3">
               <div className="w-12 h-12 mx-auto rounded-2xl bg-slate-800/80 border border-slate-700/60 flex items-center justify-center text-slate-400">
-                <Search className="w-6 h-6" />
+                {filterTab === 'saved' && !searchQuery.trim() ? (
+                  <Bookmark className="w-6 h-6 text-amber-400/80" />
+                ) : (
+                  <Search className="w-6 h-6" />
+                )}
               </div>
               <div className="space-y-1">
-                <h4 className="text-sm font-bold text-slate-200">Không tìm thấy cuộc trò chuyện phù hợp</h4>
+                <h4 className="text-sm font-bold text-slate-200">
+                  {filterTab === 'saved' && !searchQuery.trim()
+                    ? 'Chưa có cuộc hội thoại nào được lưu'
+                    : filterTab === 'recent' && !searchQuery.trim()
+                    ? 'Không có cuộc hội thoại gần đây chưa lưu'
+                    : 'Không tìm thấy cuộc trò chuyện phù hợp'}
+                </h4>
                 <p className="text-xs text-slate-400 max-w-sm mx-auto leading-relaxed">
-                  Không có cuộc trò chuyện nào khớp với từ khóa &ldquo;{searchQuery}&rdquo;.
+                  {filterTab === 'saved' && !searchQuery.trim()
+                    ? 'Nhấn nút Lưu (biểu tượng đánh dấu) trên cuộc hội thoại để giữ lại vĩnh viễn mà không bị tính vào giới hạn 10 cuộc gần nhất.'
+                    : filterTab === 'recent' && !searchQuery.trim()
+                    ? 'Tất cả cuộc hội thoại hiện tại của bạn đều đã được lưu.'
+                    : `Không có cuộc trò chuyện nào khớp với từ khóa "${searchQuery}".`}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-colors"
-              >
-                Xóa tìm kiếm
-              </button>
+              {searchQuery.trim() ? (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-colors"
+                >
+                  Xóa tìm kiếm
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setFilterTab('all')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-colors"
+                >
+                  Xem tất cả
+                </button>
+              )}
             </div>
           ) : (
             filteredHistory.map((conv) => {
@@ -350,6 +455,8 @@ export function ChatRoomHistoryModal({
                   className={`rounded-2xl border transition-all ${
                     isActive
                       ? 'bg-slate-800/90 border-indigo-500/60 shadow-lg shadow-indigo-500/10'
+                      : conv.isSaved
+                      ? 'bg-slate-900/80 hover:bg-slate-800/50 border-amber-500/30 hover:border-amber-500/50'
                       : 'bg-slate-900/80 hover:bg-slate-800/50 border-slate-800 hover:border-slate-700'
                   }`}
                 >
@@ -369,6 +476,12 @@ export function ChatRoomHistoryModal({
                               {roleIcon}
                               <span>{roleLabel}</span>
                             </span>
+                            {conv.isSaved && (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.2 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300">
+                                <Bookmark className="w-2.5 h-2.5 fill-current" />
+                                <span>Đã lưu</span>
+                              </span>
+                            )}
                             {isActive && (
                               <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.2 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 animate-pulse">
                                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
@@ -468,6 +581,30 @@ export function ChatRoomHistoryModal({
                       </div>
 
                       <div className="flex items-center gap-2">
+                        {/* Save / Unsave toggle */}
+                        {onToggleSaveConversation && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onToggleSaveConversation(conv.id);
+                            }}
+                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-xl text-xs font-semibold transition-all border ${
+                              conv.isSaved
+                                ? 'bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25'
+                                : 'bg-slate-800/70 border-slate-700/70 text-slate-300 hover:text-amber-300 hover:border-amber-500/40 hover:bg-amber-500/10'
+                            }`}
+                            title={
+                              conv.isSaved
+                                ? 'Bỏ lưu (sẽ tính lại vào giới hạn 10 cuộc gần nhất)'
+                                : 'Lưu cuộc hội thoại (không tính vào giới hạn 10 gần nhất)'
+                            }
+                          >
+                            <Bookmark className={`w-3.5 h-3.5 ${conv.isSaved ? 'fill-current' : ''}`} />
+                            <span className="hidden sm:inline">{conv.isSaved ? 'Đã lưu' : 'Lưu'}</span>
+                          </button>
+                        )}
+
                         {/* Preview transcript toggle */}
                         <button
                           type="button"

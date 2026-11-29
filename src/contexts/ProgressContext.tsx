@@ -24,6 +24,8 @@ import { CustomVocabItem } from '@/types/custom-vocab';
 import { CharacterConfig, RoleplayConversation } from '@/types/roleplay';
 import { AiTutorConversation } from '@/lib/ai/types';
 import { MAX_AI_TUTOR_CONVERSATIONS, getAiTutorHistoryKey } from '@/lib/ai/history';
+import { MAX_CHAT_ROOM_CONVERSATIONS } from '@/lib/roleplay/history';
+import { enforceConversationLimit } from '@/lib/conversation-history';
 import { DEFAULT_PROGRESS, loadUserProgress, saveUserProgress, updateStreak } from '@/lib/storage';
 import { calculateSM2, createNewCard, calculateEstimatedScore } from '@/lib/srs';
 import { upsertRecentVocabEntry } from '@/lib/vocab-study';
@@ -502,7 +504,7 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
       setProgress((prev) => {
         const updatedRoleplay: RoleplayPreferences = {
           ...(prev.roleplay || {}),
-          chatHistory: history.slice(0, 10),
+          chatHistory: enforceConversationLimit(history, MAX_CHAT_ROOM_CONVERSATIONS),
           updatedAt: new Date().toISOString(),
         };
         const updated: UserProgressData = {
@@ -523,7 +525,7 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
       setProgress((prev) => {
         const updated: UserProgressData = {
           ...prev,
-          aiTutorHistory: history.slice(0, MAX_AI_TUTOR_CONVERSATIONS),
+          aiTutorHistory: enforceConversationLimit(history, MAX_AI_TUTOR_CONVERSATIONS),
         };
         saveUserProgress(updated);
         scheduleCloudSync(updated);

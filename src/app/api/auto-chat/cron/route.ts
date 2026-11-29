@@ -24,6 +24,7 @@ import {
   findTodayAutoChatConversation,
 } from '@/lib/auto-chat/conversation-manager';
 import { MAX_CHAT_ROOM_CONVERSATIONS } from '@/lib/roleplay/history';
+import { enforceConversationLimit } from '@/lib/conversation-history';
 import { DEFAULT_PROGRESS } from '@/lib/storage';
 import { checkUserAIQuota } from '@/lib/ai/system-ai-settings';
 
@@ -323,12 +324,13 @@ async function handleAutoChatCron(req: NextRequest) {
           messageCount: nextMessages.length,
           lastMessageSnippet: trimmedContent.slice(0, 120),
         };
-        const updatedHistory = [
-          updatedConv,
-          ...existingHistory.filter((c) => c?.id !== updatedConv.id),
-        ]
-          .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
-          .slice(0, MAX_CHAT_ROOM_CONVERSATIONS);
+        const updatedHistory = enforceConversationLimit(
+          [
+            updatedConv,
+            ...existingHistory.filter((c) => c?.id !== updatedConv.id),
+          ],
+          MAX_CHAT_ROOM_CONVERSATIONS
+        );
 
         if (!progressFetchError) {
           const baseProgress = progressRow?.data ? progressData : DEFAULT_PROGRESS;

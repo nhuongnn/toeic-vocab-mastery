@@ -1,6 +1,12 @@
 import { AiTutorConversation } from './types';
+import {
+  enforceConversationLimit,
+  formatConversationTime,
+} from '../conversation-history';
 
 export const MAX_AI_TUTOR_CONVERSATIONS = 10;
+
+export { formatConversationTime };
 
 /**
  * Returns the localStorage key scoped to the specific user.
@@ -18,8 +24,19 @@ export function generateTutorConversationId(): string {
   return `tutor_conv_${timestamp}_${randomStr}`;
 }
 
+function dispatchAiTutorHistoryUpdated(
+  userId: string,
+  history: AiTutorConversation[]
+): void {
+  window.dispatchEvent(
+    new CustomEvent('ai-tutor-history-updated', {
+      detail: { userId, history },
+    })
+  );
+}
+
 /**
- * Retrieve saved AI tutor history for a specific user (up to 10 most recent).
+ * Retrieve AI tutor history for a specific user (all saved conversations + up to 10 most recent unsaved).
  * Strictly returns an empty array if user is not logged in (!userId).
  */
 export function getAiTutorHistory(userId?: string | null): AiTutorConversation[] {
@@ -30,9 +47,7 @@ export function getAiTutorHistory(userId?: string | null): AiTutorConversation[]
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
 
-    return parsed
-      .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
-      .slice(0, MAX_AI_TUTOR_CONVERSATIONS);
+    return enforceConversationLimit(parsed, MAX_AI_TUTOR_CONVERSATIONS);
   } catch (err) {
     console.error('Failed to load AI tutor history from localStorage:', err);
     return [];
@@ -54,7 +69,7 @@ export function getAiTutorConversationById(
 /**
  * Save or update a conversation in history for a specific user.
  * STRICT: Does NOT save if user is not logged in (!userId).
- * Automatically caps history at MAX_AI_TUTOR_CONVERSATIONS (10) most recent.
+ * Automatically preserves all saved (`isSaved`) conversations and caps unsaved ones at MAX_AI_TUTOR_CONVERSATIONS (10).
  */
 export function saveAiTutorConversation(
   userId: string | null | undefined,
@@ -63,26 +78,69 @@ export function saveAiTutorConversation(
   if (typeof window === 'undefined' || !userId) return [];
   try {
     const existing = getAiTutorHistory(userId);
-    // Remove existing if present to update its position and content
-    const filtered = existing.filter((item) => item.id !== conversation.id);
+    const prev = existing.find((item) => item.id === conversation.id);
+    const nextConversation: AiTutorConversation = {
+      ...conversation,
+      ...(conversation.isSaved === undefined && prev?.isSaved !== undefined
+        ? {
+            isSaved: prev.isSaved,
+            ...(prev.savedAt ? { savedAt: prev.savedAt } : {}),
+            ...(prev.savedUpdatedAt ? { savedUpdatedAt: prev.savedUpdatedAt } : {}),
+          }
+        : {}),
+    };
 
-    // Prepend the new/updated conversation and sort by updatedAt desc
-    const updated = [conversation, ...filtered]
-      .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
-      .slice(0, MAX_AI_TUTOR_CONVERSATIONS);
+    const filtered = existing.filter((item) => item.id !== conversation.id);
+    const updated = enforceConversationLimit(
+      [nextConversation, ...filtered],
+      MAX_AI_TUTOR_CONVERSATIONS
+    );
 
     localStorage.setItem(getAiTutorHistoryKey(userId), JSON.stringify(updated));
-
-    // Dispatch custom event for cross-component sync
-    window.dispatchEvent(
-      new CustomEvent('ai-tutor-history-updated', {
-        detail: { userId, history: updated },
-      })
-    );
+    dispatchAiTutorHistoryUpdated(userId, updated);
 
     return updated;
   } catch (err) {
     console.error('Failed to save AI tutor conversation to localStorage:', err);
+    return [];
+  }
+}
+
+/**
+ * Toggle or explicitly set the saved status of a conversation for a user.
+ * Saved conversations are never counted toward the 10-recent-conversation limit.
+ */
+export function toggleSaveAiTutorConversation(
+  userId: string | null | undefined,
+  id: string,
+  forceSaved?: boolean
+): AiTutorConversation[] {
+  if (typeof window === 'undefined' || !userId) return [];
+  try {
+    const existing = getAiTutorHistory(userId);
+    let changed = false;
+    const mapped = existing.map((item) => {
+      if (item.id !== id) return item;
+      changed = true;
+      const nextSaved = typeof forceSaved === 'boolean' ? forceSaved : !item.isSaved;
+      const now = Date.now();
+      return {
+        ...item,
+        isSaved: nextSaved,
+        savedAt: nextSaved ? item.savedAt || now : undefined,
+        savedUpdatedAt: now,
+      };
+    });
+
+    if (!changed) return existing;
+
+    const updated = enforceConversationLimit(mapped, MAX_AI_TUTOR_CONVERSATIONS);
+    localStorage.setItem(getAiTutorHistoryKey(userId), JSON.stringify(updated));
+    dispatchAiTutorHistoryUpdated(userId, updated);
+
+    return updated;
+  } catch (err) {
+    console.error('Failed to toggle save state for AI tutor conversation:', err);
     return [];
   }
 }
@@ -112,12 +170,7 @@ export function renameAiTutorConversation(
     });
 
     localStorage.setItem(getAiTutorHistoryKey(userId), JSON.stringify(updated));
-
-    window.dispatchEvent(
-      new CustomEvent('ai-tutor-history-updated', {
-        detail: { userId, history: updated },
-      })
-    );
+    dispatchAiTutorHistoryUpdated(userId, updated);
 
     return updated;
   } catch (err) {
@@ -139,12 +192,7 @@ export function deleteAiTutorConversation(
     const updated = existing.filter((item) => item.id !== id);
 
     localStorage.setItem(getAiTutorHistoryKey(userId), JSON.stringify(updated));
-
-    window.dispatchEvent(
-      new CustomEvent('ai-tutor-history-updated', {
-        detail: { userId, history: updated },
-      })
-    );
+    dispatchAiTutorHistoryUpdated(userId, updated);
 
     return updated;
   } catch (err) {
@@ -154,44 +202,27 @@ export function deleteAiTutorConversation(
 }
 
 /**
- * Clear all AI tutor conversations for a user.
+ * Clear AI tutor conversations for a user.
+ * When `options.keepSaved` is true, preserves saved conversations and removes only unsaved ones.
  */
-export function clearAllAiTutorHistory(userId?: string | null): void {
-  if (typeof window === 'undefined' || !userId) return;
+export function clearAllAiTutorHistory(
+  userId?: string | null,
+  options?: { keepSaved?: boolean }
+): AiTutorConversation[] {
+  if (typeof window === 'undefined' || !userId) return [];
   try {
+    if (options?.keepSaved) {
+      const remaining = getAiTutorHistory(userId).filter((item) => Boolean(item.isSaved));
+      localStorage.setItem(getAiTutorHistoryKey(userId), JSON.stringify(remaining));
+      dispatchAiTutorHistoryUpdated(userId, remaining);
+      return remaining;
+    }
+
     localStorage.removeItem(getAiTutorHistoryKey(userId));
-    window.dispatchEvent(
-      new CustomEvent('ai-tutor-history-updated', {
-        detail: { userId, history: [] },
-      })
-    );
+    dispatchAiTutorHistoryUpdated(userId, []);
+    return [];
   } catch (err) {
     console.error('Failed to clear AI tutor history:', err);
+    return [];
   }
-}
-
-/**
- * Format a timestamp into human-readable Vietnamese time.
- */
-export function formatConversationTime(timestamp: number): string {
-  if (!timestamp) return '';
-  const now = Date.now();
-  const diffSec = Math.floor((now - timestamp) / 1000);
-
-  if (diffSec < 60) return 'Vừa xong';
-  const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin} phút trước`;
-  const diffHours = Math.floor(diffMin / 60);
-  if (diffHours < 24) return `${diffHours} giờ trước`;
-  const diffDays = Math.floor(diffHours / 24);
-  if (diffDays < 7) return `${diffDays} ngày trước`;
-
-  const date = new Date(timestamp);
-  const hours = String(date.getHours()).padStart(2, '0');
-  const minutes = String(date.getMinutes()).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const year = date.getFullYear();
-
-  return `${hours}:${minutes} ${day}/${month}/${year}`;
 }

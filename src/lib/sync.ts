@@ -4,6 +4,11 @@ import { OnboardingState } from '@/types/onboarding';
 import { RoleplayConversation } from '@/types/roleplay';
 import { AiTutorConversation } from '@/lib/ai/types';
 import { MAX_AI_TUTOR_CONVERSATIONS } from '@/lib/ai/history';
+import { MAX_CHAT_ROOM_CONVERSATIONS } from '@/lib/roleplay/history';
+import {
+  enforceConversationLimit,
+  mergeConversationSavedState,
+} from './conversation-history';
 import { calculateEstimatedScore } from './srs';
 import { generateLearningPath } from './placement/learningPath';
 import { mergeRecentVocabHistory, mergeVocabStudyState } from './vocab-study';
@@ -195,6 +200,7 @@ export function mergeUserProgress(
         const mergedIsAutoBubble = Boolean(
           existing.isAutoBubble || conv.isAutoBubble
         );
+        const savedFields = mergeConversationSavedState(existing, conv, newer);
         historyMap.set(conv.id, {
           ...newer,
           messages: mergedMessages.length > 0 ? mergedMessages : newer.messages,
@@ -207,13 +213,15 @@ export function mergeUserProgress(
             ? { lastUserInteractionAt: mergedInteractionAt }
             : {}),
           ...(mergedIsAutoBubble ? { isAutoBubble: true } : {}),
+          ...savedFields,
         });
       }
     }
 
-    const mergedChatHistory = Array.from(historyMap.values())
-      .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
-      .slice(0, 10);
+    const mergedChatHistory = enforceConversationLimit(
+      Array.from(historyMap.values()),
+      MAX_CHAT_ROOM_CONVERSATIONS
+    );
 
     mergedRoleplay = {
       ...baseRoleplay,
@@ -222,7 +230,7 @@ export function mergeUserProgress(
     };
   }
 
-  // 7. Merge AI Tutor conversation history across devices (strictly up to 5 most recent)
+  // 7. Merge AI Tutor conversation history across devices (all saved + up to 10 most recent unsaved)
   let mergedAiTutorHistory: AiTutorConversation[] | undefined = undefined;
   if (local.aiTutorHistory || remote.aiTutorHistory) {
     const tutorHistoryMap = new Map<string, AiTutorConversation>();
@@ -234,14 +242,22 @@ export function mergeUserProgress(
     for (const conv of allTutorHistory) {
       if (!conv || !conv.id) continue;
       const existing = tutorHistoryMap.get(conv.id);
-      if (!existing || (conv.updatedAt || 0) > (existing.updatedAt || 0)) {
+      if (!existing) {
         tutorHistoryMap.set(conv.id, conv);
+      } else {
+        const newer = (conv.updatedAt || 0) > (existing.updatedAt || 0) ? conv : existing;
+        const savedFields = mergeConversationSavedState(existing, conv, newer);
+        tutorHistoryMap.set(conv.id, {
+          ...newer,
+          ...savedFields,
+        });
       }
     }
 
-    mergedAiTutorHistory = Array.from(tutorHistoryMap.values())
-      .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
-      .slice(0, MAX_AI_TUTOR_CONVERSATIONS);
+    mergedAiTutorHistory = enforceConversationLimit(
+      Array.from(tutorHistoryMap.values()),
+      MAX_AI_TUTOR_CONVERSATIONS
+    );
   }
 
   // 8. Merge custom vocabulary & sentence patterns across devices

@@ -31,10 +31,12 @@ import {
   Search,
   Layers,
   Pencil,
+  Bookmark,
 } from 'lucide-react';
 import { useChat } from '@/contexts/ChatContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { formatConversationTime, MAX_AI_TUTOR_CONVERSATIONS } from '@/lib/ai/history';
+import { getConversationCounts } from '@/lib/conversation-history';
 import { formatMessageFullTime, formatMessageTime } from '@/lib/utils';
 import { MarkdownMessage } from './MarkdownMessage';
 import { allVocabularyWords } from '@/data/vocabulary';
@@ -78,6 +80,7 @@ export function ChatBotWidget() {
     currentConversationId,
     currentConversationTitle,
     renameConversation,
+    toggleSaveConversation,
     history,
     startNewConversation,
     loadConversation,
@@ -97,7 +100,8 @@ export function ChatBotWidget() {
   const [showClearAllConfirm, setShowClearAllConfirm] = useState(false);
   const [showClearCurrentConfirm, setShowClearCurrentConfirm] = useState(false);
 
-  // History search and conversation rename states
+  // History search, filter and conversation rename states
+  const [historyFilterTab, setHistoryFilterTab] = useState<'all' | 'saved' | 'recent'>('all');
   const [historySearchQuery, setHistorySearchQuery] = useState('');
   const [editingConvId, setEditingConvId] = useState<string | null>(null);
   const [editingTitleInput, setEditingTitleInput] = useState('');
@@ -525,10 +529,35 @@ export function ChatBotWidget() {
     ];
   })();
 
+  const { savedCount, recentCount } = useMemo(
+    () => getConversationCounts(history),
+    [history]
+  );
+
+  const currentConversationInHistory = useMemo(
+    () =>
+      currentConversationId
+        ? history.find((c) => c.id === currentConversationId) || null
+        : null,
+    [history, currentConversationId]
+  );
+
+  const isCurrentConversationSaved = Boolean(currentConversationInHistory?.isSaved);
+
+  const tabHistory = useMemo<AiTutorConversation[]>(() => {
+    if (historyFilterTab === 'saved') {
+      return history.filter((c) => Boolean(c.isSaved));
+    }
+    if (historyFilterTab === 'recent') {
+      return history.filter((c) => !c.isSaved);
+    }
+    return history;
+  }, [history, historyFilterTab]);
+
   const filteredHistory = useMemo<AiTutorConversation[]>(() => {
     const q = historySearchQuery.trim().toLowerCase();
-    if (!q) return history;
-    return history.filter((conv: AiTutorConversation) => {
+    if (!q) return tabHistory;
+    return tabHistory.filter((conv: AiTutorConversation) => {
       if (conv.title.toLowerCase().includes(q)) return true;
       if (conv.lastMessageSnippet?.toLowerCase().includes(q)) return true;
       if (conv.wordContext?.word.toLowerCase().includes(q)) return true;
@@ -544,7 +573,7 @@ export function ChatBotWidget() {
       }
       return conv.messages.some((m) => m.content.toLowerCase().includes(q));
     });
-  }, [history, historySearchQuery]);
+  }, [tabHistory, historySearchQuery]);
 
   const handleStartRename = (id: string, currentTitle: string, e?: React.MouseEvent) => {
     e?.stopPropagation();
@@ -585,8 +614,8 @@ export function ChatBotWidget() {
     setConfirmDeleteId(null);
   };
 
-  const handleConfirmClearAll = () => {
-    clearAllHistory();
+  const handleConfirmClearAll = (keepSaved = false) => {
+    clearAllHistory({ keepSaved });
     setShowClearAllConfirm(false);
   };
 
@@ -831,15 +860,21 @@ export function ChatBotWidget() {
                     >
                       <ArrowLeft className="w-4 h-4" />
                     </button>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <h3 className="text-sm font-bold text-slate-100">Lịch Sử Hội Thoại</h3>
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/15 border border-indigo-500/30 text-indigo-300">
                         {user
                           ? historySearchQuery.trim()
-                            ? `${filteredHistory.length}/${history.length} tìm thấy`
-                            : `${history.length}/${MAX_AI_TUTOR_CONVERSATIONS} gần nhất`
+                            ? `${filteredHistory.length}/${tabHistory.length} tìm thấy`
+                            : `${recentCount}/${MAX_AI_TUTOR_CONVERSATIONS} gần nhất`
                           : 'Yêu cầu đăng nhập'}
                       </span>
+                      {user && savedCount > 0 && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 border border-amber-500/35 text-amber-300">
+                          <Bookmark className="w-2.5 h-2.5 fill-current" />
+                          <span>{savedCount} đã lưu</span>
+                        </span>
+                      )}
                     </div>
                   </div>
                 )}
@@ -849,6 +884,41 @@ export function ChatBotWidget() {
                   className="flex items-center gap-1 shrink-0"
                   onDoubleClick={(e) => e.stopPropagation()}
                 >
+                  {/* Save Current Conversation Button */}
+                  {activeTab === 'chat' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!user) {
+                          openAuthModal();
+                          return;
+                        }
+                        if (currentConversationInHistory) {
+                          toggleSaveConversation(currentConversationInHistory.id);
+                        }
+                      }}
+                      disabled={Boolean(user && !currentConversationInHistory)}
+                      title={
+                        !user
+                          ? 'Đăng nhập để lưu cuộc hội thoại'
+                          : !currentConversationInHistory
+                          ? 'Hãy gửi ít nhất 1 câu hỏi để lưu cuộc hội thoại'
+                          : isCurrentConversationSaved
+                          ? 'Đã lưu (không tính vào giới hạn 10 gần nhất) - Nhấn để bỏ lưu'
+                          : 'Lưu cuộc hội thoại (không tính vào giới hạn 10 gần nhất)'
+                      }
+                      className={`p-1.5 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
+                        isCurrentConversationSaved
+                          ? 'text-amber-400 bg-amber-500/15 hover:bg-amber-500/25'
+                          : 'text-slate-400 hover:text-amber-300 hover:bg-slate-800'
+                      }`}
+                    >
+                      <Bookmark
+                        className={`w-4 h-4 ${isCurrentConversationSaved ? 'fill-current' : ''}`}
+                      />
+                    </button>
+                  )}
+
                   {/* New Conversation Button */}
                   <button
                     type="button"
@@ -867,7 +937,7 @@ export function ChatBotWidget() {
                     <button
                       type="button"
                       onClick={() => setActiveTab('history')}
-                      title={`Xem lịch sử ${MAX_AI_TUTOR_CONVERSATIONS} cuộc hội thoại gần nhất`}
+                      title={`Xem lịch sử (${savedCount} đã lưu, ${recentCount}/${MAX_AI_TUTOR_CONVERSATIONS} gần nhất)`}
                       className="relative p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors"
                     >
                       <History className="w-4 h-4" />
@@ -1263,19 +1333,42 @@ export function ChatBotWidget() {
             <div className="flex-1 flex flex-col overflow-hidden bg-slate-950/40">
               {/* Clear All Confirmation Bar */}
               {showClearAllConfirm && (
-                <div className="px-4 py-2.5 bg-rose-500/15 border-b border-rose-500/30 flex items-center justify-between gap-2 text-xs text-rose-300 shrink-0 animate-in fade-in duration-150">
+                <div className="px-4 py-2.5 bg-rose-500/15 border-b border-rose-500/30 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-300 shrink-0 animate-in fade-in duration-150">
                   <div className="flex items-center gap-1.5">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                    <span>Xóa toàn bộ {history.length} cuộc hội thoại?</span>
+                    <span>
+                      {savedCount > 0
+                        ? `Có ${savedCount} hội thoại đã lưu. Bạn muốn xóa thế nào?`
+                        : `Xóa toàn bộ ${history.length} cuộc hội thoại?`}
+                    </span>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={handleConfirmClearAll}
-                      className="px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-500 text-white font-bold text-[11px]"
-                    >
-                      Xóa hết
-                    </button>
+                    {savedCount > 0 ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleConfirmClearAll(true)}
+                          className="px-2 py-0.5 rounded bg-amber-600 hover:bg-amber-500 text-white font-bold text-[11px]"
+                        >
+                          Chỉ xóa chưa lưu
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleConfirmClearAll(false)}
+                          className="px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-500 text-white font-bold text-[11px]"
+                        >
+                          Xóa tất cả
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleConfirmClearAll(false)}
+                        className="px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-500 text-white font-bold text-[11px]"
+                      >
+                        Xóa hết
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => setShowClearAllConfirm(false)}
@@ -1331,7 +1424,7 @@ export function ChatBotWidget() {
                         Chưa có cuộc hội thoại nào
                       </h4>
                       <p className="text-xs text-slate-400 max-w-xs mx-auto leading-relaxed">
-                        Khi bạn đặt câu hỏi với AI Tutor, {MAX_AI_TUTOR_CONVERSATIONS} cuộc hội thoại gần nhất sẽ tự động được lưu lại tại đây theo tài khoản của bạn.
+                        Khi bạn đặt câu hỏi với AI Tutor, {MAX_AI_TUTOR_CONVERSATIONS} cuộc hội thoại gần nhất sẽ tự động được lưu lại. Nhấn <strong>Lưu</strong> để giữ vĩnh viễn không bị tính vào giới hạn này.
                       </p>
                     </div>
                     <button
@@ -1349,6 +1442,44 @@ export function ChatBotWidget() {
                 ) : (
                   /* Case 3: User is logged in and has conversations */
                   <>
+                    {/* Filter Tabs */}
+                    <div className="flex items-center gap-1.5 flex-wrap mb-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setHistoryFilterTab('all')}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all border ${
+                          historyFilterTab === 'all'
+                            ? 'bg-indigo-600/20 border-indigo-500/50 text-indigo-300'
+                            : 'bg-slate-900/80 border-slate-800 text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        Tất cả ({history.length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setHistoryFilterTab('saved')}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all border ${
+                          historyFilterTab === 'saved'
+                            ? 'bg-amber-500/20 border-amber-500/50 text-amber-300'
+                            : 'bg-slate-900/80 border-slate-800 text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        <Bookmark className={`w-2.5 h-2.5 ${historyFilterTab === 'saved' ? 'fill-current' : ''}`} />
+                        <span>Đã lưu ({savedCount})</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setHistoryFilterTab('recent')}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all border ${
+                          historyFilterTab === 'recent'
+                            ? 'bg-indigo-600/20 border-indigo-500/50 text-indigo-300'
+                            : 'bg-slate-900/80 border-slate-800 text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        Gần đây ({recentCount}/{MAX_AI_TUTOR_CONVERSATIONS})
+                      </button>
+                    </div>
+
                     {/* Search Bar in History Screen */}
                     <div className="relative mb-2 shrink-0">
                       <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -1373,20 +1504,42 @@ export function ChatBotWidget() {
 
                     {filteredHistory.length === 0 ? (
                       <div className="py-8 px-3 text-center space-y-2">
-                        <Search className="w-6 h-6 text-slate-500 mx-auto" />
+                        {historyFilterTab === 'saved' && !historySearchQuery.trim() ? (
+                          <Bookmark className="w-6 h-6 text-amber-400/80 mx-auto" />
+                        ) : (
+                          <Search className="w-6 h-6 text-slate-500 mx-auto" />
+                        )}
                         <p className="text-xs font-semibold text-slate-300">
-                          Không tìm thấy cuộc hội thoại nào
+                          {historyFilterTab === 'saved' && !historySearchQuery.trim()
+                            ? 'Chưa có cuộc hội thoại nào được lưu'
+                            : historyFilterTab === 'recent' && !historySearchQuery.trim()
+                            ? 'Không có cuộc hội thoại gần đây chưa lưu'
+                            : 'Không tìm thấy cuộc hội thoại nào'}
                         </p>
-                        <p className="text-[11px] text-slate-500">
-                          Không có kết quả phù hợp với từ khóa &ldquo;{historySearchQuery}&rdquo;
+                        <p className="text-[11px] text-slate-500 max-w-[260px] mx-auto">
+                          {historyFilterTab === 'saved' && !historySearchQuery.trim()
+                            ? 'Nhấn biểu tượng Đánh dấu trên cuộc hội thoại để giữ lại vĩnh viễn không tính vào giới hạn 10 cuộc gần nhất.'
+                            : historyFilterTab === 'recent' && !historySearchQuery.trim()
+                            ? 'Tất cả cuộc hội thoại hiện tại đều đã được lưu.'
+                            : `Không có kết quả phù hợp với từ khóa "${historySearchQuery}"`}
                         </p>
-                        <button
-                          type="button"
-                          onClick={() => setHistorySearchQuery('')}
-                          className="inline-block px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300 transition-colors cursor-pointer"
-                        >
-                          Xóa tìm kiếm
-                        </button>
+                        {historySearchQuery.trim() ? (
+                          <button
+                            type="button"
+                            onClick={() => setHistorySearchQuery('')}
+                            className="inline-block px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300 transition-colors cursor-pointer"
+                          >
+                            Xóa tìm kiếm
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setHistoryFilterTab('all')}
+                            className="inline-block px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300 transition-colors cursor-pointer"
+                          >
+                            Xem tất cả
+                          </button>
+                        )}
                       </div>
                     ) : (
                       filteredHistory.map((conv) => {
@@ -1401,6 +1554,8 @@ export function ChatBotWidget() {
                             className={`group relative rounded-2xl border p-3 cursor-pointer transition-all ${
                               isActive
                                 ? 'bg-slate-800/95 border-indigo-500/60 shadow-md shadow-indigo-500/10'
+                                : conv.isSaved
+                                ? 'bg-slate-900/80 hover:bg-slate-800/60 border-amber-500/30 hover:border-amber-500/50'
                                 : 'bg-slate-900/80 hover:bg-slate-800/60 border-slate-800/80 hover:border-slate-700'
                             }`}
                           >
@@ -1456,6 +1611,12 @@ export function ChatBotWidget() {
                                   >
                                     <Pencil className="w-3 h-3" />
                                   </button>
+                                  {conv.isSaved && (
+                                    <span className="inline-flex items-center gap-0.5 text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/35 shrink-0">
+                                      <Bookmark className="w-2.5 h-2.5 fill-current" />
+                                      <span>Đã lưu</span>
+                                    </span>
+                                  )}
                                   {isActive && (
                                     <span className="inline-flex items-center gap-1 text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">
                                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
@@ -1517,6 +1678,28 @@ export function ChatBotWidget() {
                               </span>
 
                               <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    toggleSaveConversation(conv.id);
+                                  }}
+                                  title={
+                                    conv.isSaved
+                                      ? 'Bỏ lưu (sẽ tính lại vào giới hạn 10 cuộc gần nhất)'
+                                      : 'Lưu cuộc hội thoại (không tính vào giới hạn 10 gần nhất)'
+                                  }
+                                  className={`p-1 rounded-md transition-colors ${
+                                    conv.isSaved
+                                      ? 'text-amber-400 bg-amber-500/15 hover:bg-amber-500/25'
+                                      : 'text-slate-500 hover:text-amber-300 hover:bg-amber-500/10'
+                                  }`}
+                                >
+                                  <Bookmark
+                                    className={`w-3.5 h-3.5 ${conv.isSaved ? 'fill-current' : ''}`}
+                                  />
+                                </button>
+
                                 {isConfirmingDelete ? (
                                   <div
                                     onClick={(e) => e.stopPropagation()}

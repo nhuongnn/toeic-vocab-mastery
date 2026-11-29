@@ -114,5 +114,8 @@ export interface RoleplayConversation {
   summary?: RoleplaySessionSummary;
   isAutoBubble?: boolean;
   lastUserInteractionAt?: number;
+  isSaved?: boolean;
+  savedAt?: number;
+  savedUpdatedAt?: number;
 }
 

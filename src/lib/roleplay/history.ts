@@ -1,7 +1,13 @@
 import { RoleplayConversation } from '@/types/roleplay';
+import {
+  enforceConversationLimit,
+  formatConversationTime,
+} from '../conversation-history';
 
 export const CHAT_ROOM_HISTORY_KEY = 'toeic_chat_room_history_v1';
 export const MAX_CHAT_ROOM_CONVERSATIONS = 10;
+
+export { formatConversationTime };
 
 /**
  * Generate a unique ID for a chat room conversation session.
@@ -12,8 +18,14 @@ export function generateConversationId(): string {
   return `conv_${timestamp}_${randomStr}`;
 }
 
+function dispatchChatRoomHistoryUpdated(history: RoleplayConversation[]): void {
+  window.dispatchEvent(
+    new CustomEvent('chat-room-history-updated', { detail: history })
+  );
+}
+
 /**
- * Retrieve saved chat room conversation history (up to 10 most recent).
+ * Retrieve chat room conversation history (all saved conversations + up to 10 most recent unsaved).
  */
 export function getChatRoomHistory(): RoleplayConversation[] {
   if (typeof window === 'undefined') return [];
@@ -23,10 +35,7 @@ export function getChatRoomHistory(): RoleplayConversation[] {
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
 
-    // Ensure sorted by updatedAt descending, capped at MAX_CHAT_ROOM_CONVERSATIONS
-    return parsed
-      .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
-      .slice(0, MAX_CHAT_ROOM_CONVERSATIONS);
+    return enforceConversationLimit(parsed, MAX_CHAT_ROOM_CONVERSATIONS);
   } catch (err) {
     console.error('Failed to load chat room history from localStorage:', err);
     return [];
@@ -62,30 +71,76 @@ export function getTodayConversations(): RoleplayConversation[] {
 
 /**
  * Save or update a conversation in history.
- * Automatically keeps only the 10 most recent conversations.
+ * Preserves all saved (`isSaved`) conversations and caps unsaved conversations at 10 most recent.
  */
-export function saveChatRoomConversation(conversation: RoleplayConversation): RoleplayConversation[] {
+export function saveChatRoomConversation(
+  conversation: RoleplayConversation
+): RoleplayConversation[] {
   if (typeof window === 'undefined') return [];
   try {
     const existing = getChatRoomHistory();
-    // Remove if already exists to update its position and content
-    const filtered = existing.filter((item) => item.id !== conversation.id);
+    const prev = existing.find((item) => item.id === conversation.id);
+    const nextConversation: RoleplayConversation = {
+      ...conversation,
+      ...(conversation.isSaved === undefined && prev?.isSaved !== undefined
+        ? {
+            isSaved: prev.isSaved,
+            ...(prev.savedAt ? { savedAt: prev.savedAt } : {}),
+            ...(prev.savedUpdatedAt ? { savedUpdatedAt: prev.savedUpdatedAt } : {}),
+          }
+        : {}),
+    };
 
-    // Prepend the new/updated conversation
-    const updated = [conversation, ...filtered]
-      .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
-      .slice(0, MAX_CHAT_ROOM_CONVERSATIONS);
+    const filtered = existing.filter((item) => item.id !== conversation.id);
+    const updated = enforceConversationLimit(
+      [nextConversation, ...filtered],
+      MAX_CHAT_ROOM_CONVERSATIONS
+    );
 
     localStorage.setItem(CHAT_ROOM_HISTORY_KEY, JSON.stringify(updated));
-
-    // Dispatch custom event for cross-component sync
-    window.dispatchEvent(
-      new CustomEvent('chat-room-history-updated', { detail: updated })
-    );
+    dispatchChatRoomHistoryUpdated(updated);
 
     return updated;
   } catch (err) {
     console.error('Failed to save chat room conversation to localStorage:', err);
+    return [];
+  }
+}
+
+/**
+ * Toggle or explicitly set the saved status of a chat room conversation.
+ * Saved conversations are excluded from the 10-recent-conversation limit.
+ */
+export function toggleSaveChatRoomConversation(
+  id: string,
+  forceSaved?: boolean
+): RoleplayConversation[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const existing = getChatRoomHistory();
+    let changed = false;
+    const mapped = existing.map((item) => {
+      if (item.id !== id) return item;
+      changed = true;
+      const nextSaved = typeof forceSaved === 'boolean' ? forceSaved : !item.isSaved;
+      const now = Date.now();
+      return {
+        ...item,
+        isSaved: nextSaved,
+        savedAt: nextSaved ? item.savedAt || now : undefined,
+        savedUpdatedAt: now,
+      };
+    });
+
+    if (!changed) return existing;
+
+    const updated = enforceConversationLimit(mapped, MAX_CHAT_ROOM_CONVERSATIONS);
+    localStorage.setItem(CHAT_ROOM_HISTORY_KEY, JSON.stringify(updated));
+    dispatchChatRoomHistoryUpdated(updated);
+
+    return updated;
+  } catch (err) {
+    console.error('Failed to toggle save state for chat room conversation:', err);
     return [];
   }
 }
@@ -100,10 +155,7 @@ export function deleteChatRoomConversation(id: string): RoleplayConversation[] {
     const updated = existing.filter((item) => item.id !== id);
 
     localStorage.setItem(CHAT_ROOM_HISTORY_KEY, JSON.stringify(updated));
-
-    window.dispatchEvent(
-      new CustomEvent('chat-room-history-updated', { detail: updated })
-    );
+    dispatchChatRoomHistoryUpdated(updated);
 
     return updated;
   } catch (err) {
@@ -136,10 +188,7 @@ export function renameChatRoomConversation(
     });
 
     localStorage.setItem(CHAT_ROOM_HISTORY_KEY, JSON.stringify(updated));
-
-    window.dispatchEvent(
-      new CustomEvent('chat-room-history-updated', { detail: updated })
-    );
+    dispatchChatRoomHistoryUpdated(updated);
 
     return updated;
   } catch (err) {
@@ -149,42 +198,26 @@ export function renameChatRoomConversation(
 }
 
 /**
- * Clear all chat room conversations.
+ * Clear chat room conversations.
+ * When `options.keepSaved` is true, preserves saved conversations and removes only unsaved ones.
  */
-export function clearAllChatRoomHistory(): void {
-  if (typeof window === 'undefined') return;
+export function clearAllChatRoomHistory(options?: {
+  keepSaved?: boolean;
+}): RoleplayConversation[] {
+  if (typeof window === 'undefined') return [];
   try {
+    if (options?.keepSaved) {
+      const remaining = getChatRoomHistory().filter((item) => Boolean(item.isSaved));
+      localStorage.setItem(CHAT_ROOM_HISTORY_KEY, JSON.stringify(remaining));
+      dispatchChatRoomHistoryUpdated(remaining);
+      return remaining;
+    }
+
     localStorage.removeItem(CHAT_ROOM_HISTORY_KEY);
-    window.dispatchEvent(
-      new CustomEvent('chat-room-history-updated', { detail: [] })
-    );
+    dispatchChatRoomHistoryUpdated([]);
+    return [];
   } catch (err) {
     console.error('Failed to clear chat room history:', err);
+    return [];
   }
-}
-
-/**
- * Format a timestamp into human-readable Vietnamese time.
- */
-export function formatConversationTime(timestamp: number): string {
-  if (!timestamp) return '';
-  const now = Date.now();
-  const diffSec = Math.floor((now - timestamp) / 1000);
-
-  if (diffSec < 60) return 'Vừa xong';
-  const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin} phút trước`;
-  const diffHours = Math.floor(diffMin / 60);
-  if (diffHours < 24) return `${diffHours} giờ trước`;
-  const diffDays = Math.floor(diffHours / 24);
-  if (diffDays < 7) return `${diffDays} ngày trước`;
-
-  const date = new Date(timestamp);
-  const hours = String(date.getHours()).padStart(2, '0');
-  const minutes = String(date.getMinutes()).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const year = date.getFullYear();
-
-  return `${hours}:${minutes} ${day}/${month}/${year}`;
 }

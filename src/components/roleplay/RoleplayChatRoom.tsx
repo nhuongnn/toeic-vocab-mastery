@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useMounted } from '@/hooks/useMounted';
 import {
@@ -40,6 +40,7 @@ import {
   Home,
   Laptop,
   Heart,
+  Bookmark,
 } from 'lucide-react';
 import {
   CharacterConfig,
@@ -63,7 +64,10 @@ import {
   clearAllChatRoomHistory,
   generateConversationId,
   renameChatRoomConversation,
+  toggleSaveChatRoomConversation,
+  MAX_CHAT_ROOM_CONVERSATIONS,
 } from '@/lib/roleplay/history';
+import { getConversationCounts } from '@/lib/conversation-history';
 import { useSpeech } from '@/hooks/useSpeech';
 import { useTranslate } from '@/hooks/useTranslate';
 import { useProgress } from '@/contexts/ProgressContext';
@@ -336,6 +340,15 @@ export function RoleplayChatRoom({ userContext }: RoleplayChatRoomProps) {
         summary: customSummary || summaryData || undefined,
         ...(existingConv?.isAutoBubble ? { isAutoBubble: true } : {}),
         ...(latestUserMsgTs > 0 ? { lastUserInteractionAt: latestUserMsgTs } : {}),
+        ...(existingConv?.isSaved !== undefined
+          ? {
+              isSaved: existingConv.isSaved,
+              ...(existingConv.savedAt ? { savedAt: existingConv.savedAt } : {}),
+              ...(existingConv.savedUpdatedAt
+                ? { savedUpdatedAt: existingConv.savedUpdatedAt }
+                : {}),
+            }
+          : {}),
       };
 
       const updated = saveChatRoomConversation(conv);
@@ -993,13 +1006,18 @@ export function RoleplayChatRoom({ userContext }: RoleplayChatRoomProps) {
     [activeSessionId, handleStartNewConversation, syncChatRoomHistory]
   );
 
-  // Clear all saved conversations
-  const handleClearAllHistory = useCallback(() => {
-    clearAllChatRoomHistory();
-    setHistoryList([]);
-    syncChatRoomHistory([]);
-    handleStartNewConversation();
-  }, [handleStartNewConversation, syncChatRoomHistory]);
+  // Clear saved conversations (all or keeping saved ones)
+  const handleClearAllHistory = useCallback(
+    (options?: { keepSaved?: boolean }) => {
+      const remaining = clearAllChatRoomHistory(options);
+      setHistoryList(remaining);
+      syncChatRoomHistory(remaining);
+      if (!activeSessionId || !remaining.some((c) => c.id === activeSessionId)) {
+        handleStartNewConversation();
+      }
+    },
+    [activeSessionId, handleStartNewConversation, syncChatRoomHistory]
+  );
 
   const handleRenameConversation = useCallback(
     (id: string, newTitle: string) => {
@@ -1009,6 +1027,49 @@ export function RoleplayChatRoom({ userContext }: RoleplayChatRoomProps) {
     },
     [syncChatRoomHistory]
   );
+
+  const handleToggleSaveConversation = useCallback(
+    (id: string) => {
+      const updated = toggleSaveChatRoomConversation(id);
+      setHistoryList(updated);
+      syncChatRoomHistory(updated);
+    },
+    [syncChatRoomHistory]
+  );
+
+  const hasUserMessagesInSession = useMemo(
+    () => messages.some((m) => m.role === 'user'),
+    [messages]
+  );
+
+  const currentConversationInHistory = useMemo(
+    () => historyList.find((c) => c.id === activeSessionId) || null,
+    [historyList, activeSessionId]
+  );
+
+  const isCurrentConversationSaved = Boolean(currentConversationInHistory?.isSaved);
+
+  const { savedCount: savedHistoryCount, recentCount: recentHistoryCount } = useMemo(
+    () => getConversationCounts(historyList),
+    [historyList]
+  );
+
+  const handleToggleSaveCurrentConversation = useCallback(() => {
+    if (!hasUserMessagesInSession || !activeSessionId) return;
+    const existing = getChatRoomConversationById(activeSessionId);
+    if (!existing) {
+      autoSaveConversation(messages);
+    }
+    const updated = toggleSaveChatRoomConversation(activeSessionId);
+    setHistoryList(updated);
+    syncChatRoomHistory(updated);
+  }, [
+    hasUserMessagesInSession,
+    activeSessionId,
+    autoSaveConversation,
+    messages,
+    syncChatRoomHistory,
+  ]);
 
   const handleResetConversation = () => {
     if (confirm('Bạn có chắc muốn bắt đầu lại cuộc hội thoại từ đầu không?')) {
@@ -1296,11 +1357,39 @@ export function RoleplayChatRoom({ userContext }: RoleplayChatRoomProps) {
 
         {/* Action Controls */}
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          {/* Save Current Conversation Button */}
+          <button
+            type="button"
+            onClick={handleToggleSaveCurrentConversation}
+            disabled={!hasUserMessagesInSession}
+            className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold transition-all border shrink-0 disabled:opacity-40 disabled:cursor-not-allowed ${
+              isCurrentConversationSaved
+                ? 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-500/40 text-amber-300'
+                : 'bg-slate-800/80 hover:bg-slate-700 border-slate-700/80 hover:border-amber-500/40 text-slate-200'
+            }`}
+            title={
+              !hasUserMessagesInSession
+                ? 'Gửi ít nhất 1 tin nhắn để lưu cuộc hội thoại'
+                : isCurrentConversationSaved
+                ? 'Đã lưu (không tính vào giới hạn 10 gần nhất) - Nhấn để bỏ lưu'
+                : 'Lưu cuộc hội thoại (không tính vào giới hạn 10 gần nhất)'
+            }
+          >
+            <Bookmark
+              className={`w-3.5 h-3.5 shrink-0 ${
+                isCurrentConversationSaved ? 'fill-current text-amber-400' : 'text-amber-400'
+              }`}
+            />
+            <span className="hidden sm:inline">
+              {isCurrentConversationSaved ? 'Đã lưu' : 'Lưu'}
+            </span>
+          </button>
+
           {/* Conversation History Button */}
           <button
             onClick={() => setIsHistoryOpen(true)}
             className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition-all border border-slate-700/80 hover:border-indigo-500/50 shrink-0"
-            title="Lịch sử các cuộc hội thoại (tối đa 10 cuộc trò chuyện gần nhất)"
+            title={`Lịch sử cuộc hội thoại (${savedHistoryCount} đã lưu, ${recentHistoryCount}/${MAX_CHAT_ROOM_CONVERSATIONS} gần nhất)`}
           >
             <History className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
             <span className="hidden sm:inline">Lịch sử</span>
@@ -2088,6 +2177,7 @@ export function RoleplayChatRoom({ userContext }: RoleplayChatRoomProps) {
         onNewConversation={handleStartNewConversation}
         onDeleteConversation={handleDeleteConversation}
         onRenameConversation={handleRenameConversation}
+        onToggleSaveConversation={handleToggleSaveConversation}
         onClearAll={handleClearAllHistory}
       />
     </div>

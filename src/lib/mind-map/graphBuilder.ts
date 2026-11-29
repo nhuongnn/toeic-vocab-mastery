@@ -502,12 +502,16 @@ export function buildCategoryGraph(
  * Mode 3: Root Family — groups all vocabulary words sharing a Latin/Greek root.
  */
 export function buildRootFamilyGraph(
-  family: RootFamily,
+  family: RootFamily | undefined,
   allWords: VocabularyWord[],
   srsCards: Record<string, SRSCard>
 ): MindMapGraph {
   const nodes: MindMapNode[] = [];
   const edges: MindMapEdge[] = [];
+
+  if (!family) {
+    return { nodes, edges, centerNodeId: 'root:empty' };
+  }
 
   const centerId = `root:${family.root.toLowerCase()}`;
   nodes.push(
@@ -525,9 +529,17 @@ export function buildRootFamilyGraph(
   );
 
   const wordMap = new Map(allWords.map((w) => [w.id, w]));
+  const seenLabels = new Set<string>();
   const familyWords = family.words
     .map((id) => wordMap.get(id))
-    .filter((w): w is VocabularyWord => Boolean(w))
+    .filter((w): w is VocabularyWord => {
+      if (!w) return false;
+      const key = w.word.trim().toLowerCase();
+      if (seenLabels.has(key)) return false;
+      seenLabels.add(key);
+      return true;
+    })
+    .sort((a, b) => (b.toeicFrequency || 0) - (a.toeicFrequency || 0))
     .slice(0, 32);
 
   for (const w of familyWords) {

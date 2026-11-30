@@ -18,15 +18,15 @@ const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const { progress, updatePreferences } = useProgress();
-  const [theme, setThemeState] = useState<ThemeMode>('dark');
-  const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>('dark');
+  const [theme, setThemeState] = useState<ThemeMode>('light');
+  const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>('light');
   const [mounted, setMounted] = useState(false);
 
   // Apply theme to DOM
   const applyTheme = useCallback((targetTheme: ThemeMode) => {
     if (typeof window === 'undefined') return;
 
-    let isDark = true;
+    let isDark = false;
     if (targetTheme === 'light') {
       isDark = false;
     } else if (targetTheme === 'dark') {
@@ -68,7 +68,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   // Initialize on mount
   useEffect(() => {
     setMounted(true);
-    let initialTheme: ThemeMode = 'dark';
+    let initialTheme: ThemeMode = 'light';
 
     try {
       const stored = localStorage.getItem(THEME_STORAGE_KEY) as ThemeMode | null;
@@ -86,17 +86,17 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         }
       }
     } catch {
-      initialTheme = 'dark';
+      initialTheme = 'light';
     }
 
     setThemeState(initialTheme);
 
     const isTargetDark =
-      initialTheme === 'light'
-        ? false
+      initialTheme === 'dark'
+        ? true
         : initialTheme === 'system'
         ? window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
-        : true;
+        : false;
 
     setResolvedTheme(isTargetDark ? 'dark' : 'light');
 
@@ -174,7 +174,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     <ThemeContext.Provider
       value={{
         theme,
-        resolvedTheme: mounted ? resolvedTheme : 'dark',
+        resolvedTheme: mounted ? resolvedTheme : 'light',
         setTheme,
         toggleTheme,
       }}

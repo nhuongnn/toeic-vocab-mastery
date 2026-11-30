@@ -30,7 +30,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#020617',
+  themeColor: '#f4f6f9',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 5,
@@ -44,7 +44,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className="h-full dark antialiased"
+      className="h-full light antialiased"
       suppressHydrationWarning
     >
       <head>
@@ -53,7 +53,7 @@ export default function RootLayout({
             __html: `
               (function() {
                 try {
-                  var theme = 'dark';
+                  var theme = 'light';
                   var explicit = localStorage.getItem('toeic_theme');
                   if (explicit === 'light' || explicit === 'dark' || explicit === 'system') {
                     theme = explicit;
@@ -69,13 +69,13 @@ export default function RootLayout({
                     }
                   }
 
-                  var isDark = true;
-                  if (theme === 'light') {
-                    isDark = false;
+                  var isDark = false;
+                  if (theme === 'dark') {
+                    isDark = true;
                   } else if (theme === 'system') {
                     isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
                   } else {
-                    isDark = true;
+                    isDark = false;
                   }
 
                   var root = document.documentElement;

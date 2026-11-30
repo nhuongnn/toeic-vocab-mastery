@@ -24,7 +24,7 @@ export const DEFAULT_PROGRESS: UserProgressData = {
     autoPlayPronunciation: true,
     speechRate: 0.9,
     speechAccent: 'en-US',
-    theme: 'dark',
+    theme: 'light',
     preferredDictionary: 'cambridge',
     translationProvider: 'mymemory',
     translationGeminiModel: 'gemini-flash-lite-latest',
@@ -49,16 +49,16 @@ export function loadUserProgress(): UserProgressData {
       preferences: { ...DEFAULT_PROGRESS.preferences, ...(parsed.preferences || {}) },
     };
 
-    // Normalize theme: if legacy had 'system' and no explicit toeic_theme was set, migrate to 'dark'
+    // Normalize theme: if legacy had 'system' and no explicit toeic_theme was set, migrate to 'light'
     const explicitTheme = localStorage.getItem('toeic_theme');
     if (explicitTheme && ['light', 'dark', 'system'].includes(explicitTheme)) {
       loaded.preferences.theme = explicitTheme as 'light' | 'dark' | 'system';
     } else {
-      // Default theme is strictly 'dark'
+      // Default theme is 'light'
       if (loaded.preferences.theme === 'system' || !loaded.preferences.theme) {
-        loaded.preferences.theme = 'dark';
+        loaded.preferences.theme = 'light';
         try {
-          localStorage.setItem('toeic_theme', 'dark');
+          localStorage.setItem('toeic_theme', 'light');
           localStorage.setItem(STORAGE_KEY, JSON.stringify(loaded));
         } catch {}
       }

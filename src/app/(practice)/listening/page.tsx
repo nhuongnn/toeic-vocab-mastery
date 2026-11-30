@@ -24,6 +24,7 @@ import { Part3ConversationsView } from '@/components/listening/Part3Conversation
 import { Part4ShortTalksView } from '@/components/listening/Part4ShortTalksView';
 import { VideoListeningLabView } from '@/components/listening/VideoListeningLabView';
 import { FullListeningSimulation } from '@/components/listening/FullListeningSimulation';
+import { useTheme } from '@/contexts/ThemeContext';
 import {
   part1Questions,
   part2Questions,
@@ -37,6 +38,8 @@ type MainTab = 'audio' | 'video' | 'reflex';
 type AudioSubTab = 'full' | 'part1' | 'part2' | 'part3' | 'part4';
 
 export default function ListeningPage() {
+  const { resolvedTheme } = useTheme();
+  const isLight = resolvedTheme === 'light';
   const [activeTab, setActiveTab] = useState<MainTab>('audio');
   const [audioSubTab, setAudioSubTab] = useState<AudioSubTab>('full');
 
@@ -146,13 +149,21 @@ export default function ListeningPage() {
           onClick={() => setActiveTab('audio')}
           className={`w-full sm:flex-1 py-3 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 ${
             activeTab === 'audio'
-              ? 'bg-sky-600 text-white shadow-lg shadow-sky-600/30'
+              ? isLight
+                ? 'bg-[#35509a] text-white shadow-sm'
+                : 'bg-sky-600 text-white shadow-lg shadow-sky-600/30'
               : 'text-slate-400 hover:text-slate-200'
           }`}
         >
           <Headphones className="w-4 h-4" />
           <span>Full TOEIC Audio (Parts 1-4)</span>
-          <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-950/60 text-sky-300">
+          <span
+            className={`text-[10px] px-2 py-0.5 rounded-full ${
+              isLight && activeTab === 'audio'
+                ? 'bg-white/20 text-white'
+                : 'bg-slate-950/60 text-sky-300'
+            }`}
+          >
             {stats.totalAudioQuestions} câu
           </span>
         </button>
@@ -161,13 +172,21 @@ export default function ListeningPage() {
           onClick={() => setActiveTab('video')}
           className={`w-full sm:flex-1 py-3 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 ${
             activeTab === 'video'
-              ? 'bg-rose-600 text-white shadow-lg shadow-rose-600/30'
+              ? isLight
+                ? 'bg-[#35509a] text-white shadow-sm'
+                : 'bg-rose-600 text-white shadow-lg shadow-rose-600/30'
               : 'text-slate-400 hover:text-slate-200'
           }`}
         >
           <Film className="w-4 h-4" />
           <span>Video Thực Chiến & Đời Thực</span>
-          <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-950/60 text-rose-300">
+          <span
+            className={`text-[10px] px-2 py-0.5 rounded-full ${
+              isLight && activeTab === 'video'
+                ? 'bg-white/20 text-white'
+                : 'bg-slate-950/60 text-rose-300'
+            }`}
+          >
             {stats.totalVideoExercises} Video
           </span>
         </button>

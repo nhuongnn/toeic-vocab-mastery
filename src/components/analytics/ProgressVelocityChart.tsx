@@ -15,6 +15,7 @@ import {
 } from 'recharts';
 import { TrendingUp, Layers, CheckCircle2, Zap } from 'lucide-react';
 import { SRSCard } from '@/types/progress';
+import { useTheme } from '@/contexts/ThemeContext';
 
 interface ProgressVelocityChartProps {
   cards: Record<string, SRSCard>;
@@ -32,6 +33,12 @@ export function ProgressVelocityChart({
   cards,
   totalLearned,
 }: ProgressVelocityChartProps) {
+  const { resolvedTheme } = useTheme();
+  const isLight = resolvedTheme === 'light';
+  const gridStroke = isLight ? '#e2e8f0' : '#1e293b';
+  const axisStroke = isLight ? '#cbd5e1' : '#334155';
+  const primaryColor = isLight ? '#35509a' : '#6366f1';
+  const secondaryColor = isLight ? '#0ea5e9' : '#ec4899';
   const [metricMode, setMetricMode] = useState<'combined' | 'cumulative' | 'weekly'>('combined');
   const [chartData, setChartData] = useState<ChartItem[]>([]);
 
@@ -188,23 +195,23 @@ export function ProgressVelocityChart({
           <ComposedChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
             <defs>
               <linearGradient id="colorCumulative" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#6366f1" stopOpacity={0.4} />
-                <stop offset="95%" stopColor="#6366f1" stopOpacity={0.0} />
+                <stop offset="5%" stopColor={primaryColor} stopOpacity={isLight ? 0.25 : 0.4} />
+                <stop offset="95%" stopColor={primaryColor} stopOpacity={0.0} />
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" vertical={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
             <XAxis
               dataKey="weekLabel"
               stroke="#64748b"
               fontSize={11}
               tickLine={false}
-              axisLine={{ stroke: '#334155' }}
+              axisLine={{ stroke: axisStroke }}
             />
             <YAxis
               stroke="#64748b"
               fontSize={11}
               tickLine={false}
-              axisLine={{ stroke: '#334155' }}
+              axisLine={{ stroke: axisStroke }}
             />
             <Tooltip
               content={({ active, payload, label }) => {
@@ -232,7 +239,7 @@ export function ProgressVelocityChart({
               <Bar
                 dataKey="reviewsCount"
                 name="Lượt ôn tập"
-                fill="#ec4899"
+                fill={secondaryColor}
                 radius={[6, 6, 0, 0]}
                 barSize={18}
               />
@@ -243,7 +250,7 @@ export function ProgressVelocityChart({
                 type="monotone"
                 dataKey="cumulativeWords"
                 name="Tổng từ tích lũy"
-                stroke="#6366f1"
+                stroke={primaryColor}
                 strokeWidth={2.5}
                 fillOpacity={1}
                 fill="url(#colorCumulative)"

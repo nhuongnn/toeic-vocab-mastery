@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { Calendar, Flame, Trophy, Activity, Info } from 'lucide-react';
 import { SRSCard, ExerciseSessionResult } from '@/types/progress';
+import { useTheme } from '@/contexts/ThemeContext';
 
 interface StudyHeatmapProps {
   cards: Record<string, SRSCard>;
@@ -26,6 +27,8 @@ export function StudyHeatmap({
   currentStreak,
   longestStreak,
 }: StudyHeatmapProps) {
+  const { resolvedTheme } = useTheme();
+  const isLight = resolvedTheme === 'light';
   const [hoveredDay, setHoveredDay] = useState<DayData | null>(null);
   const [heatmapData, setHeatmapData] = useState<{
     weeks: DayData[][];
@@ -132,6 +135,20 @@ export function StudyHeatmap({
   const { weeks, activeDaysCount, totalActivities } = heatmapData;
 
   const levelColorClass = (level: number) => {
+    if (isLight) {
+      switch (level) {
+        case 1:
+          return 'bg-[#dce6f7] hover:bg-[#c5d6f2] border-[#c5d6f2]';
+        case 2:
+          return 'bg-[#94aee0] hover:bg-[#7b99d6] border-[#7b99d6]';
+        case 3:
+          return 'bg-[#35509a] hover:bg-[#29407e] border-[#35509a]';
+        case 4:
+          return 'bg-[#15803d] hover:bg-[#166534] border-[#15803d]';
+        default:
+          return 'bg-[#edf2f7] hover:bg-[#e2e8f0] border-[#dce3ec]';
+      }
+    }
     switch (level) {
       case 1:
         return 'bg-indigo-500/30 hover:bg-indigo-500/50 border-indigo-500/30';
@@ -140,7 +157,7 @@ export function StudyHeatmap({
       case 3:
         return 'bg-indigo-500 hover:bg-indigo-400 border-indigo-400 shadow-sm shadow-indigo-500/30';
       case 4:
-        return 'bg-emerald-400 hover:bg-emerald-300 border-emerald-300 shadow-md shadow-emerald-400/40';
+        return 'bg-emerald-500 hover:bg-emerald-400 border-emerald-400 shadow-sm shadow-emerald-500/20';
       default:
         return 'bg-slate-950 hover:bg-slate-800/80 border-slate-800/60';
     }
@@ -243,11 +260,9 @@ export function StudyHeatmap({
         {/* Heatmap Legend */}
         <div className="flex items-center gap-1.5 text-[11px] select-none self-end sm:self-auto">
           <span>Ít</span>
-          <div className="w-3 h-3 rounded-sm border bg-slate-950 border-slate-800" />
-          <div className="w-3 h-3 rounded-sm border bg-indigo-500/30 border-indigo-500/30" />
-          <div className="w-3 h-3 rounded-sm border bg-indigo-500/60 border-indigo-400/50" />
-          <div className="w-3 h-3 rounded-sm border bg-indigo-500 border-indigo-400" />
-          <div className="w-3 h-3 rounded-sm border bg-emerald-400 border-emerald-300" />
+          {[0, 1, 2, 3, 4].map((lvl) => (
+            <div key={lvl} className={`w-3 h-3 rounded-sm border ${levelColorClass(lvl)}`} />
+          ))}
           <span>Nhiều</span>
         </div>
       </div>

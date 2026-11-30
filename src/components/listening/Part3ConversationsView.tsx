@@ -18,6 +18,7 @@ import {
 import { Part3Conversation, ListeningAccent } from '@/types/listening';
 import { useSpeech } from '@/hooks/useSpeech';
 import { AudioPlayerBar } from './AudioPlayerBar';
+import { useTheme } from '@/contexts/ThemeContext';
 
 interface Part3ConversationsViewProps {
   conversations: Part3Conversation[];
@@ -32,6 +33,8 @@ export function Part3ConversationsView({
   const [userAnswers, setUserAnswers] = useState<Record<string, number | null>>({});
   const [showTranscript, setShowTranscript] = useState(false);
   const [activeTurnSpeaker, setActiveTurnSpeaker] = useState<string | null>(null);
+  const { resolvedTheme } = useTheme();
+  const isLight = resolvedTheme === 'light';
 
   const { speak, stop, isPlaying } = useSpeech();
 
@@ -108,8 +111,15 @@ export function Part3ConversationsView({
           {conversations.map((c, idx) => {
             const isFinished = c.questions.every((q) => userAnswers[q.id] !== undefined && userAnswers[q.id] !== null);
             let dotBg = 'bg-slate-800 text-slate-400';
-            if (idx === currentIndex) dotBg = 'ring-2 ring-indigo-500 bg-indigo-500/30 text-white font-bold';
-            else if (isFinished) dotBg = 'bg-emerald-500/30 text-emerald-300 border border-emerald-500/50';
+            if (idx === currentIndex) {
+              dotBg = isLight
+                ? 'bg-[#35509a] text-white ring-2 ring-[#35509a]/30 font-bold'
+                : 'ring-2 ring-indigo-500 bg-indigo-500/30 text-white font-bold';
+            } else if (isFinished) {
+              dotBg = isLight
+                ? 'bg-[#e8effa] text-[#35509a] border border-[#c7d5ec]'
+                : 'bg-emerald-500/30 text-emerald-300 border border-emerald-500/50';
+            }
 
             return (
               <button

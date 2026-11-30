@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { VideoListeningExercise, VideoDictationTask } from '@/types/listening';
 import { useSpeech } from '@/hooks/useSpeech';
+import { useTheme } from '@/contexts/ThemeContext';
 
 interface VideoListeningLabViewProps {
   exercises: VideoListeningExercise[];
@@ -50,7 +51,7 @@ const categoryLabels: Record<string, { labelVi: string; color: string }> = {
   },
   'Marketing & Sales': {
     labelVi: 'Marketing & Bán hàng',
-    color: 'text-rose-400 border-rose-500/30 bg-rose-500/10',
+    color: 'text-indigo-400 border-indigo-500/30 bg-indigo-500/10',
   },
   'Purchasing & Contracts': {
     labelVi: 'Mua sắm & Hợp đồng',
@@ -79,6 +80,8 @@ export function VideoListeningLabView({ exercises }: VideoListeningLabViewProps)
 
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const { speak, stop } = useSpeech();
+  const { resolvedTheme } = useTheme();
+  const isLight = resolvedTheme === 'light';
 
   // Extract unique categories from exercises
   const availableCategories = useMemo(() => {
@@ -207,7 +210,9 @@ export function VideoListeningLabView({ exercises }: VideoListeningLabViewProps)
                 onClick={() => setSelectedCategory(catKey)}
                 className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 ${
                   isCatActive
-                    ? 'bg-rose-600 text-white border-rose-500 shadow-md shadow-rose-600/30'
+                    ? isLight
+                      ? 'bg-[#35509a] text-white border-[#35509a] shadow-sm'
+                      : 'bg-rose-600 text-white border-rose-500 shadow-md shadow-rose-600/30'
                     : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
                 }`}
               >
@@ -251,7 +256,9 @@ export function VideoListeningLabView({ exercises }: VideoListeningLabViewProps)
                 onClick={() => setSelectedId(ex.id)}
                 className={`p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between gap-2.5 ${
                   isSelected
-                    ? 'bg-rose-950/30 border-rose-500/80 shadow-lg shadow-rose-950/40 ring-1 ring-rose-500/50'
+                    ? isLight
+                      ? 'bg-[#e8effa] border-[#35509a] shadow-sm ring-1 ring-[#35509a]/30'
+                      : 'bg-rose-950/30 border-rose-500/80 shadow-lg shadow-rose-950/40 ring-1 ring-rose-500/50'
                     : 'bg-slate-900/60 border-slate-800 hover:border-slate-700 hover:bg-slate-900'
                 }`}
               >
@@ -424,7 +431,9 @@ export function VideoListeningLabView({ exercises }: VideoListeningLabViewProps)
               onClick={() => setActiveTab('quiz')}
               className={`flex-1 py-2 rounded-xl font-bold transition-all flex items-center justify-center gap-1.5 ${
                 activeTab === 'quiz'
-                  ? 'bg-rose-600 text-white shadow-sm'
+                  ? isLight
+                    ? 'bg-[#35509a] text-white shadow-sm'
+                    : 'bg-rose-600 text-white shadow-sm'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
@@ -436,7 +445,9 @@ export function VideoListeningLabView({ exercises }: VideoListeningLabViewProps)
               onClick={() => setActiveTab('dictation')}
               className={`flex-1 py-2 rounded-xl font-bold transition-all flex items-center justify-center gap-1.5 ${
                 activeTab === 'dictation'
-                  ? 'bg-rose-600 text-white shadow-sm'
+                  ? isLight
+                    ? 'bg-[#35509a] text-white shadow-sm'
+                    : 'bg-rose-600 text-white shadow-sm'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
@@ -448,7 +459,9 @@ export function VideoListeningLabView({ exercises }: VideoListeningLabViewProps)
               onClick={() => setActiveTab('transcript')}
               className={`flex-1 py-2 rounded-xl font-bold transition-all flex items-center justify-center gap-1.5 ${
                 activeTab === 'transcript'
-                  ? 'bg-rose-600 text-white shadow-sm'
+                  ? isLight
+                    ? 'bg-[#35509a] text-white shadow-sm'
+                    : 'bg-rose-600 text-white shadow-sm'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
@@ -584,7 +597,13 @@ export function VideoListeningLabView({ exercises }: VideoListeningLabViewProps)
                   >
                     <div className="flex items-center justify-between flex-wrap gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-rose-500/20 text-rose-300">
+                        <span
+                          className={`text-[11px] font-bold px-2 py-0.5 rounded-lg ${
+                            isLight
+                              ? 'bg-[#e8effa] text-[#35509a]'
+                              : 'bg-rose-500/20 text-rose-300'
+                          }`}
+                        >
                           Đoạn {tIndex + 1}
                         </span>
                         <span className="text-xs font-bold text-white">
@@ -610,7 +629,11 @@ export function VideoListeningLabView({ exercises }: VideoListeningLabViewProps)
                               0.9
                             )
                           }
-                          className="inline-flex items-center gap-1 text-[11px] text-rose-400 hover:text-rose-300 bg-rose-500/10 px-2 py-1 rounded-lg transition-colors font-medium"
+                          className={`inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-lg transition-colors font-medium ${
+                            isLight
+                              ? 'text-[#35509a] hover:bg-[#dce6f7] bg-[#e8effa]'
+                              : 'text-rose-400 hover:text-rose-300 bg-rose-500/10'
+                          }`}
                           title="Phát âm câu hoàn chỉnh bằng giọng đọc chuẩn (TTS)"
                         >
                           <Volume2 className="w-3 h-3" />
@@ -643,7 +666,11 @@ export function VideoListeningLabView({ exercises }: VideoListeningLabViewProps)
 
                         <button
                           onClick={() => checkDictationAnswer(task)}
-                          className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition-colors"
+                          className={`px-4 py-2 rounded-xl text-white text-xs font-bold transition-colors ${
+                            isLight
+                              ? 'bg-[#35509a] hover:bg-[#29407e]'
+                              : 'bg-rose-600 hover:bg-rose-500'
+                          }`}
                         >
                           Kiểm tra
                         </button>
@@ -717,7 +744,9 @@ export function VideoListeningLabView({ exercises }: VideoListeningLabViewProps)
                       key={lIdx}
                       className={`p-3 rounded-2xl border space-y-1.5 text-xs transition-colors ${
                         isCurrent
-                          ? 'bg-rose-950/30 border-rose-500/70'
+                          ? isLight
+                            ? 'bg-[#e8effa] border-[#35509a]'
+                            : 'bg-rose-950/30 border-rose-500/70'
                           : 'bg-slate-950/60 border-slate-800/80 hover:border-slate-700'
                       }`}
                     >
@@ -739,7 +768,11 @@ export function VideoListeningLabView({ exercises }: VideoListeningLabViewProps)
 
                           <button
                             onClick={() => speak(line.en, 'en-US', 0.9)}
-                            className="inline-flex items-center gap-1 text-[11px] text-rose-400 hover:text-rose-300 bg-rose-500/10 px-2 py-0.5 rounded transition-colors"
+                            className={`inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded transition-colors ${
+                              isLight
+                                ? 'text-[#35509a] hover:bg-[#dce6f7] bg-[#e8effa]'
+                                : 'text-rose-400 hover:text-rose-300 bg-rose-500/10'
+                            }`}
                             title="Nghe phát âm chuẩn giọng bản xứ (TTS)"
                           >
                             <Volume2 className="w-3 h-3" />

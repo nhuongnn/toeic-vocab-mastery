@@ -18,6 +18,7 @@ import {
 import { Part2Question, ListeningAccent } from '@/types/listening';
 import { useSpeech } from '@/hooks/useSpeech';
 import { AudioPlayerBar } from './AudioPlayerBar';
+import { useTheme } from '@/contexts/ThemeContext';
 
 interface Part2QuestionResponseViewProps {
   questions: Part2Question[];
@@ -32,6 +33,8 @@ export function Part2QuestionResponseView({
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, 'A' | 'B' | 'C' | null>>({});
   const [showPromptScript, setShowPromptScript] = useState(false);
   const [activeAudioChoice, setActiveAudioChoice] = useState<'prompt' | 'A' | 'B' | 'C' | 'all' | null>(null);
+  const { resolvedTheme } = useTheme();
+  const isLight = resolvedTheme === 'light';
 
   const { speak, stop, isPlaying } = useSpeech();
 
@@ -109,9 +112,17 @@ export function Part2QuestionResponseView({
             const ans = selectedAnswers[q.id];
             const isQCorrect = ans === q.correctAnswer;
             let dotBg = 'bg-slate-800 text-slate-400';
-            if (idx === currentIndex) dotBg = 'ring-2 ring-emerald-500 bg-emerald-500/30 text-white font-bold';
-            else if (ans && isQCorrect) dotBg = 'bg-emerald-500/30 text-emerald-300 border border-emerald-500/50';
-            else if (ans && !isQCorrect) dotBg = 'bg-rose-500/30 text-rose-300 border border-rose-500/50';
+            if (idx === currentIndex) {
+              dotBg = isLight
+                ? 'bg-[#35509a] text-white ring-2 ring-[#35509a]/30 font-bold'
+                : 'ring-2 ring-emerald-500 bg-emerald-500/30 text-white font-bold';
+            } else if (ans && isQCorrect) {
+              dotBg = isLight
+                ? 'bg-[#e6f4ea] text-[#15803d] border border-[#bce3c8]'
+                : 'bg-emerald-500/30 text-emerald-300 border border-emerald-500/50';
+            } else if (ans && !isQCorrect) {
+              dotBg = 'bg-rose-500/30 text-rose-300 border border-rose-500/50';
+            }
 
             return (
               <button
@@ -159,7 +170,11 @@ export function Part2QuestionResponseView({
           <div>
             <button
               onClick={() => playPromptAudio()}
-              className="inline-flex items-center gap-3 px-6 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-sm shadow-lg shadow-emerald-600/30 hover:scale-105 active:scale-95 transition-all"
+              className={`inline-flex items-center gap-3 px-6 py-3.5 rounded-2xl text-white font-bold text-sm transition-all hover:scale-105 active:scale-95 ${
+                isLight
+                  ? 'bg-[#35509a] hover:bg-[#29407e] shadow-sm'
+                  : 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 shadow-lg shadow-emerald-600/30'
+              }`}
             >
               <Headphones className="w-5 h-5" />
               <span>Nghe Câu Hỏi / Phát Biểu</span>

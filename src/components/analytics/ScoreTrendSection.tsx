@@ -15,6 +15,7 @@ import {
 import { Target, Trophy, TrendingUp, Sparkles, ArrowRight, ShieldCheck } from 'lucide-react';
 import { getMockTestHistory } from '@/lib/mockTest/storage';
 import { MockTestResult } from '@/types/mockTest';
+import { useTheme } from '@/contexts/ThemeContext';
 
 interface ScoreTrendSectionProps {
   currentEstimatedScore: number;
@@ -27,6 +28,12 @@ export function ScoreTrendSection({
   totalWordsLearned,
   targetScore = 650,
 }: ScoreTrendSectionProps) {
+  const { resolvedTheme } = useTheme();
+  const isLight = resolvedTheme === 'light';
+  const gridStroke = isLight ? '#e2e8f0' : '#1e293b';
+  const axisStroke = isLight ? '#cbd5e1' : '#334155';
+  const lineColor = isLight ? '#35509a' : '#6366f1';
+  const targetColor = isLight ? '#15803d' : '#ec4899';
   const [testHistory, setTestHistory] = useState<MockTestResult[]>([]);
 
   useEffect(() => {
@@ -159,20 +166,20 @@ export function ScoreTrendSection({
       <div className="h-56 sm:h-64 w-full pt-2">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={trendData} margin={{ top: 10, right: 15, left: -20, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+            <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
             <XAxis
               dataKey="label"
               stroke="#64748b"
               fontSize={11}
               tickLine={false}
-              axisLine={{ stroke: '#334155' }}
+              axisLine={{ stroke: axisStroke }}
             />
             <YAxis
               domain={[350, 990]}
               stroke="#64748b"
               fontSize={11}
               tickLine={false}
-              axisLine={{ stroke: '#334155' }}
+              axisLine={{ stroke: axisStroke }}
             />
             <Tooltip
               content={({ active, payload }) => {
@@ -193,11 +200,11 @@ export function ScoreTrendSection({
             {/* Target line */}
             <ReferenceLine
               y={targetScore}
-              stroke="#ec4899"
+              stroke={targetColor}
               strokeDasharray="4 4"
               label={{
                 value: `Mục tiêu ${targetScore}+`,
-                fill: '#ec4899',
+                fill: targetColor,
                 fontSize: 10,
                 position: 'right',
               }}
@@ -206,9 +213,9 @@ export function ScoreTrendSection({
               type="monotone"
               dataKey="score"
               name="Điểm TOEIC"
-              stroke="#6366f1"
+              stroke={lineColor}
               strokeWidth={3}
-              dot={{ fill: '#6366f1', r: 5, strokeWidth: 2, stroke: '#ffffff' }}
+              dot={{ fill: lineColor, r: 5, strokeWidth: 2, stroke: '#ffffff' }}
               activeDot={{ r: 7 }}
             />
           </LineChart>

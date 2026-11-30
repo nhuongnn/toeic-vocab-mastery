@@ -5,6 +5,7 @@ import { MindMapGraph, MindMapNode, MindMapState } from '@/lib/mind-map/types';
 import { extractMindMapLookupTerms } from '@/lib/mind-map/lookup';
 import { renderMindMap } from '@/lib/mind-map/canvasRenderer';
 import { hitTestNode, screenToWorld } from '@/lib/mind-map/interactions';
+import { useTheme } from '@/contexts/ThemeContext';
 
 interface MindMapCanvasProps {
   graph: MindMapGraph | null;
@@ -38,14 +39,17 @@ export function MindMapCanvas({
     node: MindMapNode;
   } | null>(null);
 
+  const { resolvedTheme } = useTheme();
   const stateRef = useRef(state);
   const graphRef = useRef(graph);
   const sizeRef = useRef(size);
+  const themeRef = useRef(resolvedTheme);
 
   useEffect(() => {
     stateRef.current = state;
     graphRef.current = graph;
     sizeRef.current = size;
+    themeRef.current = resolvedTheme;
   });
 
   const entranceStartRef = useRef<number>(0);
@@ -118,6 +122,7 @@ export function MindMapCanvas({
           timeMs: now,
           entranceProgress,
           reducedMotion,
+          theme: themeRef.current,
         });
       } else {
         ctx.clearRect(0, 0, width, height);

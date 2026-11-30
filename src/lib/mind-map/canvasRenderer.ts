@@ -12,6 +12,7 @@ export interface RenderOptions {
   timeMs: number;
   entranceProgress: number; // 0..1
   reducedMotion?: boolean;
+  theme?: 'light' | 'dark';
 }
 
 function isRectVisible(
@@ -34,12 +35,13 @@ export function renderMindMap(
   state: MindMapState,
   options: RenderOptions
 ): void {
-  const { width, height, timeMs, entranceProgress, reducedMotion } = options;
+  const { width, height, timeMs, entranceProgress, reducedMotion, theme = 'dark' } = options;
+  const isLight = theme === 'light';
 
   ctx.clearRect(0, 0, width, height);
 
   // Subtle dot grid background in screen space
-  drawBackgroundGrid(ctx, width, height, state);
+  drawBackgroundGrid(ctx, width, height, state, isLight);
 
   ctx.save();
   ctx.translate(state.panX, state.panY);
@@ -77,6 +79,7 @@ export function renderMindMap(
       timeMs,
       entranceProgress,
       reducedMotion,
+      isLight,
     });
   }
 
@@ -114,6 +117,7 @@ export function renderMindMap(
       entranceProgress,
       reducedMotion,
       zoom: state.zoom,
+      isLight,
     });
   }
 
@@ -124,7 +128,8 @@ function drawBackgroundGrid(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,
-  state: MindMapState
+  state: MindMapState,
+  isLight = false
 ): void {
   const spacing = 36 * state.zoom;
   if (spacing < 12) return;
@@ -132,7 +137,7 @@ function drawBackgroundGrid(
   const offsetX = ((state.panX % spacing) + spacing) % spacing;
   const offsetY = ((state.panY % spacing) + spacing) % spacing;
 
-  ctx.fillStyle = 'rgba(148, 163, 184, 0.08)';
+  ctx.fillStyle = isLight ? 'rgba(71, 85, 105, 0.16)' : 'rgba(148, 163, 184, 0.08)';
   for (let x = offsetX; x < width; x += spacing) {
     for (let y = offsetY; y < height; y += spacing) {
       ctx.beginPath();
@@ -153,9 +158,10 @@ function drawEdge(
     timeMs: number;
     entranceProgress: number;
     reducedMotion?: boolean;
+    isLight?: boolean;
   }
 ): void {
-  const { isHighlighted, dimmed, timeMs, entranceProgress, reducedMotion } = opts;
+  const { isHighlighted, dimmed, timeMs, entranceProgress, reducedMotion, isLight = false } = opts;
 
   ctx.save();
   ctx.globalAlpha = (dimmed ? 0.15 : isHighlighted ? 0.95 : 0.6) * entranceProgress;
@@ -199,12 +205,17 @@ function drawEdge(
     const ly = 0.25 * src.y + 0.5 * cy + 0.25 * tgt.y;
     const textW = ctx.measureText(edge.label).width + 10;
 
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+    ctx.fillStyle = isLight ? 'rgba(248, 250, 252, 0.94)' : 'rgba(15, 23, 42, 0.88)';
     ctx.beginPath();
     ctx.roundRect(lx - textW / 2, ly - 8, textW, 16, 6);
     ctx.fill();
+    if (isLight) {
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
 
-    ctx.fillStyle = '#cbd5e1';
+    ctx.fillStyle = isLight ? '#1e293b' : '#cbd5e1';
     ctx.fillText(edge.label, lx, ly + 0.5);
   }
 
@@ -225,6 +236,7 @@ function drawNode(
     entranceProgress: number;
     reducedMotion?: boolean;
     zoom: number;
+    isLight?: boolean;
   }
 ): void {
   const {
@@ -238,6 +250,7 @@ function drawNode(
     entranceProgress,
     reducedMotion,
     zoom,
+    isLight = false,
   } = opts;
 
   const scale = 0.5 + 0.5 * entranceProgress;
@@ -256,10 +269,10 @@ function drawNode(
     ctx.stroke();
   }
 
-  // Glow for selected / hovered / search match / path
+  // Glow for selected / hovered / search match / path (subtle in light mode)
   if (isSelected || isHovered || isSearchMatch || isPathNode) {
-    ctx.shadowColor = isSearchMatch ? '#facc15' : node.color;
-    ctx.shadowBlur = isSelected ? 22 : 15;
+    ctx.shadowColor = isSearchMatch ? (isLight ? '#d97706' : '#facc15') : node.color;
+    ctx.shadowBlur = isLight ? (isSelected ? 10 : 6) : (isSelected ? 22 : 15);
   }
 
   // Circle gradient fill
@@ -271,12 +284,12 @@ function drawNode(
     node.y,
     r
   );
-  grad.addColorStop(0, `${node.color}ee`);
-  grad.addColorStop(1, `${node.color}66`);
+  grad.addColorStop(0, `${node.color}${isLight ? 'f2' : 'ee'}`);
+  grad.addColorStop(1, `${node.color}${isLight ? 'b3' : '66'}`);
 
   ctx.beginPath();
   ctx.arc(node.x, node.y, r, 0, Math.PI * 2);
-  ctx.fillStyle = '#0f172a';
+  ctx.fillStyle = isLight ? '#f8fafc' : '#0f172a';
   ctx.fill();
   ctx.fillStyle = grad;
   ctx.fill();
@@ -287,7 +300,7 @@ function drawNode(
   ctx.beginPath();
   ctx.arc(node.x, node.y, r, 0, Math.PI * 2);
   if (isSelected || isSearchMatch || isPathNode) {
-    ctx.strokeStyle = isSearchMatch ? '#facc15' : '#ffffff';
+    ctx.strokeStyle = isSearchMatch ? (isLight ? '#d97706' : '#facc15') : (isLight ? '#1e293b' : '#ffffff');
     ctx.lineWidth = 3;
   } else if (node.srsStatus) {
     ctx.strokeStyle = SRS_RING_COLORS[node.srsStatus];
@@ -300,7 +313,7 @@ function drawNode(
 
   // Inner label or center text
   if (node.type === 'center') {
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = isLight ? '#0f172a' : '#ffffff';
     ctx.font = '700 12px Inter, system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -316,12 +329,19 @@ function drawNode(
     const displayLabel = node.label.length > 22 ? `${node.label.slice(0, 20)}…` : node.label;
     const textWidth = ctx.measureText(displayLabel).width;
 
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.fillStyle = isLight ? 'rgba(248, 250, 252, 0.94)' : 'rgba(15, 23, 42, 0.85)';
     ctx.beginPath();
     ctx.roundRect(node.x - textWidth / 2 - 6, labelY - 2, textWidth + 12, 18, 6);
     ctx.fill();
+    if (isLight) {
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
 
-    ctx.fillStyle = isSelected || isHovered || isSearchMatch ? '#ffffff' : '#e2e8f0';
+    ctx.fillStyle = isLight
+      ? (isSelected || isHovered || isSearchMatch ? '#0f172a' : '#334155')
+      : (isSelected || isHovered || isSearchMatch ? '#ffffff' : '#e2e8f0');
     ctx.fillText(displayLabel, node.x, labelY + 1);
   }
 

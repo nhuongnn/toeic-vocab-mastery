@@ -16,6 +16,7 @@ import {
 import { SRSCard, ExerciseSessionResult } from '@/types/progress';
 import { wordsById } from '@/data/vocabulary';
 import { categories } from '@/data/categories';
+import { useTheme } from '@/contexts/ThemeContext';
 
 interface WeakAreasAnalysisProps {
   cards: Record<string, SRSCard>;
@@ -23,6 +24,9 @@ interface WeakAreasAnalysisProps {
 }
 
 export function WeakAreasAnalysis({ cards, history }: WeakAreasAnalysisProps) {
+  const { resolvedTheme } = useTheme();
+  const isLight = resolvedTheme === 'light';
+
   // 1. Analyze Category Mastery & Weaknesses
   const categoryStats = useMemo(() => {
     const stats: Record<
@@ -150,13 +154,29 @@ export function WeakAreasAnalysis({ cards, history }: WeakAreasAnalysisProps) {
       {/* Grid: Weak Categories vs Strong Categories */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Weak Categories Card */}
-        <div className="p-5 rounded-2xl bg-rose-950/20 border border-rose-500/30 space-y-3">
+        <div
+          className={`p-5 rounded-2xl border space-y-3 ${
+            isLight
+              ? 'bg-[#f8fafc] border-[#e2e8f0]'
+              : 'bg-rose-950/20 border-rose-500/30'
+          }`}
+        >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-rose-400 flex items-center gap-1.5">
+            <span
+              className={`text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 ${
+                isLight ? 'text-[#35509a]' : 'text-rose-400'
+              }`}
+            >
               <TrendingDown className="w-4 h-4" />
               <span>Chủ đề cần củng cố nhất ({weakestCategories.length})</span>
             </span>
-            <span className="text-[10px] text-rose-300 font-semibold px-2 py-0.5 rounded-full bg-rose-500/10 border border-rose-500/20">
+            <span
+              className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                isLight
+                  ? 'text-[#35509a] bg-[#e8effa] border-[#c7d5ec]'
+                  : 'text-rose-300 bg-rose-500/10 border-rose-500/20'
+              }`}
+            >
               Ưu tiên ôn tập
             </span>
           </div>
@@ -166,7 +186,11 @@ export function WeakAreasAnalysis({ cards, history }: WeakAreasAnalysisProps) {
               {weakestCategories.map((cat) => (
                 <div
                   key={cat.id}
-                  className="p-3 rounded-xl bg-slate-950/80 border border-slate-800 flex items-center justify-between"
+                  className={`p-3 rounded-xl border flex items-center justify-between ${
+                    isLight
+                      ? 'bg-white border-[#e2e8f0]'
+                      : 'bg-slate-950/80 border-slate-800'
+                  }`}
                 >
                   <div className="space-y-0.5">
                     <span className="font-bold text-xs text-white block">{cat.name}</span>
@@ -175,7 +199,11 @@ export function WeakAreasAnalysis({ cards, history }: WeakAreasAnalysisProps) {
                     </span>
                   </div>
                   <div className="text-right">
-                    <span className="text-xs font-black text-rose-400 font-mono">
+                    <span
+                      className={`text-xs font-black font-mono ${
+                        isLight ? 'text-[#35509a]' : 'text-rose-400'
+                      }`}
+                    >
                       {cat.masteryRate}%
                     </span>
                     <span className="text-[9px] text-slate-500 block">Tỷ lệ vững</span>
@@ -191,7 +219,11 @@ export function WeakAreasAnalysis({ cards, history }: WeakAreasAnalysisProps) {
 
           <Link
             href="/categories"
-            className="inline-flex items-center gap-1.5 text-xs text-rose-400 hover:text-rose-300 font-semibold transition-colors pt-1"
+            className={`inline-flex items-center gap-1.5 text-xs font-semibold transition-colors pt-1 ${
+              isLight
+                ? 'text-[#35509a] hover:text-[#233876]'
+                : 'text-rose-400 hover:text-rose-300'
+            }`}
           >
             <span>Mở kho từ vựng củng cố</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -199,13 +231,29 @@ export function WeakAreasAnalysis({ cards, history }: WeakAreasAnalysisProps) {
         </div>
 
         {/* Strong Categories Card */}
-        <div className="p-5 rounded-2xl bg-emerald-950/20 border border-emerald-500/30 space-y-3">
+        <div
+          className={`p-5 rounded-2xl border space-y-3 ${
+            isLight
+              ? 'bg-[#f8fafc] border-[#e2e8f0]'
+              : 'bg-emerald-950/20 border-emerald-500/30'
+          }`}
+        >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+            <span
+              className={`text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 ${
+                isLight ? 'text-[#15803d]' : 'text-emerald-400'
+              }`}
+            >
               <Award className="w-4 h-4" />
               <span>Thế mạnh vượt trội ({strongestCategories.length})</span>
             </span>
-            <span className="text-[10px] text-emerald-300 font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20">
+            <span
+              className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                isLight
+                  ? 'text-[#15803d] bg-[#e6f4ea] border-[#bce3c8]'
+                  : 'text-emerald-300 bg-emerald-500/10 border-emerald-500/20'
+              }`}
+            >
               Phản xạ vững vàng
             </span>
           </div>
@@ -215,7 +263,11 @@ export function WeakAreasAnalysis({ cards, history }: WeakAreasAnalysisProps) {
               {strongestCategories.map((cat) => (
                 <div
                   key={cat.id}
-                  className="p-3 rounded-xl bg-slate-950/80 border border-slate-800 flex items-center justify-between"
+                  className={`p-3 rounded-xl border flex items-center justify-between ${
+                    isLight
+                      ? 'bg-white border-[#e2e8f0]'
+                      : 'bg-slate-950/80 border-slate-800'
+                  }`}
                 >
                   <div className="space-y-0.5">
                     <span className="font-bold text-xs text-white block">{cat.name}</span>
@@ -240,7 +292,11 @@ export function WeakAreasAnalysis({ cards, history }: WeakAreasAnalysisProps) {
 
           <Link
             href="/flashcards"
-            className="inline-flex items-center gap-1.5 text-xs text-emerald-400 hover:text-emerald-300 font-semibold transition-colors pt-1"
+            className={`inline-flex items-center gap-1.5 text-xs font-semibold transition-colors pt-1 ${
+              isLight
+                ? 'text-[#35509a] hover:text-[#233876]'
+                : 'text-emerald-400 hover:text-emerald-300'
+            }`}
           >
             <span>Luyện Flashcard duy trì phản xạ</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -268,7 +324,9 @@ export function WeakAreasAnalysis({ cards, history }: WeakAreasAnalysisProps) {
                 <div
                   key={item.type}
                   className={`p-3.5 rounded-xl border flex flex-col justify-between space-y-2 ${
-                    isWeak
+                    isLight
+                      ? 'bg-white border-[#e2e8f0]'
+                      : isWeak
                       ? 'bg-rose-950/20 border-rose-500/30'
                       : 'bg-slate-900 border-slate-800/80'
                   }`}
@@ -277,7 +335,13 @@ export function WeakAreasAnalysis({ cards, history }: WeakAreasAnalysisProps) {
                     <span className="text-xs font-bold text-white">{item.name}</span>
                     <span
                       className={`text-xs font-black font-mono ${
-                        isWeak ? 'text-rose-400' : 'text-indigo-400'
+                        isLight
+                          ? isWeak
+                            ? 'text-[#475569]'
+                            : 'text-[#35509a]'
+                          : isWeak
+                          ? 'text-rose-400'
+                          : 'text-indigo-400'
                       }`}
                     >
                       {item.accuracy}%
@@ -287,7 +351,13 @@ export function WeakAreasAnalysis({ cards, history }: WeakAreasAnalysisProps) {
                   <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
                     <div
                       className={`h-full ${
-                        isWeak
+                        isLight
+                          ? isWeak
+                            ? 'bg-[#64748b]'
+                            : item.accuracy >= 85
+                            ? 'bg-[#15803d]'
+                            : 'bg-[#35509a]'
+                          : isWeak
                           ? 'bg-rose-500'
                           : item.accuracy >= 85
                           ? 'bg-emerald-500'
@@ -315,7 +385,11 @@ export function WeakAreasAnalysis({ cards, history }: WeakAreasAnalysisProps) {
         <div className="p-5 rounded-2xl bg-slate-950 border border-slate-800 space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
+              <span
+                className={`w-2 h-2 rounded-full animate-pulse ${
+                  isLight ? 'bg-[#35509a]' : 'bg-rose-500'
+                }`}
+              />
               <h4 className="text-sm font-bold text-white">Từ Vựng Cần Chú Ý (Hay Quên / EF Thấp)</h4>
             </div>
             <Link
@@ -342,7 +416,13 @@ export function WeakAreasAnalysis({ cards, history }: WeakAreasAnalysisProps) {
                   </div>
                 </div>
                 <div className="text-right">
-                  <span className="text-[10px] font-bold text-rose-400 px-1.5 py-0.5 rounded bg-rose-500/10 border border-rose-500/20">
+                  <span
+                    className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${
+                      isLight
+                        ? 'text-[#35509a] bg-[#e8effa] border-[#c7d5ec]'
+                        : 'text-rose-400 bg-rose-500/10 border-rose-500/20'
+                    }`}
+                  >
                     Khoảng cách: {card.interval} ngày
                   </span>
                 </div>

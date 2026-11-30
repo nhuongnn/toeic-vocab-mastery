@@ -24,6 +24,7 @@ import {
 import { useSpeech } from '@/hooks/useSpeech';
 import { useTranslate } from '@/hooks/useTranslate';
 import { useChat } from '@/contexts/ChatContext';
+import { useTheme } from '@/contexts/ThemeContext';
 import { getCambridgeUrl, getOxfordUrl, getBaseFormInfo } from '@/lib/dictionary';
 import { TranslationProvider } from '@/types/progress';
 import { TRANSLATION_PROVIDER_LABELS } from '@/lib/translate-client';
@@ -94,6 +95,8 @@ const MATCH_TYPE_BADGE_CLASS: Record<VocabMatchType, string> = {
 
 export function SelectionTranslator() {
   const router = useRouter();
+  const { resolvedTheme } = useTheme();
+  const isLight = resolvedTheme === 'light';
   const { addSnippetContext } = useChat();
   const { speak } = useSpeech();
   const {
@@ -729,10 +732,14 @@ export function SelectionTranslator() {
           <button
             type="button"
             onClick={handleCopyOriginal}
-            className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold transition-all shadow-sm whitespace-nowrap ${
+            className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold transition-all shadow-sm whitespace-nowrap border ${
               copiedOriginal
-                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                : 'bg-slate-800/90 hover:bg-slate-700/90 text-slate-200 hover:text-white border border-slate-700/60'
+                ? isLight
+                  ? 'bg-[#e6f4ea] text-[#15803d] border-[#bce3c8]'
+                  : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                : isLight
+                ? 'bg-white hover:bg-[#e8effa] text-[#35509a] border-[#c7d5ec]'
+                : 'bg-slate-800/90 hover:bg-slate-700/90 text-slate-200 hover:text-white border-slate-700/60'
             }`}
             title="Sao chép đoạn văn bản đã chọn (Phím 1)"
           >
@@ -743,11 +750,17 @@ export function SelectionTranslator() {
               </>
             ) : (
               <>
-                <Copy className="w-3.5 h-3.5 text-slate-300" />
+                <Copy className={`w-3.5 h-3.5 ${isLight ? 'text-[#35509a]' : 'text-slate-300'}`} />
                 <span>Sao chép</span>
               </>
             )}
-            <kbd className="hidden sm:inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-medium rounded bg-slate-700/50 text-slate-300 border border-slate-600/50 ml-0.5">
+            <kbd
+              className={`hidden sm:inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-medium rounded border ml-0.5 ${
+                isLight
+                  ? 'bg-[#f1f5f9] text-[#475569] border-[#cbd5e1]'
+                  : 'bg-slate-700/50 text-slate-300 border-slate-600/50'
+              }`}
+            >
               1
             </kbd>
           </button>
@@ -901,12 +914,26 @@ export function SelectionTranslator() {
           <button
             type="button"
             onClick={handleAddToNotebook}
-            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/35 text-emerald-300 hover:text-white text-xs font-semibold transition-all shadow-sm whitespace-nowrap"
+            className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all shadow-sm whitespace-nowrap ${
+              isLight
+                ? 'bg-[#e8effa] hover:bg-[#35509a] border-[#c7d5ec] hover:border-[#35509a] text-[#35509a] hover:text-white group'
+                : 'bg-emerald-600/20 hover:bg-emerald-600/35 border-emerald-500/35 text-emerald-300 hover:text-white'
+            }`}
             title="Lưu vào Sổ tay cá nhân (Phím 7)"
           >
-            <BookmarkPlus className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Lưu Sổ tay</span>
-            <kbd className="hidden sm:inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-medium rounded bg-emerald-900/40 text-emerald-300/80 border border-emerald-700/40 ml-0.5">
+            <BookmarkPlus
+              className={`w-3.5 h-3.5 ${
+                isLight ? 'text-[#35509a] group-hover:text-white' : 'text-emerald-400'
+              }`}
+            />
+            <span className={isLight ? 'group-hover:text-white' : ''}>Lưu Sổ tay</span>
+            <kbd
+              className={`hidden sm:inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-medium rounded border ml-0.5 ${
+                isLight
+                  ? 'bg-white text-[#35509a] border-[#c7d5ec]'
+                  : 'bg-emerald-900/40 text-emerald-300/80 border-emerald-700/40'
+              }`}
+            >
               7
             </kbd>
           </button>
@@ -1380,12 +1407,22 @@ export function SelectionTranslator() {
           <button
             type="button"
             onClick={handleAddToNotebook}
-            className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-500/35 text-emerald-200 hover:text-white text-xs font-semibold transition-all mb-2 shadow-sm"
+            className={`w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl border text-xs font-semibold transition-all mb-2 shadow-sm ${
+              isLight
+                ? 'bg-[#35509a] hover:bg-[#29407e] border-[#35509a] text-white'
+                : 'bg-emerald-600/25 hover:bg-emerald-600/40 border-emerald-500/35 text-emerald-200 hover:text-white'
+            }`}
             title="Lưu vào Sổ tay cá nhân (Phím 7)"
           >
-            <BookmarkPlus className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Lưu vào Sổ tay cá nhân</span>
-            <kbd className="hidden sm:inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-medium rounded bg-emerald-900/50 text-emerald-300 border border-emerald-700/50 ml-1">
+            <BookmarkPlus className={`w-3.5 h-3.5 ${isLight ? 'text-white' : 'text-emerald-400'}`} />
+            <span className={isLight ? 'text-white' : ''}>Lưu vào Sổ tay cá nhân</span>
+            <kbd
+              className={`hidden sm:inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-medium rounded border ml-1 ${
+                isLight
+                  ? 'bg-[#29407e] text-white border-white/25'
+                  : 'bg-emerald-900/50 text-emerald-300 border-emerald-700/50'
+              }`}
+            >
               7
             </kbd>
           </button>

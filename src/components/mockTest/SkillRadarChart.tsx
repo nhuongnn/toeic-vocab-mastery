@@ -11,12 +11,15 @@ import {
   Cell,
 } from 'recharts';
 import { SkillBreakdown } from '@/types/mockTest';
+import { useTheme } from '@/contexts/ThemeContext';
 
 interface SkillRadarChartProps {
   skills: SkillBreakdown[];
 }
 
 export function SkillRadarChart({ skills }: SkillRadarChartProps) {
+  const { resolvedTheme } = useTheme();
+  const isLight = resolvedTheme === 'light';
   if (!skills || skills.length === 0) return null;
 
   const data = skills.map((s) => ({
@@ -27,9 +30,9 @@ export function SkillRadarChart({ skills }: SkillRadarChartProps) {
   }));
 
   const getColor = (accuracy: number) => {
-    if (accuracy >= 80) return '#10b981';
-    if (accuracy >= 60) return '#6366f1';
-    return '#f43f5e';
+    if (accuracy >= 80) return isLight ? '#15803d' : '#10b981';
+    if (accuracy >= 60) return isLight ? '#35509a' : '#6366f1';
+    return isLight ? '#dc2626' : '#f43f5e';
   };
 
   return (
@@ -46,7 +49,7 @@ export function SkillRadarChart({ skills }: SkillRadarChartProps) {
             <YAxis
               type="category"
               dataKey="name"
-              stroke="#94a3b8"
+              stroke={isLight ? '#475569' : '#94a3b8'}
               fontSize={11}
               tickLine={false}
               width={90}

@@ -11,12 +11,21 @@ import {
   CartesianGrid,
 } from 'recharts';
 import { MockTestResult } from '@/types/mockTest';
+import { useTheme } from '@/contexts/ThemeContext';
 
 interface ScoreTrendChartProps {
   history: MockTestResult[];
 }
 
 export function ScoreTrendChart({ history }: ScoreTrendChartProps) {
+  const { resolvedTheme } = useTheme();
+  const isLight = resolvedTheme === 'light';
+  const gridStroke = isLight ? '#e2e8f0' : '#1e293b';
+  const axisStroke = isLight ? '#cbd5e1' : '#334155';
+  const lineColor = isLight ? '#35509a' : '#6366f1';
+  const dotColor = isLight ? '#35509a' : '#818cf8';
+  const activeDotColor = isLight ? '#1e3a8a' : '#ec4899';
+
   if (history.length === 0) {
     return (
       <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 text-center text-slate-400 text-sm">
@@ -52,20 +61,20 @@ export function ScoreTrendChart({ history }: ScoreTrendChartProps) {
       <div className="h-64 w-full">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+            <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
             <XAxis
               dataKey="date"
               stroke="#64748b"
               fontSize={12}
               tickLine={false}
-              axisLine={{ stroke: '#334155' }}
+              axisLine={{ stroke: axisStroke }}
             />
             <YAxis
               domain={[100, 495]}
               stroke="#64748b"
               fontSize={12}
               tickLine={false}
-              axisLine={{ stroke: '#334155' }}
+              axisLine={{ stroke: axisStroke }}
             />
             <Tooltip
               content={({ active, payload }) => {
@@ -87,10 +96,10 @@ export function ScoreTrendChart({ history }: ScoreTrendChartProps) {
             <Line
               type="monotone"
               dataKey="score"
-              stroke="#6366f1"
+              stroke={lineColor}
               strokeWidth={3}
-              dot={{ fill: '#818cf8', strokeWidth: 2, r: 5 }}
-              activeDot={{ r: 7, fill: '#ec4899' }}
+              dot={{ fill: dotColor, strokeWidth: 2, r: 5 }}
+              activeDot={{ r: 7, fill: activeDotColor }}
             />
           </LineChart>
         </ResponsiveContainer>

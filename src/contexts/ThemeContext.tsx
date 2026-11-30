@@ -42,19 +42,25 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       root.classList.add('dark');
       root.classList.remove('light');
       root.setAttribute('data-theme', 'dark');
+      root.style.colorScheme = 'dark';
       if (body) {
         body.classList.add('dark');
         body.classList.remove('light');
       }
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) metaTheme.setAttribute('content', '#020617');
       setResolvedTheme('dark');
     } else {
       root.classList.remove('dark');
       root.classList.add('light');
       root.setAttribute('data-theme', 'light');
+      root.style.colorScheme = 'light';
       if (body) {
         body.classList.remove('dark');
         body.classList.add('light');
       }
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) metaTheme.setAttribute('content', '#f4f6f9');
       setResolvedTheme('light');
     }
   }, []);

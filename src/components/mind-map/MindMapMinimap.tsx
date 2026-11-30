@@ -3,6 +3,7 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { Map as MapIcon, EyeOff } from 'lucide-react';
 import { MindMapGraph } from '@/lib/mind-map/types';
+import { useTheme } from '@/contexts/ThemeContext';
 
 interface MindMapMinimapProps {
   graph: MindMapGraph | null;
@@ -26,6 +27,8 @@ export function MindMapMinimap({
   viewportHeight,
   onPanTo,
 }: MindMapMinimapProps) {
+  const { resolvedTheme } = useTheme();
+  const isLight = resolvedTheme === 'light';
   const [visible, setVisible] = useState(true);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const isDraggingRef = useRef(false);
@@ -74,7 +77,7 @@ export function MindMapMinimap({
     const nodeMap = new Map(graph.nodes.map((n) => [n.id, n]));
 
     // Edges
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+    ctx.strokeStyle = isLight ? 'rgba(71, 85, 105, 0.3)' : 'rgba(148, 163, 184, 0.25)';
     ctx.lineWidth = 0.8;
     for (const e of graph.edges) {
       const s = nodeMap.get(e.source);
@@ -112,13 +115,13 @@ export function MindMapMinimap({
       const rw = worldW * scale;
       const rh = worldH * scale;
 
-      ctx.strokeStyle = '#818cf8';
+      ctx.strokeStyle = isLight ? '#35509a' : '#818cf8';
       ctx.lineWidth = 1.5;
-      ctx.fillStyle = 'rgba(129, 140, 248, 0.12)';
+      ctx.fillStyle = isLight ? 'rgba(53, 80, 154, 0.14)' : 'rgba(129, 140, 248, 0.12)';
       ctx.fillRect(rx, ry, rw, rh);
       ctx.strokeRect(rx, ry, rw, rh);
     }
-  }, [visible, graph, bounds, scale, zoom, panX, panY, viewportWidth, viewportHeight]);
+  }, [visible, graph, bounds, scale, zoom, panX, panY, viewportWidth, viewportHeight, isLight]);
 
   const handlePointer = (clientX: number, clientY: number) => {
     const canvas = canvasRef.current;

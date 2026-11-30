@@ -13,6 +13,7 @@ import {
 } from 'recharts';
 import { Clock, Timer, CheckCircle, Target, Award } from 'lucide-react';
 import { SRSCard, ExerciseSessionResult } from '@/types/progress';
+import { useTheme } from '@/contexts/ThemeContext';
 
 interface StudyTimeTrackerProps {
   cards: Record<string, SRSCard>;
@@ -25,6 +26,13 @@ export function StudyTimeTracker({
   history,
   dailyGoal,
 }: StudyTimeTrackerProps) {
+  const { resolvedTheme } = useTheme();
+  const isLight = resolvedTheme === 'light';
+  const gridStroke = isLight ? '#e2e8f0' : '#1e293b';
+  const axisStroke = isLight ? '#cbd5e1' : '#334155';
+  const emptyBarColor = isLight ? '#cbd5e1' : '#334155';
+  const activeBarColor = isLight ? '#35509a' : '#6366f1';
+  const goalBarColor = isLight ? '#15803d' : '#10b981';
   const [trackerData, setTrackerData] = useState<{
     totalMinutes: number;
     todayMinutes: number;
@@ -197,19 +205,19 @@ export function StudyTimeTracker({
         <div className="h-44 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={weekDaysData} margin={{ top: 10, right: 10, left: -25, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" vertical={false} />
+              <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
               <XAxis
                 dataKey="day"
                 stroke="#64748b"
                 fontSize={11}
                 tickLine={false}
-                axisLine={{ stroke: '#334155' }}
+                axisLine={{ stroke: axisStroke }}
               />
               <YAxis
                 stroke="#64748b"
                 fontSize={11}
                 tickLine={false}
-                axisLine={{ stroke: '#334155' }}
+                axisLine={{ stroke: axisStroke }}
                 unit="m"
               />
               <Tooltip
@@ -232,7 +240,7 @@ export function StudyTimeTracker({
                 {weekDaysData.map((entry, index) => (
                   <Cell
                     key={`cell-${index}`}
-                    fill={entry.minutes >= targetMinutes ? '#10b981' : entry.minutes > 0 ? '#6366f1' : '#334155'}
+                    fill={entry.minutes >= targetMinutes ? goalBarColor : entry.minutes > 0 ? activeBarColor : emptyBarColor}
                   />
                 ))}
               </Bar>

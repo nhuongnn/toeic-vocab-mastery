@@ -827,3 +827,62 @@ html.light ::-webkit-scrollbar-thumb:hover,
 .animate-bubble-shake {
   animation: bubble-shake 0.55s ease-in-out 2;
 }
+
+/* In-conversation chat search highlights (crisp in both dark & light themes) */
+.chat-search-highlight {
+  background-color: rgba(251, 191, 36, 0.28);
+  color: #fde68a;
+  border-radius: 0.25rem;
+  padding: 0 0.15rem;
+}
+
+.chat-search-highlight-active {
+  background-color: #f59e0b;
+  color: #0f172a;
+  font-weight: 700;
+  border-radius: 0.25rem;
+  padding: 0 0.15rem;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.55);
+}
+
+.chat-search-highlight-on-primary {
+  background-color: rgba(254, 240, 138, 0.32);
+  color: #ffffff;
+  border-radius: 0.25rem;
+  padding: 0 0.15rem;
+}
+
+.chat-search-highlight-on-primary-active {
+  background-color: #fde047;
+  color: #0f172a;
+  font-weight: 700;
+  border-radius: 0.25rem;
+  padding: 0 0.15rem;
+  box-shadow: 0 0 0 2px #ffffff;
+}
+
+html.light .chat-search-highlight,
+[data-theme='light'] .chat-search-highlight {
+  background-color: #fef08a !important;
+  color: #0f172a !important;
+}
+
+html.light .chat-search-highlight-active,
+[data-theme='light'] .chat-search-highlight-active {
+  background-color: #f59e0b !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 0 2px #d97706;
+}
+
+html.light .chat-search-highlight-on-primary,
+[data-theme='light'] .chat-search-highlight-on-primary {
+  background-color: rgba(254, 240, 138, 0.38) !important;
+  color: #ffffff !important;
+}
+
+html.light .chat-search-highlight-on-primary-active,
+[data-theme='light'] .chat-search-highlight-on-primary-active {
+  background-color: #fde047 !important;
+  color: #0f172a !important;
+  box-shadow: 0 0 0 2px #ffffff;
+}

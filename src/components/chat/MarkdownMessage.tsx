@@ -1,211 +1,226 @@
 'use client';
 
 import React from 'react';
+import { InlineMarkdownToken, MarkdownBlock, parseMarkdownBlocks } from '@/lib/markdown-parser';
+import { countTextSearchMatches, normalizeChatSearchQuery } from '@/lib/chat-search';
+import { HighlightedText } from './HighlightedText';
 
 interface MarkdownMessageProps {
   content: string;
+  searchQuery?: string;
+  matchStartIndex?: number;
+  activeMatchIndex?: number;
 }
 
-export function MarkdownMessage({ content }: MarkdownMessageProps) {
-  if (!content) return null;
+interface AnnotatedLeaf {
+  text: string;
+  startIndex: number;
+  matchCount: number;
+}
 
-  // Split lines into blocks
-  const lines = content.split('\n');
-  const elements: React.ReactNode[] = [];
-  let currentList: { type: 'ul' | 'ol'; items: React.ReactNode[] } | null = null;
-  let codeBlock: { language: string; lines: string[] } | null = null;
+type AnnotatedInlineToken = {
+  type: InlineMarkdownToken['type'];
+  leaf: AnnotatedLeaf;
+};
 
-  const flushList = (key: string) => {
-    if (!currentList) return;
-    if (currentList.type === 'ul') {
-      elements.push(
-        <ul key={key} className="space-y-1.5 my-2 pl-4 list-disc marker:text-indigo-400">
-          {currentList.items.map((item, idx) => (
-            <li key={idx} className="text-slate-200 text-sm leading-relaxed">
-              {item}
-            </li>
-          ))}
-        </ul>
-      );
-    } else {
-      elements.push(
-        <ol key={key} className="space-y-1.5 my-2 pl-4 list-decimal marker:text-indigo-400 font-medium">
-          {currentList.items.map((item, idx) => (
-            <li key={idx} className="text-slate-200 text-sm leading-relaxed">
-              {item}
-            </li>
-          ))}
-        </ol>
-      );
+type AnnotatedMarkdownBlock =
+  | { type: 'codeblock'; language: string; leaf: AnnotatedLeaf }
+  | { type: 'heading'; level: 1 | 2 | 3; tokens: AnnotatedInlineToken[] }
+  | { type: 'blockquote'; tokens: AnnotatedInlineToken[] }
+  | { type: 'list'; ordered: boolean; items: AnnotatedInlineToken[][] }
+  | { type: 'paragraph'; tokens: AnnotatedInlineToken[] };
+
+function annotateBlocksWithMatchOffsets(
+  blocks: MarkdownBlock[],
+  normalizedQuery: string,
+  matchStartIndex: number
+): AnnotatedMarkdownBlock[] {
+  let cursor = matchStartIndex;
+
+  const toLeaf = (text: string): AnnotatedLeaf => {
+    if (!normalizedQuery) {
+      return { text, startIndex: cursor, matchCount: 0 };
     }
-    currentList = null;
+    const startIndex = cursor;
+    const matchCount = countTextSearchMatches(text, normalizedQuery);
+    cursor += matchCount;
+    return { text, startIndex, matchCount };
   };
 
-  const parseInline = (text: string): React.ReactNode[] => {
-    // Regex for bold (**bold**), inline code (`code`), italic (*italic*)
-    const parts: React.ReactNode[] = [];
-    const regex = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g;
-    let lastIndex = 0;
-    let match: RegExpExecArray | null;
+  const toInlineTokens = (tokens: InlineMarkdownToken[]): AnnotatedInlineToken[] =>
+    tokens.map((token) => ({
+      type: token.type,
+      leaf: toLeaf(token.text),
+    }));
 
-    while ((match = regex.exec(text)) !== null) {
-      if (match.index > lastIndex) {
-        parts.push(text.slice(lastIndex, match.index));
-      }
+  return blocks.map((block) => {
+    if (block.type === 'codeblock') {
+      return { type: 'codeblock', language: block.language, leaf: toLeaf(block.code) };
+    }
+    if (block.type === 'list') {
+      return {
+        type: 'list',
+        ordered: block.ordered,
+        items: block.items.map(toInlineTokens),
+      };
+    }
+    if (block.type === 'heading') {
+      return {
+        type: 'heading',
+        level: block.level,
+        tokens: toInlineTokens(block.tokens),
+      };
+    }
+    if (block.type === 'blockquote') {
+      return {
+        type: 'blockquote',
+        tokens: toInlineTokens(block.tokens),
+      };
+    }
+    return {
+      type: 'paragraph',
+      tokens: toInlineTokens(block.tokens),
+    };
+  });
+}
 
-      const matchedText = match[0];
-      if (matchedText.startsWith('**') && matchedText.endsWith('**')) {
-        parts.push(
-          <strong key={match.index} className="font-bold text-indigo-300">
-            {matchedText.slice(2, -2)}
+export function MarkdownMessage({
+  content,
+  searchQuery = '',
+  matchStartIndex = 0,
+  activeMatchIndex = -1,
+}: MarkdownMessageProps) {
+  if (!content) return null;
+
+  const normalizedQuery = normalizeChatSearchQuery(searchQuery);
+  const blocks = annotateBlocksWithMatchOffsets(
+    parseMarkdownBlocks(content),
+    normalizedQuery,
+    matchStartIndex
+  );
+
+  const renderLeaf = (leaf: AnnotatedLeaf) => {
+    if (!normalizedQuery || leaf.matchCount === 0) return leaf.text;
+    return (
+      <HighlightedText
+        text={leaf.text}
+        query={normalizedQuery}
+        startMatchIndex={leaf.startIndex}
+        activeMatchIndex={activeMatchIndex}
+      />
+    );
+  };
+
+  const renderInlineTokens = (tokens: AnnotatedInlineToken[]): React.ReactNode[] =>
+    tokens.map((token, idx) => {
+      const rendered = renderLeaf(token.leaf);
+      if (token.type === 'bold') {
+        return (
+          <strong key={idx} className="font-bold text-indigo-300">
+            {rendered}
           </strong>
         );
-      } else if (matchedText.startsWith('`') && matchedText.endsWith('`')) {
-        parts.push(
+      }
+      if (token.type === 'code') {
+        return (
           <code
-            key={match.index}
+            key={idx}
             className="px-1.5 py-0.5 rounded-md bg-slate-800 text-amber-300 text-xs font-mono font-semibold"
           >
-            {matchedText.slice(1, -1)}
+            {rendered}
           </code>
         );
-      } else if (matchedText.startsWith('*') && matchedText.endsWith('*')) {
-        parts.push(
-          <em key={match.index} className="italic text-slate-300">
-            {matchedText.slice(1, -1)}
+      }
+      if (token.type === 'italic') {
+        return (
+          <em key={idx} className="italic text-slate-300">
+            {rendered}
           </em>
         );
       }
-      lastIndex = regex.lastIndex;
-    }
+      return <React.Fragment key={idx}>{rendered}</React.Fragment>;
+    });
 
-    if (lastIndex < text.length) {
-      parts.push(text.slice(lastIndex));
-    }
+  return (
+    <div className="space-y-1">
+      {blocks.map((block, index) => {
+        if (block.type === 'codeblock') {
+          return (
+            <pre
+              key={`code-${index}`}
+              className="my-3 p-3 rounded-xl bg-slate-950 border border-slate-800 text-slate-200 text-xs font-mono overflow-x-auto leading-relaxed"
+            >
+              <code>{renderLeaf(block.leaf)}</code>
+            </pre>
+          );
+        }
 
-    return parts.length > 0 ? parts : [text];
-  };
+        if (block.type === 'heading') {
+          const children = renderInlineTokens(block.tokens);
+          if (block.level === 3) {
+            return (
+              <h4 key={`h3-${index}`} className="text-sm font-bold text-white uppercase tracking-wider mt-3 mb-1.5">
+                {children}
+              </h4>
+            );
+          }
+          if (block.level === 2) {
+            return (
+              <h3 key={`h2-${index}`} className="text-base font-bold text-indigo-200 mt-4 mb-2">
+                {children}
+              </h3>
+            );
+          }
+          return (
+            <h2 key={`h1-${index}`} className="text-lg font-extrabold text-white mt-4 mb-2">
+              {children}
+            </h2>
+          );
+        }
 
-  lines.forEach((rawLine, index) => {
-    const line = rawLine.trimEnd();
+        if (block.type === 'blockquote') {
+          return (
+            <blockquote
+              key={`quote-${index}`}
+              className="border-l-2 border-indigo-500 bg-indigo-950/20 px-3 py-1.5 my-2 rounded-r-lg text-slate-300 text-xs italic"
+            >
+              {renderInlineTokens(block.tokens)}
+            </blockquote>
+          );
+        }
 
-    // Check code blocks
-    if (line.startsWith('```')) {
-      if (codeBlock) {
-        // Close code block
-        elements.push(
-          <pre
-            key={`code-${index}`}
-            className="my-3 p-3 rounded-xl bg-slate-950 border border-slate-800 text-slate-200 text-xs font-mono overflow-x-auto leading-relaxed"
-          >
-            <code>{codeBlock.lines.join('\n')}</code>
-          </pre>
+        if (block.type === 'list') {
+          if (block.ordered) {
+            return (
+              <ol
+                key={`ol-${index}`}
+                className="space-y-1.5 my-2 pl-4 list-decimal marker:text-indigo-400 font-medium"
+              >
+                {block.items.map((item, idx) => (
+                  <li key={idx} className="text-slate-200 text-sm leading-relaxed">
+                    {renderInlineTokens(item)}
+                  </li>
+                ))}
+              </ol>
+            );
+          }
+          return (
+            <ul key={`ul-${index}`} className="space-y-1.5 my-2 pl-4 list-disc marker:text-indigo-400">
+              {block.items.map((item, idx) => (
+                <li key={idx} className="text-slate-200 text-sm leading-relaxed">
+                  {renderInlineTokens(item)}
+                </li>
+              ))}
+            </ul>
+          );
+        }
+
+        return (
+          <p key={`p-${index}`} className="text-slate-200 text-sm leading-relaxed my-1.5">
+            {renderInlineTokens(block.tokens)}
+          </p>
         );
-        codeBlock = null;
-      } else {
-        flushList(`list-before-code-${index}`);
-        codeBlock = { language: line.slice(3).trim(), lines: [] };
-      }
-      return;
-    }
-
-    if (codeBlock) {
-      codeBlock.lines.push(rawLine);
-      return;
-    }
-
-    // Blank lines
-    if (!line.trim()) {
-      flushList(`list-before-blank-${index}`);
-      return;
-    }
-
-    // Headings
-    if (line.startsWith('### ')) {
-      flushList(`list-before-h3-${index}`);
-      elements.push(
-        <h4 key={`h3-${index}`} className="text-sm font-bold text-white uppercase tracking-wider mt-3 mb-1.5">
-          {parseInline(line.slice(4))}
-        </h4>
-      );
-      return;
-    }
-    if (line.startsWith('## ')) {
-      flushList(`list-before-h2-${index}`);
-      elements.push(
-        <h3 key={`h2-${index}`} className="text-base font-bold text-indigo-200 mt-4 mb-2">
-          {parseInline(line.slice(3))}
-        </h3>
-      );
-      return;
-    }
-    if (line.startsWith('# ')) {
-      flushList(`list-before-h1-${index}`);
-      elements.push(
-        <h2 key={`h1-${index}`} className="text-lg font-extrabold text-white mt-4 mb-2">
-          {parseInline(line.slice(2))}
-        </h2>
-      );
-      return;
-    }
-
-    // Blockquote
-    if (line.startsWith('> ')) {
-      flushList(`list-before-quote-${index}`);
-      elements.push(
-        <blockquote
-          key={`quote-${index}`}
-          className="border-l-2 border-indigo-500 bg-indigo-950/20 px-3 py-1.5 my-2 rounded-r-lg text-slate-300 text-xs italic"
-        >
-          {parseInline(line.slice(2))}
-        </blockquote>
-      );
-      return;
-    }
-
-    // Bullet lists (- or *)
-    const bulletMatch = line.match(/^(\s*)([-*])\s+(.+)$/);
-    if (bulletMatch) {
-      if (!currentList || currentList.type !== 'ul') {
-        flushList(`list-before-ul-${index}`);
-        currentList = { type: 'ul', items: [] };
-      }
-      currentList.items.push(parseInline(bulletMatch[3]));
-      return;
-    }
-
-    // Numbered lists (1. )
-    const numberedMatch = line.match(/^(\s*)(\d+)\.\s+(.+)$/);
-    if (numberedMatch) {
-      if (!currentList || currentList.type !== 'ol') {
-        flushList(`list-before-ol-${index}`);
-        currentList = { type: 'ol', items: [] };
-      }
-      currentList.items.push(parseInline(numberedMatch[3]));
-      return;
-    }
-
-    // Normal paragraph
-    flushList(`list-before-p-${index}`);
-    elements.push(
-      <p key={`p-${index}`} className="text-slate-200 text-sm leading-relaxed my-1.5">
-        {parseInline(line)}
-      </p>
-    );
-  });
-
-  // Flush any remaining code block or list
-  if (codeBlock) {
-    elements.push(
-      <pre
-        key="code-final"
-        className="my-3 p-3 rounded-xl bg-slate-950 border border-slate-800 text-slate-200 text-xs font-mono overflow-x-auto leading-relaxed"
-      >
-        <code>{(codeBlock as { lines: string[] }).lines.join('\n')}</code>
-      </pre>
-    );
-  }
-  flushList('list-final');
-
-  return <div className="space-y-1">{elements}</div>;
+      })}
+    </div>
+  );
 }

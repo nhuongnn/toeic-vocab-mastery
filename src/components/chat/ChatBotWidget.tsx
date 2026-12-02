@@ -39,6 +39,10 @@ import { formatConversationTime, MAX_AI_TUTOR_CONVERSATIONS } from '@/lib/ai/his
 import { getConversationCounts } from '@/lib/conversation-history';
 import { formatMessageFullTime, formatMessageTime } from '@/lib/utils';
 import { MarkdownMessage } from './MarkdownMessage';
+import { HighlightedText } from './HighlightedText';
+import { ChatSearchBar } from './ChatSearchBar';
+import { useChatSearch } from '@/hooks/useChatSearch';
+import { SearchableChatMessage } from '@/lib/chat-search';
 import { allVocabularyWords } from '@/data/vocabulary';
 import { WordContext, AiTutorConversation } from '@/lib/ai/types';
 
@@ -252,9 +256,58 @@ export function ChatBotWidget() {
     direction: 'top' | 'left' | 'top-left';
   } | null>(null);
 
+  const messagesContainerRef = useRef<HTMLDivElement | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const modelMenuRef = useRef<HTMLDivElement | null>(null);
+
+  const getTutorMessagePresentation = React.useCallback(
+    (msg: (typeof messages)[number]) => {
+      const isUser = msg.role === 'user';
+      const isWelcomeMsg = msg.id === 'welcome-msg';
+      const isErrorMessage =
+        !isUser &&
+        !isWelcomeMsg &&
+        (msg.isError ||
+          Boolean(msg.errorMessage) ||
+          (!msg.content && !isLoading) ||
+          msg.content?.startsWith('⚠️ Không thể') ||
+          msg.content?.includes('⚠️ *Lỗi:'));
+
+      const cleanContent = msg.content
+        ? msg.content
+            .replace(/\n\n> ⚠️ \*Lỗi:[\s\S]*$/, '')
+            .replace(/^⚠️ Không thể kết nối tới AI[\s\S]*$/, '')
+            .trim()
+        : '';
+
+      const renderedContent = isUser
+        ? msg.content || ''
+        : cleanContent || (msg.content && !isErrorMessage ? msg.content : '');
+
+      return { isUser, isErrorMessage, renderedContent };
+    },
+    [isLoading]
+  );
+
+  const searchableMessages = useMemo<SearchableChatMessage[]>(
+    () =>
+      messages.map((msg) => {
+        const { isUser, renderedContent } = getTutorMessagePresentation(msg);
+        return {
+          id: msg.id,
+          content: renderedContent,
+          isMarkdown: !isUser,
+        };
+      }),
+    [messages, getTutorMessagePresentation]
+  );
+
+  const chatSearch = useChatSearch({
+    messages: searchableMessages,
+    containerRef: messagesContainerRef,
+    resetKey: currentConversationId,
+  });
 
   const saveSizeState = (newState: { width: number; height: number; isMaximized: boolean }) => {
     try {
@@ -704,6 +757,7 @@ export function ChatBotWidget() {
         {isOpen && (
           <div
             ref={containerRef}
+            onKeyDown={activeTab === 'chat' ? chatSearch.handleContainerKeyDown : undefined}
             style={
               !isMaximized
                 ? ({
@@ -884,6 +938,23 @@ export function ChatBotWidget() {
                   className="flex items-center gap-1 shrink-0"
                   onDoubleClick={(e) => e.stopPropagation()}
                 >
+                  {/* In-Conversation Search Button */}
+                  {activeTab === 'chat' && (
+                    <button
+                      type="button"
+                      onClick={chatSearch.toggleSearch}
+                      title="Tìm từ trong cuộc hội thoại (Ctrl+F)"
+                      aria-label="Tìm từ trong cuộc hội thoại"
+                      className={`p-1.5 rounded-lg transition-colors ${
+                        chatSearch.isSearchOpen
+                          ? 'text-indigo-300 bg-indigo-500/20'
+                          : 'text-slate-400 hover:text-indigo-300 hover:bg-slate-800'
+                      }`}
+                    >
+                      <Search className="w-4 h-4" />
+                    </button>
+                  )}
+
                   {/* Save Current Conversation Button */}
                   {activeTab === 'chat' && (
                     <button
@@ -2133,28 +2204,29 @@ export function ChatBotWidget() {
                 </div>
               )}
 
+              {/* In-Conversation Word Search Bar */}
+              <ChatSearchBar
+                isOpen={chatSearch.isSearchOpen}
+                query={chatSearch.searchQuery}
+                onQueryChange={chatSearch.setSearchQuery}
+                activeMatchIndex={chatSearch.activeMatchIndex}
+                totalMatches={chatSearch.totalMatches}
+                onPrev={chatSearch.goToPrevMatch}
+                onNext={chatSearch.goToNextMatch}
+                onClose={chatSearch.closeSearch}
+                inputRef={chatSearch.searchInputRef}
+                compact
+              />
+
               {/* Message List */}
-              <div className="flex-1 overflow-y-auto p-4 space-y-4">
+              <div ref={messagesContainerRef} className="flex-1 overflow-y-auto p-4 space-y-4">
                 {messages.map((msg, idx) => {
-                  const isUser = msg.role === 'user';
-                  const isWelcomeMsg = msg.id === 'welcome-msg';
                   const timeLabel = formatMessageTime(msg.timestamp);
                   const fullTimeLabel = formatMessageFullTime(msg.timestamp);
-                  const isErrorMessage =
-                    !isUser &&
-                    !isWelcomeMsg &&
-                    (msg.isError ||
-                      Boolean(msg.errorMessage) ||
-                      (!msg.content && !isLoading) ||
-                      msg.content?.startsWith('⚠️ Không thể') ||
-                      msg.content?.includes('⚠️ *Lỗi:'));
-
-                  const cleanContent = msg.content
-                    ? msg.content
-                        .replace(/\n\n> ⚠️ \*Lỗi:[\s\S]*$/, '')
-                        .replace(/^⚠️ Không thể kết nối tới AI[\s\S]*$/, '')
-                        .trim()
-                    : '';
+                  const { isUser, isErrorMessage, renderedContent } =
+                    getTutorMessagePresentation(msg);
+                  const msgMatchRange = chatSearch.byMessageId[msg.id];
+                  const activeSearchQuery = chatSearch.isSearchOpen ? chatSearch.searchQuery : '';
 
                   return (
                     <div
@@ -2169,13 +2241,24 @@ export function ChatBotWidget() {
                         }`}
                       >
                         {isUser ? (
-                          <p className="whitespace-pre-wrap leading-relaxed">{msg.content}</p>
+                          <p className="whitespace-pre-wrap leading-relaxed">
+                            <HighlightedText
+                              text={renderedContent}
+                              query={activeSearchQuery}
+                              startMatchIndex={msgMatchRange?.contentStart ?? 0}
+                              activeMatchIndex={chatSearch.activeMatchIndex}
+                              variant="on-primary"
+                            />
+                          </p>
                         ) : (
                           <div>
-                            {cleanContent ? (
-                              <MarkdownMessage content={cleanContent} />
-                            ) : msg.content && !isErrorMessage ? (
-                              <MarkdownMessage content={msg.content} />
+                            {renderedContent ? (
+                              <MarkdownMessage
+                                content={renderedContent}
+                                searchQuery={activeSearchQuery}
+                                matchStartIndex={msgMatchRange?.contentStart ?? 0}
+                                activeMatchIndex={chatSearch.activeMatchIndex}
+                              />
                             ) : !isErrorMessage ? (
                               <div className="flex items-center gap-1.5 py-1 text-slate-400 text-xs">
                                 <span className="w-2 h-2 rounded-full bg-indigo-400 animate-pulse" />

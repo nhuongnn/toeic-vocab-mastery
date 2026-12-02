@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
   X,
   Settings,
@@ -12,6 +12,7 @@ import {
   Lightbulb,
   RefreshCw,
   CornerDownLeft,
+  Search,
 } from 'lucide-react';
 import {
   RoleplayConversation,
@@ -20,6 +21,10 @@ import {
 } from '@/types/roleplay';
 import { CharacterAvatar } from '@/components/roleplay/CharacterAvatar';
 import { MarkdownMessage } from '@/components/chat/MarkdownMessage';
+import { HighlightedText } from '@/components/chat/HighlightedText';
+import { ChatSearchBar } from '@/components/chat/ChatSearchBar';
+import { useChatSearch } from '@/hooks/useChatSearch';
+import { SearchableChatMessage } from '@/lib/chat-search';
 import { useAuth } from '@/contexts/AuthContext';
 import { useProgress } from '@/contexts/ProgressContext';
 import { useSpeech } from '@/hooks/useSpeech';
@@ -63,8 +68,26 @@ export function ChatBubbleWindow({
   const [suggestions, setSuggestions] = useState<RoleplaySuggestion[]>([]);
   const [isSuggestionsLoading, setIsSuggestionsLoading] = useState(false);
 
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const searchableMessages = useMemo<SearchableChatMessage[]>(() => {
+    if (!conversation) return [];
+    const convTranslations = conversation.translations || {};
+    return conversation.messages.map((m) => ({
+      id: m.id,
+      content: m.content || '',
+      translation: convTranslations[m.id] || '',
+      isMarkdown: m.role !== 'user',
+    }));
+  }, [conversation]);
+
+  const chatSearch = useChatSearch({
+    messages: searchableMessages,
+    containerRef: messagesContainerRef,
+    resetKey: conversation?.id ?? null,
+  });
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -326,6 +349,7 @@ export function ChatBubbleWindow({
 
   return (
     <div
+      onKeyDown={chatSearch.handleContainerKeyDown}
       style={anchorStyle}
       className={`fixed ${positionClassName} z-50 w-[94vw] sm:w-[360px] h-[70vh] sm:h-[480px] max-h-[calc(100vh-6rem)] flex flex-col rounded-3xl bg-slate-900 border border-slate-800 shadow-2xl shadow-black/60 overflow-hidden animate-in slide-in-from-bottom-5 fade-in duration-200`}
     >
@@ -345,6 +369,19 @@ export function ChatBubbleWindow({
         <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
+            onClick={chatSearch.toggleSearch}
+            className={`p-1.5 rounded-lg transition-colors ${
+              chatSearch.isSearchOpen
+                ? 'text-indigo-300 bg-indigo-500/20'
+                : 'text-slate-400 hover:text-white hover:bg-slate-800'
+            }`}
+            title="Tìm từ trong cuộc hội thoại (Ctrl+F)"
+            aria-label="Tìm từ trong cuộc hội thoại"
+          >
+            <Search className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
             onClick={onOpenSettings}
             className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
             title="Cài đặt Chat Bubble"
@@ -362,8 +399,22 @@ export function ChatBubbleWindow({
         </div>
       </div>
 
+      {/* In-Conversation Word Search Bar */}
+      <ChatSearchBar
+        isOpen={chatSearch.isSearchOpen}
+        query={chatSearch.searchQuery}
+        onQueryChange={chatSearch.setSearchQuery}
+        activeMatchIndex={chatSearch.activeMatchIndex}
+        totalMatches={chatSearch.totalMatches}
+        onPrev={chatSearch.goToPrevMatch}
+        onNext={chatSearch.goToNextMatch}
+        onClose={chatSearch.closeSearch}
+        inputRef={chatSearch.searchInputRef}
+        compact
+      />
+
       {/* Body */}
-      <div className="flex-1 overflow-y-auto p-3.5 space-y-3 bg-slate-900/60">
+      <div ref={messagesContainerRef} className="flex-1 overflow-y-auto p-3.5 space-y-3 bg-slate-900/60">
         {conversation.messages.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center px-4 space-y-2.5">
             <div className="w-11 h-11 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400">
@@ -384,6 +435,8 @@ export function ChatBubbleWindow({
             const isSpeaking = activeSpeakingId === msg.id;
             const timeLabel = formatMessageTime(msg.timestamp);
             const fullTimeLabel = formatMessageFullTime(msg.timestamp);
+            const msgMatchRange = chatSearch.byMessageId[msg.id];
+            const activeSearchQuery = chatSearch.isSearchOpen ? chatSearch.searchQuery : '';
 
             return (
               <div
@@ -400,9 +453,22 @@ export function ChatBubbleWindow({
                   }`}
                 >
                   {isUser ? (
-                    <span className="whitespace-pre-wrap">{msg.content}</span>
+                    <span className="whitespace-pre-wrap">
+                      <HighlightedText
+                        text={msg.content}
+                        query={activeSearchQuery}
+                        startMatchIndex={msgMatchRange?.contentStart ?? 0}
+                        activeMatchIndex={chatSearch.activeMatchIndex}
+                        variant="on-primary"
+                      />
+                    </span>
                   ) : msg.content ? (
-                    <MarkdownMessage content={msg.content} />
+                    <MarkdownMessage
+                      content={msg.content}
+                      searchQuery={activeSearchQuery}
+                      matchStartIndex={msgMatchRange?.contentStart ?? 0}
+                      activeMatchIndex={chatSearch.activeMatchIndex}
+                    />
                   ) : (
                     <span className="inline-flex items-center gap-1.5 text-slate-400">
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -412,7 +478,12 @@ export function ChatBubbleWindow({
 
                   {translation && (
                     <div className="mt-2 pt-2 border-t border-slate-700/60 text-[11px] text-indigo-200/90 italic">
-                      {translation}
+                      <HighlightedText
+                        text={translation}
+                        query={activeSearchQuery}
+                        startMatchIndex={msgMatchRange?.translationStart ?? 0}
+                        activeMatchIndex={chatSearch.activeMatchIndex}
+                      />
                     </div>
                   )}
                 </div>

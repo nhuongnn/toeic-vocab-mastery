@@ -41,6 +41,7 @@ import {
   Laptop,
   Heart,
   Bookmark,
+  Search,
 } from 'lucide-react';
 import {
   CharacterConfig,
@@ -75,6 +76,10 @@ import { useAuth } from '@/contexts/AuthContext';
 import { getGuestId } from '@/lib/ai/guest-id';
 import { StreamEvent, AIModelPreference } from '@/lib/ai/types';
 import { formatMessageFullTime, formatMessageTime } from '@/lib/utils';
+import { useChatSearch } from '@/hooks/useChatSearch';
+import { SearchableChatMessage } from '@/lib/chat-search';
+import { ChatSearchBar } from '@/components/chat/ChatSearchBar';
+import { HighlightedText } from '@/components/chat/HighlightedText';
 
 interface RoleplayChatRoomProps {
   userContext: Partial<UserLearningContext>;
@@ -244,10 +249,28 @@ export function RoleplayChatRoom({ userContext }: RoleplayChatRoomProps) {
   }, [isPlaying]);
 
   // Refs
+  const messagesContainerRef = useRef<HTMLDivElement | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const sessionStartTimeRef = useRef<number>(0);
+
+  const searchableMessages = useMemo<SearchableChatMessage[]>(
+    () =>
+      messages.map((m) => ({
+        id: m.id,
+        content: m.content || '',
+        translation: showTranslations[m.id] && translations[m.id] ? translations[m.id] : '',
+        isMarkdown: false,
+      })),
+    [messages, showTranslations, translations]
+  );
+
+  const chatSearch = useChatSearch({
+    messages: searchableMessages,
+    containerRef: messagesContainerRef,
+    resetKey: activeSessionId,
+  });
 
   // Load conversation history on mount & subscribe to cross-tab/component updates
   useEffect(() => {
@@ -1176,7 +1199,10 @@ export function RoleplayChatRoom({ userContext }: RoleplayChatRoomProps) {
       : 'Người lạ / Bản địa';
 
   return (
-    <div className="flex flex-col h-[78vh] sm:h-[82vh] max-h-[82dvh] max-w-5xl mx-auto rounded-3xl bg-slate-900/90 border border-slate-800 shadow-2xl overflow-hidden backdrop-blur-xl">
+    <div
+      onKeyDown={chatSearch.handleContainerKeyDown}
+      className="flex flex-col h-[78vh] sm:h-[82vh] max-h-[82dvh] max-w-5xl mx-auto rounded-3xl bg-slate-900/90 border border-slate-800 shadow-2xl overflow-hidden backdrop-blur-xl"
+    >
       {/* 1. Header Bar */}
       <div className="flex items-center justify-between px-3 sm:px-6 py-2.5 sm:py-3.5 border-b border-slate-800 bg-slate-950/80 gap-2">
         <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1 mr-1 sm:mr-2">
@@ -1357,6 +1383,22 @@ export function RoleplayChatRoom({ userContext }: RoleplayChatRoomProps) {
 
         {/* Action Controls */}
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          {/* In-Conversation Search Button */}
+          <button
+            type="button"
+            onClick={chatSearch.toggleSearch}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-all border shrink-0 ${
+              chatSearch.isSearchOpen
+                ? 'bg-indigo-500/20 border-indigo-500/50 text-indigo-300'
+                : 'bg-slate-800/80 hover:bg-slate-700 border-slate-700/80 hover:border-indigo-500/50 text-slate-200'
+            }`}
+            title="Tìm kiếm từ trong cuộc hội thoại (Ctrl+F)"
+            aria-label="Tìm kiếm từ trong cuộc hội thoại"
+          >
+            <Search className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+            <span className="hidden lg:inline">Tìm từ</span>
+          </button>
+
           {/* Save Current Conversation Button */}
           <button
             type="button"
@@ -1622,13 +1664,27 @@ export function RoleplayChatRoom({ userContext }: RoleplayChatRoomProps) {
         )}
       </div>
 
+      {/* In-Conversation Word Search Bar */}
+      <ChatSearchBar
+        isOpen={chatSearch.isSearchOpen}
+        query={chatSearch.searchQuery}
+        onQueryChange={chatSearch.setSearchQuery}
+        activeMatchIndex={chatSearch.activeMatchIndex}
+        totalMatches={chatSearch.totalMatches}
+        onPrev={chatSearch.goToPrevMatch}
+        onNext={chatSearch.goToNextMatch}
+        onClose={chatSearch.closeSearch}
+        inputRef={chatSearch.searchInputRef}
+      />
+
       {/* 3. Messages Scroll Area */}
-      <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-4">
+      <div ref={messagesContainerRef} className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-4">
         {messages.map((msg, idx) => {
           const isUser = msg.role === 'user';
           const isSpeakingThis = activeSpeakingId === msg.id && isPlaying;
           const timeLabel = formatMessageTime(msg.timestamp);
           const fullTimeLabel = formatMessageFullTime(msg.timestamp);
+          const msgMatchRange = chatSearch.byMessageId[msg.id];
 
           return (
             <div
@@ -1662,7 +1718,19 @@ export function RoleplayChatRoom({ userContext }: RoleplayChatRoomProps) {
                       : 'bg-slate-800/90 border border-slate-700/70 text-slate-100 rounded-tl-sm shadow-sm'
                   }`}
                 >
-                  <p className="whitespace-pre-wrap">{msg.content || '...'}</p>
+                  <p className="whitespace-pre-wrap">
+                    {msg.content ? (
+                      <HighlightedText
+                        text={msg.content}
+                        query={chatSearch.isSearchOpen ? chatSearch.searchQuery : ''}
+                        startMatchIndex={msgMatchRange?.contentStart ?? 0}
+                        activeMatchIndex={chatSearch.activeMatchIndex}
+                        variant={isUser ? 'on-primary' : 'default'}
+                      />
+                    ) : (
+                      '...'
+                    )}
+                  </p>
 
                   {/* Message Actions (Audio, Translation) */}
                   {msg.content && (
@@ -1878,7 +1946,14 @@ export function RoleplayChatRoom({ userContext }: RoleplayChatRoomProps) {
                           : 'bg-slate-900/80 border border-slate-700/60 text-indigo-200'
                       }`}
                     >
-                      💡 {translations[msg.id]}
+                      💡{' '}
+                      <HighlightedText
+                        text={translations[msg.id]}
+                        query={chatSearch.isSearchOpen ? chatSearch.searchQuery : ''}
+                        startMatchIndex={msgMatchRange?.translationStart ?? 0}
+                        activeMatchIndex={chatSearch.activeMatchIndex}
+                        variant={isUser ? 'on-primary' : 'default'}
+                      />
                     </div>
                   )}
                 </div>

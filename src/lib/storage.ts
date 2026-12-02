@@ -2,6 +2,15 @@ import { UserProgressData, VocabStudyLevelMode } from '@/types/progress';
 import { STUDY_NAVIGATION_LEVEL_KEY } from './vocab-study';
 import { enforceConversationLimit, mergeConversationSavedState } from './conversation-history';
 import { MAX_CHAT_ROOM_CONVERSATIONS } from './roleplay/history';
+import {
+  DEFAULT_THEME_SCHEDULE,
+  THEME_SCHEDULE_STORAGE_KEY,
+  THEME_STORAGE_KEY,
+  ThemeScheduleConfig,
+  isValidThemeMode,
+  mergeThemeSchedule,
+  sanitizeThemeSchedule,
+} from './theme-schedule';
 
 const STORAGE_KEY = 'toeic_vocab_mastery_v1';
 
@@ -25,6 +34,7 @@ export const DEFAULT_PROGRESS: UserProgressData = {
     speechRate: 0.9,
     speechAccent: 'en-US',
     theme: 'light',
+    themeSchedule: DEFAULT_THEME_SCHEDULE,
     preferredDictionary: 'cambridge',
     translationProvider: 'mymemory',
     translationGeminiModel: 'gemini-flash-lite-latest',
@@ -50,18 +60,37 @@ export function loadUserProgress(): UserProgressData {
     };
 
     // Normalize theme: if legacy had 'system' and no explicit toeic_theme was set, migrate to 'light'
-    const explicitTheme = localStorage.getItem('toeic_theme');
-    if (explicitTheme && ['light', 'dark', 'system'].includes(explicitTheme)) {
-      loaded.preferences.theme = explicitTheme as 'light' | 'dark' | 'system';
+    const explicitTheme = localStorage.getItem(THEME_STORAGE_KEY);
+    if (isValidThemeMode(explicitTheme)) {
+      loaded.preferences.theme = explicitTheme;
     } else {
       // Default theme is 'light'
-      if (loaded.preferences.theme === 'system' || !loaded.preferences.theme) {
+      if (loaded.preferences.theme === 'system' || !isValidThemeMode(loaded.preferences.theme)) {
         loaded.preferences.theme = 'light';
         try {
-          localStorage.setItem('toeic_theme', 'light');
+          localStorage.setItem(THEME_STORAGE_KEY, 'light');
           localStorage.setItem(STORAGE_KEY, JSON.stringify(loaded));
         } catch {}
       }
+    }
+
+    // Load and normalize theme schedule
+    try {
+      const rawSchedule = localStorage.getItem(THEME_SCHEDULE_STORAGE_KEY);
+      const localSchedule = rawSchedule
+        ? (JSON.parse(rawSchedule) as Partial<ThemeScheduleConfig>)
+        : undefined;
+      loaded.preferences.themeSchedule =
+        mergeThemeSchedule(
+          localSchedule ? sanitizeThemeSchedule(localSchedule) : undefined,
+          loaded.preferences.themeSchedule
+            ? sanitizeThemeSchedule(loaded.preferences.themeSchedule)
+            : undefined
+        ) || DEFAULT_THEME_SCHEDULE;
+    } catch {
+      loaded.preferences.themeSchedule = sanitizeThemeSchedule(
+        loaded.preferences.themeSchedule
+      );
     }
 
     // Merge onboarding from separate localStorage key if present
@@ -203,6 +232,30 @@ export function saveUserProgress(data: UserProgressData): void {
 
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+
+    if (data.preferences) {
+      let themeChanged = false;
+      if (isValidThemeMode(data.preferences.theme)) {
+        try {
+          localStorage.setItem(THEME_STORAGE_KEY, data.preferences.theme);
+          themeChanged = true;
+        } catch {}
+      }
+      if (data.preferences.themeSchedule) {
+        try {
+          localStorage.setItem(
+            THEME_SCHEDULE_STORAGE_KEY,
+            JSON.stringify(sanitizeThemeSchedule(data.preferences.themeSchedule))
+          );
+          themeChanged = true;
+        } catch {}
+      }
+      if (themeChanged) {
+        try {
+          window.dispatchEvent(new Event('toeic-theme-synced'));
+        } catch {}
+      }
+    }
 
     if (data.onboarding) {
       try {

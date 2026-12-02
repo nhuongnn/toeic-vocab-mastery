@@ -3,6 +3,7 @@ import { CharacterConfig, RoleplayScenario, RoleplayConversation } from './rolep
 import { AiTutorConversation } from '@/lib/ai/types';
 import { CustomVocabItem } from './custom-vocab';
 import { CategoryId, WordLevel, WordSortOption } from './vocabulary';
+import type { ThemeMode, ThemeScheduleConfig } from '@/lib/theme-schedule';
 
 export interface SRSCard {
   wordId: string;
@@ -44,7 +45,8 @@ export interface UserPreferences {
   autoPlayPronunciation: boolean;
   speechRate: number;           // 0.75 to 1.25 (default 0.9 for clarity)
   speechAccent: 'en-US' | 'en-GB' | 'en-AU';
-  theme: 'light' | 'dark' | 'system';
+  theme: ThemeMode;
+  themeSchedule?: ThemeScheduleConfig;
   language?: 'vi' | 'en';
   preferredDictionary?: 'cambridge' | 'oxford';
   translationProvider?: TranslationProvider;

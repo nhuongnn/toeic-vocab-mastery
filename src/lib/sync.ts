@@ -12,6 +12,7 @@ import {
 import { calculateEstimatedScore } from './srs';
 import { generateLearningPath } from './placement/learningPath';
 import { mergeRecentVocabHistory, mergeVocabStudyState } from './vocab-study';
+import { mergeThemeSchedule } from './theme-schedule';
 
 /**
  * Merge two SRSCards for the same word.
@@ -297,6 +298,11 @@ export function mergeUserProgress(
     remote.vocabStudyState
   );
 
+  const mergedThemeSchedule = mergeThemeSchedule(
+    local.preferences?.themeSchedule,
+    remote.preferences?.themeSchedule
+  );
+
   return {
     version: Math.max(local.version || 1, remote.version || 1),
     cards: mergedCards,
@@ -305,6 +311,7 @@ export function mergeUserProgress(
     preferences: {
       ...(local.preferences || {}),
       ...(remote.preferences || {}),
+      ...(mergedThemeSchedule ? { themeSchedule: mergedThemeSchedule } : {}),
     },
     stats: {
       totalWordsLearned: totalLearned,

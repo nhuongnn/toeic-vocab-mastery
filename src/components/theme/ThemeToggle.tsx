@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Sun, Moon, Laptop, Check } from 'lucide-react';
+import { Sun, Moon, Laptop, Clock, Check } from 'lucide-react';
 import { useTheme, ThemeMode } from '@/contexts/ThemeContext';
+import { useMounted } from '@/hooks/useMounted';
 
 interface ThemeToggleProps {
   variant?: 'compact' | 'dropdown' | 'segmented';
@@ -12,12 +13,8 @@ interface ThemeToggleProps {
 export function ThemeToggle({ variant = 'compact', className = '' }: ThemeToggleProps) {
   const { theme, resolvedTheme, setTheme, toggleTheme } = useTheme();
   const [open, setOpen] = useState(false);
-  const [mounted, setMounted] = useState(false);
+  const mounted = useMounted();
   const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -43,10 +40,11 @@ export function ThemeToggle({ variant = 'compact', className = '' }: ThemeToggle
       { mode: 'light', label: 'Sáng', icon: Sun },
       { mode: 'dark', label: 'Tối', icon: Moon },
       { mode: 'system', label: 'Hệ thống', icon: Laptop },
+      { mode: 'schedule', label: 'Theo lịch', icon: Clock },
     ];
 
     return (
-      <div className={`grid grid-cols-3 gap-2 p-1.5 rounded-2xl bg-slate-900/90 border border-slate-800 ${className}`}>
+      <div className={`grid grid-cols-2 sm:grid-cols-4 gap-2 p-1.5 rounded-2xl bg-slate-900/90 border border-slate-800 ${className}`}>
         {options.map((opt) => {
           const Icon = opt.icon;
           const isSelected = theme === opt.mode;
@@ -85,7 +83,13 @@ export function ThemeToggle({ variant = 'compact', className = '' }: ThemeToggle
             <Sun className="w-4 h-4 text-amber-400" />
           )}
           <span className="capitalize">
-            {theme === 'system' ? 'Hệ thống' : theme === 'dark' ? 'Giao diện Tối' : 'Giao diện Sáng'}
+            {theme === 'system'
+              ? 'Hệ thống'
+              : theme === 'schedule'
+              ? 'Theo lịch'
+              : theme === 'dark'
+              ? 'Giao diện Tối'
+              : 'Giao diện Sáng'}
           </span>
         </button>
 
@@ -146,6 +150,25 @@ export function ThemeToggle({ variant = 'compact', className = '' }: ThemeToggle
                 <span>Theo Hệ thống</span>
               </span>
               {theme === 'system' && <Check className="w-3.5 h-3.5" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setTheme('schedule');
+                setOpen(false);
+              }}
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
+                theme === 'schedule'
+                  ? 'bg-indigo-500/10 text-indigo-400'
+                  : 'text-slate-300 hover:bg-slate-800'
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                <Clock className="w-3.5 h-3.5 text-indigo-400" />
+                <span>Theo lịch trình</span>
+              </span>
+              {theme === 'schedule' && <Check className="w-3.5 h-3.5" />}
             </button>
           </div>
         )}

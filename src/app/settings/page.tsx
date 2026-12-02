@@ -29,6 +29,7 @@ import {
   Cpu,
   MessageCircle,
   Languages,
+  Clock,
 } from 'lucide-react';
 import { WordLevel } from '@/types/vocabulary';
 import { TranslationProvider } from '@/types/progress';
@@ -40,13 +41,14 @@ import {
 } from '@/lib/translate-models';
 import { LEVEL_CONFIG } from '@/lib/vocabulary-helpers';
 import { useProgress } from '@/contexts/ProgressContext';
-import { useTheme, ThemeMode } from '@/contexts/ThemeContext';
+import { useTheme } from '@/contexts/ThemeContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useOnboarding } from '@/contexts/OnboardingContext';
 import { useSpeech } from '@/hooks/useSpeech';
 import { NotificationSettings } from '@/components/notifications/NotificationSettings';
 import { AdminAISettingsSection } from '@/components/admin/AdminAISettingsSection';
 import { AutoChatSettingsSection } from '@/components/chat-bubble/AutoChatSettingsSection';
+import { ThemeScheduleSection } from '@/components/theme/ThemeScheduleSection';
 
 export default function SettingsPage() {
   const {
@@ -59,7 +61,7 @@ export default function SettingsPage() {
     forceSync,
   } = useProgress();
 
-  const { theme, setTheme, resolvedTheme } = useTheme();
+  const { theme, setTheme, resolvedTheme, themeSchedule } = useTheme();
   const { user, signOut } = useAuth();
   const { speak, isPlaying } = useSpeech();
 
@@ -787,7 +789,7 @@ export default function SettingsPage() {
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {/* Light Option */}
               <div
                 onClick={() => {
@@ -865,15 +867,52 @@ export default function SettingsPage() {
                   </p>
                 </div>
               </div>
+
+              {/* Schedule Option */}
+              <div
+                onClick={() => {
+                  setTheme('schedule');
+                  showToast('Đã bật tự động chuyển giao diện theo lịch trình');
+                }}
+                className={`cursor-pointer rounded-2xl p-5 border transition-all space-y-4 ${
+                  theme === 'schedule'
+                    ? 'border-indigo-500 bg-indigo-500/10 ring-2 ring-indigo-500/30'
+                    : 'border-slate-800 bg-slate-950 hover:border-slate-700'
+                }`}
+              >
+                <div className="w-10 h-10 rounded-xl bg-purple-500/10 border border-purple-500/20 text-purple-400 flex items-center justify-center">
+                  <Clock className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-sm text-white">Theo Lịch Trình</span>
+                    {theme === 'schedule' && <Check className="w-4 h-4 text-indigo-400" />}
+                  </div>
+                  <p className="text-xs text-slate-400 mt-1">
+                    Tự động chuyển Sáng ({themeSchedule.lightStartTime}) &amp; Tối ({themeSchedule.darkStartTime}) theo khung giờ cài đặt.
+                  </p>
+                </div>
+              </div>
             </div>
 
             <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 text-xs text-slate-400 flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-indigo-400 shrink-0" />
               <span>
-                Trạng thái hiển thị hiện tại: <strong className="text-indigo-300 capitalize">{resolvedTheme === 'dark' ? 'Chế độ Tối (Dark)' : 'Chế độ Sáng (Light)'}</strong>
+                Trạng thái hiển thị hiện tại:{' '}
+                <strong className="text-indigo-300 capitalize">
+                  {resolvedTheme === 'dark' ? 'Chế độ Tối (Dark)' : 'Chế độ Sáng (Light)'}
+                </strong>
+                {theme === 'schedule' && (
+                  <span className="text-slate-400">
+                    {' '}
+                    (Đang chạy theo lịch trình {themeSchedule.lightStartTime} / {themeSchedule.darkStartTime})
+                  </span>
+                )}
               </span>
             </div>
           </div>
+
+          <ThemeScheduleSection onShowToast={showToast} />
         </div>
       )}
 

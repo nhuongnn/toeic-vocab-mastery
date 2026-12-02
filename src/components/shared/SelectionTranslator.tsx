@@ -656,6 +656,34 @@ export function SelectionTranslator() {
       vocabSearch.normalizedBase.toLowerCase() !== vocabSearch.cleanedSelection.toLowerCase()
   );
 
+  // Unified button & shortcut keycap styles across floating menu and translation card
+  const menuButtonBaseClass =
+    'flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all shadow-sm whitespace-nowrap';
+  const lightMenuButtonClass =
+    'bg-[#e8effa] hover:bg-[#dce7f8] border-[#c7d5ec] hover:border-[#9fb6df] text-[#35509a] hover:text-[#233876]';
+  const lightMenuButtonActiveClass = 'bg-[#35509a] border-[#35509a] text-white';
+
+  const menuKbdClass = `hidden sm:inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-medium rounded border ml-0.5 ${
+    isLight
+      ? 'bg-white text-[#35509a] border-[#c7d5ec]'
+      : 'bg-slate-950/45 text-slate-200/90 border-white/15'
+  }`;
+  const menuKbdActiveClass = `hidden sm:inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-medium rounded border ml-0.5 ${
+    isLight
+      ? 'bg-[#29407e] text-white border-white/25'
+      : 'bg-white/15 text-white border-white/25'
+  }`;
+  const cardKbdClass = `hidden sm:inline-flex items-center justify-center min-w-4 h-4 px-1 text-[9px] font-mono font-medium rounded border ${
+    isLight
+      ? 'bg-white text-[#35509a] border-[#c7d5ec]'
+      : 'bg-slate-900/70 text-slate-300 border-white/15'
+  }`;
+  const dropdownKbdClass = `text-[10px] font-mono px-1.5 py-0.5 rounded border ${
+    isLight
+      ? 'bg-white text-[#35509a] border-[#c7d5ec]'
+      : 'bg-slate-900/70 text-slate-300 border-white/15'
+  }`;
+
   const renderSystemVocabMatchesList = (showShortcutDigits: boolean) => (
     <div className="space-y-1.5 max-h-56 overflow-y-auto pr-0.5">
       {vocabMatches.map((m, idx) => (
@@ -700,7 +728,7 @@ export function SelectionTranslator() {
           </div>
           <div className="flex items-center gap-1 shrink-0 pt-0.5">
             {showShortcutDigits && idx < 9 && (
-              <kbd className="hidden sm:inline-flex items-center justify-center min-w-4 h-4 px-1 text-[9px] font-mono font-medium rounded bg-slate-800 text-slate-400 border border-slate-700">
+              <kbd className={cardKbdClass}>
                 {idx + 1}
               </kbd>
             )}
@@ -732,20 +760,20 @@ export function SelectionTranslator() {
           <button
             type="button"
             onClick={handleCopyOriginal}
-            className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold transition-all shadow-sm whitespace-nowrap border ${
+            className={`${menuButtonBaseClass} ${
               copiedOriginal
                 ? isLight
                   ? 'bg-[#e6f4ea] text-[#15803d] border-[#bce3c8]'
                   : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
                 : isLight
-                ? 'bg-white hover:bg-[#e8effa] text-[#35509a] border-[#c7d5ec]'
-                : 'bg-slate-800/90 hover:bg-slate-700/90 text-slate-200 hover:text-white border-slate-700/60'
+                ? lightMenuButtonClass
+                : 'bg-slate-600/20 hover:bg-slate-600/35 text-slate-200 hover:text-white border-slate-500/35'
             }`}
             title="Sao chép đoạn văn bản đã chọn (Phím 1)"
           >
             {copiedOriginal ? (
               <>
-                <Check className="w-3.5 h-3.5 text-emerald-400" />
+                <Check className={`w-3.5 h-3.5 ${isLight ? 'text-[#15803d]' : 'text-emerald-400'}`} />
                 <span>Đã chép</span>
               </>
             ) : (
@@ -754,15 +782,7 @@ export function SelectionTranslator() {
                 <span>Sao chép</span>
               </>
             )}
-            <kbd
-              className={`hidden sm:inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-medium rounded border ml-0.5 ${
-                isLight
-                  ? 'bg-[#f1f5f9] text-[#475569] border-[#cbd5e1]'
-                  : 'bg-slate-700/50 text-slate-300 border-slate-600/50'
-              }`}
-            >
-              1
-            </kbd>
+            <kbd className={menuKbdClass}>1</kbd>
           </button>
 
           {/* 2. Cambridge Dictionary link */}
@@ -771,15 +791,25 @@ export function SelectionTranslator() {
             target="_blank"
             rel="noopener noreferrer"
             onClick={(e) => e.stopPropagation()}
-            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 hover:text-amber-200 text-xs font-semibold transition-all shadow-sm group whitespace-nowrap"
+            className={`${menuButtonBaseClass} group ${
+              isLight
+                ? lightMenuButtonClass
+                : 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-500/35 text-amber-300 hover:text-amber-200'
+            }`}
             title="Tra từ điển Cambridge (Phím 2)"
           >
-            <BookOpen className="w-3.5 h-3.5 text-amber-400 group-hover:scale-110 transition-transform" />
+            <BookOpen
+              className={`w-3.5 h-3.5 group-hover:scale-110 transition-transform ${
+                isLight ? 'text-[#35509a]' : 'text-amber-400'
+              }`}
+            />
             <span>Cambridge</span>
-            <ExternalLink className="w-3 h-3 text-amber-400/70 group-hover:text-amber-300" />
-            <kbd className="hidden sm:inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-medium rounded bg-amber-900/40 text-amber-300/80 border border-amber-700/40 ml-0.5">
-              2
-            </kbd>
+            <ExternalLink
+              className={`w-3 h-3 ${
+                isLight ? 'text-[#35509a]/70' : 'text-amber-400/70 group-hover:text-amber-300'
+              }`}
+            />
+            <kbd className={menuKbdClass}>2</kbd>
           </a>
 
           {/* 3. Oxford Dictionary link */}
@@ -788,24 +818,38 @@ export function SelectionTranslator() {
             target="_blank"
             rel="noopener noreferrer"
             onClick={(e) => e.stopPropagation()}
-            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-sky-300 hover:text-sky-200 text-xs font-semibold transition-all shadow-sm group whitespace-nowrap"
+            className={`${menuButtonBaseClass} group ${
+              isLight
+                ? lightMenuButtonClass
+                : 'bg-sky-500/15 hover:bg-sky-500/25 border-sky-500/35 text-sky-300 hover:text-sky-200'
+            }`}
             title={
               oxfordInfo?.isConverted
                 ? `Tra từ điển Oxford (Tự động chuyển về nguyên mẫu: "${oxfordInfo.baseForm}") (Phím 3)`
                 : 'Tra từ điển Oxford (Phím 3)'
             }
           >
-            <BookOpen className="w-3.5 h-3.5 text-sky-400 group-hover:scale-110 transition-transform" />
+            <BookOpen
+              className={`w-3.5 h-3.5 group-hover:scale-110 transition-transform ${
+                isLight ? 'text-[#35509a]' : 'text-sky-400'
+              }`}
+            />
             <span>Oxford</span>
             {oxfordInfo?.isConverted && (
-              <span className="text-[10px] text-sky-400/80 font-normal">
+              <span
+                className={`text-[10px] font-normal ${
+                  isLight ? 'text-[#35509a]/80' : 'text-sky-400/80'
+                }`}
+              >
                 ({oxfordInfo.baseForm})
               </span>
             )}
-            <ExternalLink className="w-3 h-3 text-sky-400/70 group-hover:text-sky-300" />
-            <kbd className="hidden sm:inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-medium rounded bg-sky-900/40 text-sky-300/80 border border-sky-700/40 ml-0.5">
-              3
-            </kbd>
+            <ExternalLink
+              className={`w-3 h-3 ${
+                isLight ? 'text-[#35509a]/70' : 'text-sky-400/70 group-hover:text-sky-300'
+              }`}
+            />
+            <kbd className={menuKbdClass}>3</kbd>
           </a>
 
           <div className="w-px h-4 bg-slate-700/80 hidden sm:block" />
@@ -814,28 +858,32 @@ export function SelectionTranslator() {
           <button
             type="button"
             onClick={handleQuickTranslate}
-            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/30 text-indigo-300 hover:text-white text-xs font-semibold transition-all shadow-sm whitespace-nowrap"
+            className={`${menuButtonBaseClass} ${
+              isLight
+                ? lightMenuButtonClass
+                : 'bg-indigo-600/20 hover:bg-indigo-600/35 border-indigo-500/30 text-indigo-300 hover:text-white'
+            }`}
             title="Dịch nhanh đoạn này sang tiếng Việt (Phím 4)"
           >
-            <Languages className="w-3.5 h-3.5 text-indigo-400" />
+            <Languages className={`w-3.5 h-3.5 ${isLight ? 'text-[#35509a]' : 'text-indigo-400'}`} />
             <span>Dịch nhanh</span>
-            <kbd className="hidden sm:inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-medium rounded bg-indigo-900/40 text-indigo-300/80 border border-indigo-700/40 ml-0.5">
-              4
-            </kbd>
+            <kbd className={menuKbdClass}>4</kbd>
           </button>
 
           {/* 5. Pronounce original text */}
           <button
             type="button"
             onClick={handleSpeak}
-            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-blue-600/20 hover:bg-blue-600/35 border border-blue-500/30 text-blue-300 hover:text-white text-xs font-semibold transition-all shadow-sm whitespace-nowrap"
+            className={`${menuButtonBaseClass} ${
+              isLight
+                ? lightMenuButtonClass
+                : 'bg-blue-600/20 hover:bg-blue-600/35 border-blue-500/30 text-blue-300 hover:text-white'
+            }`}
             title="Nghe phát âm tiếng Anh (Phím 5)"
           >
-            <Volume2 className="w-3.5 h-3.5 text-blue-400" />
+            <Volume2 className={`w-3.5 h-3.5 ${isLight ? 'text-[#35509a]' : 'text-blue-400'}`} />
             <span>Phát âm</span>
-            <kbd className="hidden sm:inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-medium rounded bg-blue-900/40 text-blue-300/80 border border-blue-700/40 ml-0.5">
-              5
-            </kbd>
+            <kbd className={menuKbdClass}>5</kbd>
           </button>
 
           <div className="w-px h-4 bg-slate-700/80 hidden sm:block" />
@@ -848,23 +896,39 @@ export function SelectionTranslator() {
                 setVocabMenuOpen(false);
                 setAiMenuOpen((prev) => !prev);
               }}
-              className={`flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all shadow-sm whitespace-nowrap ${
+              className={`${menuButtonBaseClass} ${
                 aiMenuOpen
-                  ? 'bg-violet-600/40 border-violet-400 text-white shadow-violet-500/20'
+                  ? isLight
+                    ? lightMenuButtonActiveClass
+                    : 'bg-violet-600/40 border-violet-400 text-white shadow-violet-500/20'
+                  : isLight
+                  ? lightMenuButtonClass
                   : 'bg-violet-600/20 hover:bg-violet-600/35 border-violet-500/30 text-violet-300 hover:text-white'
               }`}
               title="Hỏi AI Tutor: Thêm vào chat hiện tại hoặc tạo chat mới (Phím 6)"
             >
-              <Bot className="w-3.5 h-3.5 text-violet-400" />
-              <span>Hỏi AI</span>
-              <ChevronDown
-                className={`w-3 h-3 text-violet-300/70 transition-transform duration-150 ${
-                  aiMenuOpen ? 'rotate-180' : ''
+              <Bot
+                className={`w-3.5 h-3.5 ${
+                  aiMenuOpen && isLight
+                    ? 'text-white'
+                    : isLight
+                    ? 'text-[#35509a]'
+                    : 'text-violet-400'
                 }`}
               />
-              <kbd className="hidden sm:inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-medium rounded bg-violet-900/40 text-violet-300/80 border border-violet-700/40 ml-0.5">
-                6
-              </kbd>
+              <span className={aiMenuOpen && isLight ? 'text-white' : ''}>Hỏi AI</span>
+              <ChevronDown
+                className={`w-3 h-3 transition-transform duration-150 ${
+                  aiMenuOpen ? 'rotate-180' : ''
+                } ${
+                  aiMenuOpen && isLight
+                    ? 'text-white/80'
+                    : isLight
+                    ? 'text-[#35509a]/75'
+                    : 'text-violet-300/70'
+                }`}
+              />
+              <kbd className={aiMenuOpen ? menuKbdActiveClass : menuKbdClass}>6</kbd>
             </button>
 
             {/* Sub-menu popover: Chat hiện tại vs Chat mới */}
@@ -888,9 +952,7 @@ export function SelectionTranslator() {
                     <MessageSquare className="w-3.5 h-3.5 text-indigo-400 group-hover:scale-110 transition-transform" />
                     <span>Chat hiện tại</span>
                   </span>
-                  <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">
-                    1
-                  </kbd>
+                  <kbd className={dropdownKbdClass}>1</kbd>
                 </button>
                 <button
                   type="button"
@@ -902,9 +964,7 @@ export function SelectionTranslator() {
                     <MessageSquarePlus className="w-3.5 h-3.5 text-violet-400 group-hover:scale-110 transition-transform" />
                     <span>Tạo chat mới</span>
                   </span>
-                  <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">
-                    2
-                  </kbd>
+                  <kbd className={dropdownKbdClass}>2</kbd>
                 </button>
               </div>
             )}
@@ -914,28 +974,18 @@ export function SelectionTranslator() {
           <button
             type="button"
             onClick={handleAddToNotebook}
-            className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all shadow-sm whitespace-nowrap ${
+            className={`${menuButtonBaseClass} ${
               isLight
-                ? 'bg-[#e8effa] hover:bg-[#35509a] border-[#c7d5ec] hover:border-[#35509a] text-[#35509a] hover:text-white group'
+                ? lightMenuButtonClass
                 : 'bg-emerald-600/20 hover:bg-emerald-600/35 border-emerald-500/35 text-emerald-300 hover:text-white'
             }`}
             title="Lưu vào Sổ tay cá nhân (Phím 7)"
           >
             <BookmarkPlus
-              className={`w-3.5 h-3.5 ${
-                isLight ? 'text-[#35509a] group-hover:text-white' : 'text-emerald-400'
-              }`}
+              className={`w-3.5 h-3.5 ${isLight ? 'text-[#35509a]' : 'text-emerald-400'}`}
             />
-            <span className={isLight ? 'group-hover:text-white' : ''}>Lưu Sổ tay</span>
-            <kbd
-              className={`hidden sm:inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-medium rounded border ml-0.5 ${
-                isLight
-                  ? 'bg-white text-[#35509a] border-[#c7d5ec]'
-                  : 'bg-emerald-900/40 text-emerald-300/80 border-emerald-700/40'
-              }`}
-            >
-              7
-            </kbd>
+            <span>Lưu Sổ tay</span>
+            <kbd className={menuKbdClass}>7</kbd>
           </button>
 
           {/* 8. Link to System Vocabulary detail (if matched directly or via Mind Map) */}
@@ -947,45 +997,85 @@ export function SelectionTranslator() {
                   setAiMenuOpen(false);
                   setVocabMenuOpen((prev) => !prev);
                 }}
-                className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all shadow-sm whitespace-nowrap ${
+                className={`${menuButtonBaseClass} ${
                   vocabMenuOpen
-                    ? 'bg-teal-500/35 border-teal-400 text-white shadow-teal-500/20'
+                    ? isLight
+                      ? lightMenuButtonActiveClass
+                      : 'bg-teal-500/35 border-teal-400 text-white shadow-teal-500/20'
+                    : isLight
+                    ? lightMenuButtonClass
                     : 'bg-teal-500/20 hover:bg-teal-500/30 border-teal-400/40 text-teal-200 hover:text-white'
                 }`}
                 title={`Tìm thấy ${totalVocabMatches} từ vựng liên quan trong hệ thống (Phím 8)`}
               >
-                <Sparkles className="w-3.5 h-3.5 text-teal-300" />
-                <span>{primaryMatch.word.word}</span>
-                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-teal-950/70 text-teal-300 border border-teal-500/30">
+                <Sparkles
+                  className={`w-3.5 h-3.5 ${
+                    vocabMenuOpen && isLight
+                      ? 'text-white'
+                      : isLight
+                      ? 'text-[#35509a]'
+                      : 'text-teal-300'
+                  }`}
+                />
+                <span className={vocabMenuOpen && isLight ? 'text-white' : ''}>
+                  {primaryMatch.word.word}
+                </span>
+                <span
+                  className={`text-[10px] px-1.5 py-0.2 rounded-full border ${
+                    vocabMenuOpen && isLight
+                      ? 'bg-[#29407e] text-white border-white/25'
+                      : isLight
+                      ? 'bg-white text-[#35509a] border-[#c7d5ec]'
+                      : 'bg-teal-950/70 text-teal-300 border-teal-500/30'
+                  }`}
+                >
                   +{totalVocabMatches - 1}
                 </span>
                 <ChevronDown
-                  className={`w-3 h-3 text-teal-300/80 transition-transform duration-150 ${
+                  className={`w-3 h-3 transition-transform duration-150 ${
                     vocabMenuOpen ? 'rotate-180' : ''
+                  } ${
+                    vocabMenuOpen && isLight
+                      ? 'text-white/80'
+                      : isLight
+                      ? 'text-[#35509a]/75'
+                      : 'text-teal-300/80'
                   }`}
                 />
-                <kbd className="hidden sm:inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-medium rounded bg-teal-900/50 text-teal-200 border border-teal-600/40 ml-0.5">
-                  8
-                </kbd>
+                <kbd className={vocabMenuOpen ? menuKbdActiveClass : menuKbdClass}>8</kbd>
               </button>
             ) : (
               <Link
                 href={getSystemWordDetailUrl(primaryMatch.word.id)}
                 onClick={handleCloseAfterNavigate}
-                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-teal-500/20 hover:bg-teal-500/35 border border-teal-400/45 text-teal-200 hover:text-white text-xs font-semibold transition-all shadow-sm group whitespace-nowrap"
+                className={`${menuButtonBaseClass} group ${
+                  isLight
+                    ? lightMenuButtonClass
+                    : 'bg-teal-500/20 hover:bg-teal-500/35 border-teal-400/45 text-teal-200 hover:text-white'
+                }`}
                 title={`Mở chi tiết từ "${primaryMatch.word.word}" (${MATCH_TYPE_LABELS[primaryMatch.matchType]}: "${primaryMatch.matchedTerm}") (Phím 8)`}
               >
-                <Sparkles className="w-3.5 h-3.5 text-teal-300 group-hover:scale-110 transition-transform" />
+                <Sparkles
+                  className={`w-3.5 h-3.5 group-hover:scale-110 transition-transform ${
+                    isLight ? 'text-[#35509a]' : 'text-teal-300'
+                  }`}
+                />
                 <span>{primaryMatch.word.word}</span>
                 {primaryMatch.matchType !== 'headword' && (
-                  <span className="text-[10px] text-teal-300/85 font-normal">
+                  <span
+                    className={`text-[10px] font-normal ${
+                      isLight ? 'text-[#35509a]/80' : 'text-teal-300/85'
+                    }`}
+                  >
                     ({MATCH_TYPE_LABELS[primaryMatch.matchType]})
                   </span>
                 )}
-                <ArrowUpRight className="w-3 h-3 text-teal-300/80 group-hover:text-teal-200" />
-                <kbd className="hidden sm:inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-medium rounded bg-teal-900/50 text-teal-200 border border-teal-600/40 ml-0.5">
-                  8
-                </kbd>
+                <ArrowUpRight
+                  className={`w-3 h-3 ${
+                    isLight ? 'text-[#35509a]/75' : 'text-teal-300/80 group-hover:text-teal-200'
+                  }`}
+                />
+                <kbd className={menuKbdClass}>8</kbd>
               </Link>
             )
           )}
@@ -1044,9 +1134,7 @@ export function SelectionTranslator() {
                 title="Nghe phát âm tiếng Anh (Phím 5)"
               >
                 <Volume2 className="w-3.5 h-3.5" />
-                <kbd className="hidden sm:inline-flex items-center justify-center min-w-3.5 h-3.5 px-0.5 text-[9px] font-mono font-medium rounded bg-slate-800 text-slate-400 border border-slate-700">
-                  5
-                </kbd>
+                <kbd className={cardKbdClass}>5</kbd>
               </button>
 
               {/* 1. Copy original text in header */}
@@ -1061,9 +1149,7 @@ export function SelectionTranslator() {
                 ) : (
                   <Copy className="w-3.5 h-3.5" />
                 )}
-                <kbd className="hidden sm:inline-flex items-center justify-center min-w-3.5 h-3.5 px-0.5 text-[9px] font-mono font-medium rounded bg-slate-800 text-slate-400 border border-slate-700">
-                  1
-                </kbd>
+                <kbd className={cardKbdClass}>1</kbd>
               </button>
 
               {/* Close in header (No shortcut number 9, dismissable by click or Escape) */}
@@ -1097,15 +1183,25 @@ export function SelectionTranslator() {
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={(e) => e.stopPropagation()}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition-all group"
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-semibold border transition-all group ${
+                  isLight
+                    ? lightMenuButtonClass
+                    : 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border-amber-500/30'
+                }`}
                 title="Mở Cambridge Advanced Learner's Dictionary (Phím 2)"
               >
-                <BookOpen className="w-3 h-3 text-amber-400 group-hover:scale-110 transition-transform" />
+                <BookOpen
+                  className={`w-3 h-3 group-hover:scale-110 transition-transform ${
+                    isLight ? 'text-[#35509a]' : 'text-amber-400'
+                  }`}
+                />
                 <span>Cambridge</span>
-                <ExternalLink className="w-2.5 h-2.5 text-amber-400/70" />
-                <kbd className="hidden sm:inline-flex items-center justify-center min-w-3.5 h-3.5 px-0.5 text-[9px] font-mono font-medium rounded bg-amber-950/60 text-amber-300 border border-amber-700/50">
-                  2
-                </kbd>
+                <ExternalLink
+                  className={`w-2.5 h-2.5 ${
+                    isLight ? 'text-[#35509a]/70' : 'text-amber-400/70'
+                  }`}
+                />
+                <kbd className={cardKbdClass}>2</kbd>
               </a>
 
               {/* 3. Oxford */}
@@ -1114,24 +1210,38 @@ export function SelectionTranslator() {
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={(e) => e.stopPropagation()}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-semibold bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 transition-all group"
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-semibold border transition-all group ${
+                  isLight
+                    ? lightMenuButtonClass
+                    : 'bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border-sky-500/30'
+                }`}
                 title={
                   oxfordInfo?.isConverted
                     ? `Mở Oxford Learner's Dictionaries (Tự động chuyển về nguyên mẫu: "${oxfordInfo.baseForm}") (Phím 3)`
                     : "Mở Oxford Learner's Dictionaries (OALD) (Phím 3)"
                 }
               >
-                <BookOpen className="w-3 h-3 text-sky-400 group-hover:scale-110 transition-transform" />
+                <BookOpen
+                  className={`w-3 h-3 group-hover:scale-110 transition-transform ${
+                    isLight ? 'text-[#35509a]' : 'text-sky-400'
+                  }`}
+                />
                 <span>Oxford</span>
                 {oxfordInfo?.isConverted && (
-                  <span className="text-[10px] text-sky-400/80 font-normal">
+                  <span
+                    className={`text-[10px] font-normal ${
+                      isLight ? 'text-[#35509a]/80' : 'text-sky-400/80'
+                    }`}
+                  >
                     ({oxfordInfo.baseForm})
                   </span>
                 )}
-                <ExternalLink className="w-2.5 h-2.5 text-sky-400/70" />
-                <kbd className="hidden sm:inline-flex items-center justify-center min-w-3.5 h-3.5 px-0.5 text-[9px] font-mono font-medium rounded bg-sky-950/60 text-sky-300 border border-sky-700/50">
-                  3
-                </kbd>
+                <ExternalLink
+                  className={`w-2.5 h-2.5 ${
+                    isLight ? 'text-[#35509a]/70' : 'text-sky-400/70'
+                  }`}
+                />
+                <kbd className={cardKbdClass}>3</kbd>
               </a>
             </div>
           </div>
@@ -1360,9 +1470,7 @@ export function SelectionTranslator() {
                         <span>Sao chép bản dịch</span>
                       </>
                     )}
-                    <kbd className="hidden sm:inline-flex items-center justify-center min-w-3.5 h-3.5 px-1 text-[9px] font-mono font-medium rounded bg-slate-800 text-slate-400 border border-slate-700">
-                      4
-                    </kbd>
+                    <kbd className={cardKbdClass}>4</kbd>
                     </button>
                   </div>
                 </div>
@@ -1382,22 +1490,36 @@ export function SelectionTranslator() {
               <button
                 type="button"
                 onClick={() => handleAddToAiTutor(true)}
-                className="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/30 text-indigo-200 hover:text-white text-xs font-semibold transition-all shadow-sm group"
+                className={`flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl border text-xs font-semibold transition-all shadow-sm group ${
+                  isLight
+                    ? lightMenuButtonClass
+                    : 'bg-indigo-600/20 hover:bg-indigo-600/35 border-indigo-500/30 text-indigo-200 hover:text-white'
+                }`}
                 title="Thêm ngữ cảnh vào cuộc trò chuyện đang có (Phím 6)"
               >
-                <MessageSquare className="w-3.5 h-3.5 text-indigo-400 group-hover:scale-110 transition-transform" />
+                <MessageSquare
+                  className={`w-3.5 h-3.5 group-hover:scale-110 transition-transform ${
+                    isLight ? 'text-[#35509a]' : 'text-indigo-400'
+                  }`}
+                />
                 <span>Chat hiện tại</span>
-                <kbd className="hidden sm:inline-flex items-center justify-center min-w-4 h-4 px-1 text-[9px] font-mono font-medium rounded bg-indigo-900/40 text-indigo-300 border border-indigo-700/40">
-                  6
-                </kbd>
+                <kbd className={cardKbdClass}>6</kbd>
               </button>
               <button
                 type="button"
                 onClick={() => handleAddToAiTutor(false)}
-                className="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl bg-violet-600/20 hover:bg-violet-600/35 border border-violet-500/30 text-violet-200 hover:text-white text-xs font-semibold transition-all shadow-sm group"
+                className={`flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl border text-xs font-semibold transition-all shadow-sm group ${
+                  isLight
+                    ? lightMenuButtonClass
+                    : 'bg-violet-600/20 hover:bg-violet-600/35 border-violet-500/30 text-violet-200 hover:text-white'
+                }`}
                 title="Bắt đầu cuộc trò chuyện AI mới tinh với đoạn văn bản này"
               >
-                <MessageSquarePlus className="w-3.5 h-3.5 text-violet-400 group-hover:scale-110 transition-transform" />
+                <MessageSquarePlus
+                  className={`w-3.5 h-3.5 group-hover:scale-110 transition-transform ${
+                    isLight ? 'text-[#35509a]' : 'text-violet-400'
+                  }`}
+                />
                 <span>Tạo chat mới</span>
               </button>
             </div>
@@ -1420,7 +1542,7 @@ export function SelectionTranslator() {
               className={`hidden sm:inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-medium rounded border ml-1 ${
                 isLight
                   ? 'bg-[#29407e] text-white border-white/25'
-                  : 'bg-emerald-900/50 text-emerald-300 border-emerald-700/50'
+                  : 'bg-slate-950/45 text-slate-200/90 border-white/15'
               }`}
             >
               7

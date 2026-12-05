@@ -9,6 +9,8 @@ import {
   createDefaultFocusTimerState,
   formatCountdown,
   formatFocusDurationSummary,
+  getCountdownThemeColors,
+  getCountdownUrgencyStage,
   getLiveFocusTimerSnapshot,
   getTodayFocusSeconds,
   pauseFocusTimer,
@@ -183,5 +185,48 @@ describe('Focus Countdown Timer Utilities', () => {
       new Date(now.getTime() + 60_000)
     );
     assert.strictEqual(todaySec, 60);
+  });
+
+  it('cycles urgency stages every 10s during the final 30 seconds and matches active theme', () => {
+    // Outside last 30s or non-active statuses -> normal (null)
+    assert.strictEqual(getCountdownUrgencyStage(31, 'running'), 'normal');
+    assert.strictEqual(getCountdownUrgencyStage(25, 'idle'), 'normal');
+    assert.strictEqual(getCountdownUrgencyStage(0, 'completed'), 'normal');
+    assert.strictEqual(getCountdownThemeColors(31, 'running', 'dark'), null);
+    assert.strictEqual(getCountdownThemeColors(31, 'running', 'light'), null);
+
+    // 30s -> 21s (first 10s window)
+    assert.strictEqual(getCountdownUrgencyStage(30, 'running'), 'stage-30');
+    assert.strictEqual(getCountdownUrgencyStage(21, 'paused'), 'stage-30');
+
+    // 20s -> 11s (second 10s window)
+    assert.strictEqual(getCountdownUrgencyStage(20, 'running'), 'stage-20');
+    assert.strictEqual(getCountdownUrgencyStage(11, 'running'), 'stage-20');
+
+    // 10s -> 1s (final 10s window)
+    assert.strictEqual(getCountdownUrgencyStage(10, 'running'), 'stage-10');
+    assert.strictEqual(getCountdownUrgencyStage(1, 'running'), 'stage-10');
+
+    // Distinct colors for each 10s stage and tailored per theme (light vs dark)
+    const dark30 = getCountdownThemeColors(30, 'running', 'dark');
+    const dark20 = getCountdownThemeColors(20, 'running', 'dark');
+    const dark10 = getCountdownThemeColors(10, 'running', 'dark');
+    assert.ok(dark30 && dark20 && dark10);
+    assert.notStrictEqual(dark30.textColor, dark20.textColor);
+    assert.notStrictEqual(dark20.textColor, dark10.textColor);
+    assert.notStrictEqual(dark30.textColor, dark10.textColor);
+
+    const light30 = getCountdownThemeColors(30, 'running', 'light');
+    const light20 = getCountdownThemeColors(20, 'running', 'light');
+    const light10 = getCountdownThemeColors(10, 'running', 'light');
+    assert.ok(light30 && light20 && light10);
+    assert.notStrictEqual(light30.textColor, light20.textColor);
+    assert.notStrictEqual(light20.textColor, light10.textColor);
+    assert.notStrictEqual(light30.textColor, light10.textColor);
+
+    // Light and dark palettes use theme-appropriate distinct shades
+    assert.notStrictEqual(dark30.textColor, light30.textColor);
+    assert.notStrictEqual(dark20.textColor, light20.textColor);
+    assert.notStrictEqual(dark10.textColor, light10.textColor);
   });
 });

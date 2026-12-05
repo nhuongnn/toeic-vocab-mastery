@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { useFocusTimer } from '@/contexts/FocusTimerContext';
+import { useTheme } from '@/contexts/ThemeContext';
 import {
   FOCUS_DURATION_PRESETS,
   FOCUS_TIMER_POS_STORAGE_KEY,
@@ -26,6 +27,7 @@ import {
   MIN_FOCUS_DURATION_MINUTES,
   formatCountdown,
   formatFocusDurationSummary,
+  getCountdownThemeColors,
 } from '@/lib/focus-timer';
 
 const EDGE_PADDING = 10;
@@ -54,6 +56,7 @@ function clampPos(
 }
 
 export function FocusTimerWidget() {
+  const { resolvedTheme } = useTheme();
   const {
     state,
     snapshot,
@@ -316,6 +319,11 @@ export function FocusTimerWidget() {
   }
 
   const countdownDisplay = formatCountdown(snapshot.remainingSeconds);
+  const urgencyColors = getCountdownThemeColors(
+    snapshot.remainingSeconds,
+    state.status,
+    resolvedTheme
+  );
   const totalSummary = formatFocusDurationSummary(snapshot.liveTotalFocusSeconds);
   const totalClock = formatCountdown(snapshot.liveTotalFocusSeconds);
   const todaySummary = formatFocusDurationSummary(todayFocusSeconds);
@@ -344,16 +352,37 @@ export function FocusTimerWidget() {
         /* Compact Floating Pill */
         <div
           onPointerDown={handleDragStart}
-          style={{ touchAction: 'none' }}
-          className={`flex items-center gap-2 px-3 py-2 rounded-2xl bg-slate-900/95 border border-slate-800 shadow-2xl backdrop-blur-xl ${
-            isDragging ? 'cursor-grabbing' : 'cursor-grab'
-          }`}
+          style={{
+            touchAction: 'none',
+            ...(urgencyColors
+              ? {
+                  backgroundColor:
+                    resolvedTheme === 'light' ? urgencyColors.surfaceBg : 'rgba(15, 23, 42, 0.96)',
+                  borderColor: urgencyColors.borderColor,
+                }
+              : {}),
+          }}
+          className={`flex items-center gap-2 px-3 py-2 rounded-2xl border shadow-2xl backdrop-blur-xl transition-colors duration-300 ${
+            urgencyColors ? '' : 'bg-slate-900/95 border-slate-800'
+          } ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
         >
-          <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${statusMeta.dotClass}`} />
+          <span
+            style={urgencyColors ? { backgroundColor: urgencyColors.dotColor } : undefined}
+            className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+              urgencyColors
+                ? state.status === 'running'
+                  ? 'animate-pulse'
+                  : ''
+                : statusMeta.dotClass
+            }`}
+          />
           <button
             type="button"
             onClick={toggleCollapsed}
-            className="font-mono text-sm font-black text-white tabular-nums tracking-tight hover:text-indigo-400 transition-colors"
+            style={urgencyColors ? { color: urgencyColors.textColor } : undefined}
+            className={`font-mono text-sm font-black tabular-nums tracking-tight transition-colors duration-300 ${
+              urgencyColors ? '' : 'text-white hover:text-indigo-400'
+            }`}
             title="Mở bảng điều khiển đồng hồ tập trung"
           >
             {countdownDisplay}
@@ -483,28 +512,76 @@ export function FocusTimerWidget() {
             )}
 
             {/* Main Countdown Display */}
-            <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800/90 text-center space-y-3">
+            <div
+              style={
+                urgencyColors
+                  ? {
+                      backgroundColor: urgencyColors.surfaceBg,
+                      borderColor: urgencyColors.borderColor,
+                    }
+                  : undefined
+              }
+              className={`p-4 rounded-2xl border text-center space-y-3 transition-colors duration-300 ${
+                urgencyColors ? '' : 'bg-slate-950 border-slate-800/90'
+              }`}
+            >
               <div className="flex items-center justify-between text-[11px]">
                 <span
-                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border font-semibold ${statusMeta.badgeClass}`}
+                  style={
+                    urgencyColors
+                      ? {
+                          backgroundColor: urgencyColors.badgeBg,
+                          borderColor: urgencyColors.borderColor,
+                          color: urgencyColors.badgeText,
+                        }
+                      : undefined
+                  }
+                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border font-semibold transition-colors duration-300 ${
+                    urgencyColors ? '' : statusMeta.badgeClass
+                  }`}
                 >
-                  <span className={`w-2 h-2 rounded-full ${statusMeta.dotClass}`} />
-                  <span>{statusMeta.label}</span>
+                  <span
+                    style={urgencyColors ? { backgroundColor: urgencyColors.dotColor } : undefined}
+                    className={`w-2 h-2 rounded-full ${
+                      urgencyColors
+                        ? state.status === 'running'
+                          ? 'animate-pulse'
+                          : ''
+                        : statusMeta.dotClass
+                    }`}
+                  />
+                  <span>
+                    {urgencyColors ? `${statusMeta.label} • ${urgencyColors.label}` : statusMeta.label}
+                  </span>
                 </span>
                 <span className="text-slate-400 font-medium">
                   Mục tiêu: {state.durationMinutes} phút
                 </span>
               </div>
 
-              <div className="font-mono text-4xl font-black text-white tracking-tight tabular-nums py-1">
+              <div
+                style={urgencyColors ? { color: urgencyColors.textColor } : undefined}
+                className={`font-mono text-4xl font-black tracking-tight tabular-nums py-1 transition-colors duration-300 ${
+                  urgencyColors
+                    ? urgencyColors.stage === 'stage-10' && state.status === 'running'
+                      ? 'animate-pulse'
+                      : ''
+                    : 'text-white'
+                }`}
+              >
                 {countdownDisplay}
               </div>
 
               {/* Progress bar */}
               <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-indigo-500 transition-all duration-300"
-                  style={{ width: `${snapshot.progressPercent}%` }}
+                  className={`h-full rounded-full transition-all duration-300 ${
+                    urgencyColors ? '' : 'bg-indigo-500'
+                  }`}
+                  style={{
+                    width: `${snapshot.progressPercent}%`,
+                    ...(urgencyColors ? { backgroundColor: urgencyColors.progressColor } : {}),
+                  }}
                 />
               </div>
 

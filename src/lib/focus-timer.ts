@@ -9,6 +9,20 @@ export const MAX_FOCUS_SESSIONS_HISTORY = 50;
 
 export type FocusTimerStatus = 'idle' | 'running' | 'paused' | 'completed';
 
+export type CountdownUrgencyStage = 'normal' | 'stage-30' | 'stage-20' | 'stage-10';
+
+export interface CountdownThemeColors {
+  stage: Exclude<CountdownUrgencyStage, 'normal'>;
+  label: string;
+  textColor: string;
+  surfaceBg: string;
+  borderColor: string;
+  progressColor: string;
+  dotColor: string;
+  badgeBg: string;
+  badgeText: string;
+}
+
 export interface FocusSessionEntry {
   id: string;
   durationSeconds: number;
@@ -424,6 +438,112 @@ export function clearAllFocusHistory(
     sessions: [],
     updatedAt: new Date(nowMs).toISOString(),
   };
+}
+
+export function getCountdownUrgencyStage(
+  remainingSeconds: number,
+  status: FocusTimerStatus
+): CountdownUrgencyStage {
+  if (status !== 'running' && status !== 'paused') {
+    return 'normal';
+  }
+  const safe = Math.floor(remainingSeconds);
+  if (safe <= 0 || safe > 30) {
+    return 'normal';
+  }
+  if (safe > 20) {
+    return 'stage-30';
+  }
+  if (safe > 10) {
+    return 'stage-20';
+  }
+  return 'stage-10';
+}
+
+const COUNTDOWN_STAGE_PALETTES: Record<
+  'light' | 'dark',
+  Record<Exclude<CountdownUrgencyStage, 'normal'>, CountdownThemeColors>
+> = {
+  dark: {
+    'stage-30': {
+      stage: 'stage-30',
+      label: '30s cuối',
+      textColor: '#22d3ee',
+      surfaceBg: 'rgba(8, 145, 178, 0.14)',
+      borderColor: 'rgba(34, 211, 238, 0.45)',
+      progressColor: '#06b6d4',
+      dotColor: '#22d3ee',
+      badgeBg: 'rgba(6, 182, 212, 0.18)',
+      badgeText: '#67e8f9',
+    },
+    'stage-20': {
+      stage: 'stage-20',
+      label: '20s cuối',
+      textColor: '#fbbf24',
+      surfaceBg: 'rgba(217, 119, 6, 0.16)',
+      borderColor: 'rgba(251, 191, 36, 0.5)',
+      progressColor: '#f59e0b',
+      dotColor: '#fbbf24',
+      badgeBg: 'rgba(245, 158, 11, 0.2)',
+      badgeText: '#fde68a',
+    },
+    'stage-10': {
+      stage: 'stage-10',
+      label: '10s cuối',
+      textColor: '#fb7185',
+      surfaceBg: 'rgba(225, 29, 72, 0.18)',
+      borderColor: 'rgba(251, 113, 133, 0.55)',
+      progressColor: '#f43f5e',
+      dotColor: '#fb7185',
+      badgeBg: 'rgba(244, 63, 94, 0.22)',
+      badgeText: '#fecdd3',
+    },
+  },
+  light: {
+    'stage-30': {
+      stage: 'stage-30',
+      label: '30s cuối',
+      textColor: '#0f766e',
+      surfaceBg: '#f0fdfa',
+      borderColor: '#5eead4',
+      progressColor: '#0d9488',
+      dotColor: '#0d9488',
+      badgeBg: '#ccfbf1',
+      badgeText: '#115e59',
+    },
+    'stage-20': {
+      stage: 'stage-20',
+      label: '20s cuối',
+      textColor: '#b45309',
+      surfaceBg: '#fffbeb',
+      borderColor: '#fcd34d',
+      progressColor: '#d97706',
+      dotColor: '#d97706',
+      badgeBg: '#fef3c7',
+      badgeText: '#92400e',
+    },
+    'stage-10': {
+      stage: 'stage-10',
+      label: '10s cuối',
+      textColor: '#be123c',
+      surfaceBg: '#fff1f2',
+      borderColor: '#fda4af',
+      progressColor: '#e11d48',
+      dotColor: '#e11d48',
+      badgeBg: '#ffe4e6',
+      badgeText: '#9f1239',
+    },
+  },
+};
+
+export function getCountdownThemeColors(
+  remainingSeconds: number,
+  status: FocusTimerStatus,
+  resolvedTheme: 'light' | 'dark'
+): CountdownThemeColors | null {
+  const stage = getCountdownUrgencyStage(remainingSeconds, status);
+  if (stage === 'normal') return null;
+  return COUNTDOWN_STAGE_PALETTES[resolvedTheme][stage];
 }
 
 export function formatCountdown(totalSeconds: number): string {

@@ -49,6 +49,7 @@ import { NotificationSettings } from '@/components/notifications/NotificationSet
 import { AdminAISettingsSection } from '@/components/admin/AdminAISettingsSection';
 import { AutoChatSettingsSection } from '@/components/chat-bubble/AutoChatSettingsSection';
 import { ThemeScheduleSection } from '@/components/theme/ThemeScheduleSection';
+import { FocusTimerSettingsSection } from '@/components/focus-timer/FocusTimerSettingsSection';
 
 export default function SettingsPage() {
   const {
@@ -775,6 +776,9 @@ export default function SettingsPage() {
               </div>
             </div>
           </div>
+
+          {/* Focus Countdown Timer Section */}
+          <FocusTimerSettingsSection onNotify={showToast} />
         </div>
       )}
 

@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useProgress } from '@/contexts/ProgressContext';
 import { useMounted } from '@/hooks/useMounted';
 import { AuthButton } from './AuthButton';
+import { FocusTimerQuickToggle } from '@/components/focus-timer/FocusTimerQuickToggle';
 import {
   Sparkles,
   Layers,
@@ -791,6 +792,9 @@ export function Navbar() {
               <span suppressHydrationWarning>{streak} ngày</span>
             </div>
 
+            {/* Focus Timer Quick Toggle */}
+            <FocusTimerQuickToggle variant="navbar" />
+
             {/* Settings Link */}
             <Link
               href="/settings"
@@ -1041,6 +1045,7 @@ export function Navbar() {
             <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider px-2">
               Hệ thống & Tùy biến
             </div>
+            <FocusTimerQuickToggle variant="drawer" />
             <Link
               href="/settings"
               onClick={() => setMobileMenuOpen(false)}

@@ -23,8 +23,8 @@ import {
 } from '../focus-timer.ts';
 
 describe('Focus Countdown Timer Utilities', () => {
-  it('defaults to disabled (enabled = false) with 25-minute duration and 3s overlay constant', () => {
-    assert.strictEqual(TIMES_UP_OVERLAY_DURATION_MS, 3000);
+  it('defaults to disabled (enabled = false) with 25-minute duration and 5s overlay constant', () => {
+    assert.strictEqual(TIMES_UP_OVERLAY_DURATION_MS, 5000);
     const state = createDefaultFocusTimerState(1_000_000);
     assert.strictEqual(state.enabled, false);
     assert.strictEqual(state.durationMinutes, DEFAULT_FOCUS_DURATION_MINUTES);

@@ -87,7 +87,7 @@ export function FocusTimesUpOverlay({
           }}
           className="pointer-events-auto relative w-44 h-44 sm:w-48 sm:h-48 rounded-full border flex flex-col items-center justify-center gap-2 cursor-pointer focus:outline-none transition-transform active:scale-95"
         >
-          {/* 3-second animated outer progress ring */}
+          {/* 5-second animated outer progress ring */}
           <svg
             aria-hidden="true"
             viewBox="0 0 184 184"

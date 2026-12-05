@@ -136,7 +136,7 @@ export function FocusTimerProvider({ children }: { children: React.ReactNode }) 
     return () => clearTimeout(timer);
   }, [justCompleted]);
 
-  // Auto-hide center-screen Time's up overlay within 3 seconds
+  // Auto-hide center-screen Time's up overlay within 5 seconds
   useEffect(() => {
     if (!showTimesUpOverlay) return;
     const timer = setTimeout(

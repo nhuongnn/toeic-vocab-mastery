@@ -893,15 +893,15 @@ html.light .chat-search-highlight-on-primary-active,
     opacity: 0;
     transform: scale(0.84) translateY(8px);
   }
-  12% {
+  8% {
     opacity: 1;
     transform: scale(1.02) translateY(0);
   }
-  18% {
+  12% {
     opacity: 1;
     transform: scale(1) translateY(0);
   }
-  88% {
+  92% {
     opacity: 1;
     transform: scale(1) translateY(0);
   }
@@ -945,18 +945,18 @@ html.light .chat-search-highlight-on-primary-active,
 }
 
 .animate-focus-timesup-lifecycle {
-  animation: focus-timesup-lifecycle 3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: focus-timesup-lifecycle 5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .animate-focus-timesup-pulse-ring {
-  animation: focus-timesup-pulse-ring 1.5s cubic-bezier(0.16, 1, 0.3, 1) 2 forwards;
+  animation: focus-timesup-pulse-ring 1.65s cubic-bezier(0.16, 1, 0.3, 1) 3 forwards;
 }
 
 .animate-focus-timesup-sweep {
-  animation: focus-timesup-sweep 2.85s linear forwards;
+  animation: focus-timesup-sweep 4.85s linear forwards;
 }
 
 .animate-focus-timesup-chime {
   transform-origin: 50% 24%;
-  animation: focus-timesup-chime-rock 1.1s ease-in-out 2;
+  animation: focus-timesup-chime-rock 1.1s ease-in-out 3;
 }

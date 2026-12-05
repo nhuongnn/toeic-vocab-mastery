@@ -1,6 +1,6 @@
 export const FOCUS_TIMER_STORAGE_KEY = 'toeic_focus_timer_v1';
 export const FOCUS_TIMER_POS_STORAGE_KEY = 'toeic_focus_timer_pos_v1';
-export const TIMES_UP_OVERLAY_DURATION_MS = 3000;
+export const TIMES_UP_OVERLAY_DURATION_MS = 5000;
 
 export const DEFAULT_FOCUS_DURATION_MINUTES = 25;
 export const MIN_FOCUS_DURATION_MINUTES = 1;

@@ -86,7 +86,7 @@ export function WordDetail({
   } = useProgress();
   const { state: onboardingState, setCurrentLevel } = useOnboarding();
   const { user, openAuthModal } = useAuth();
-  const { openChat } = useChat();
+  const { openChat, isOpen: isChatOpen } = useChat();
   const [ratedQuality, setRatedQuality] = useState<number | null>(null);
   const [showRecentDrawer, setShowRecentDrawer] = useState(false);
   const [recentScope, setRecentScope] = useState<'mode' | 'path' | 'all'>('mode');
@@ -298,6 +298,7 @@ export function WordDetail({
         return;
       }
       if (e.key === 'Escape') {
+        if (isChatOpen) return;
         router.back();
       } else if (e.key === 'ArrowRight' && nextWord) {
         router.push(buildWordUrl(nextWord.id));
@@ -307,7 +308,7 @@ export function WordDetail({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [nextWord, prevWord, buildWordUrl, router]);
+  }, [nextWord, prevWord, buildWordUrl, router, isChatOpen]);
 
   const bookmarked = isBookmarked(word.id);
   const currentCard = getCard(word.id);

@@ -742,6 +742,7 @@ export function SelectionTranslator() {
   return (
     <div
       ref={tooltipRef}
+      data-selection-translator="true"
       className={`fixed z-[70] animate-in fade-in duration-150 ${
         state.mode === 'menu'
           ? vocabMenuOpen

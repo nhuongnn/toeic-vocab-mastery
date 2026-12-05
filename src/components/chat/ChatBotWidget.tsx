@@ -45,6 +45,7 @@ import { useChatSearch } from '@/hooks/useChatSearch';
 import { SearchableChatMessage } from '@/lib/chat-search';
 import { allVocabularyWords } from '@/data/vocabulary';
 import { WordContext, AiTutorConversation } from '@/lib/ai/types';
+import { resolveChatWidgetEscapeAction } from '@/lib/ai/chat-widget-escape';
 
 const DEFAULT_WIDTH = 420;
 const DEFAULT_HEIGHT = 580;
@@ -62,7 +63,7 @@ interface WidgetSizeState {
 }
 
 export function ChatBotWidget() {
-  const { user, openAuthModal } = useAuth();
+  const { user, openAuthModal, isAuthModalOpen } = useAuth();
   const {
     isOpen,
     setIsOpen,
@@ -493,6 +494,105 @@ export function ChatBotWidget() {
     }
   }, [isOpen, activeTab]);
 
+  const { isSearchOpen: isChatSearchOpen, closeSearch: closeChatSearch } = chatSearch;
+
+  // Minimize AI Tutor widget (or dismiss active inner overlays first) on Escape
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleEscapeKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isEditable = Boolean(
+        target &&
+          (target.tagName === 'INPUT' ||
+            target.tagName === 'TEXTAREA' ||
+            target.tagName === 'SELECT' ||
+            target.isContentEditable)
+      );
+      const isInsideWidget = Boolean(
+        target && containerRef.current && containerRef.current.contains(target)
+      );
+      const hasExternalOverlay = Boolean(
+        document.querySelector('[data-selection-translator="true"]')
+      );
+
+      const action = resolveChatWidgetEscapeAction({
+        key: e.key,
+        isOpen,
+        isComposing: e.isComposing || e.keyCode === 229,
+        defaultPrevented: e.defaultPrevented,
+        isAuthModalOpen,
+        hasExternalOverlay,
+        isTargetEditableOutsideWidget: isEditable && !isInsideWidget,
+        isEditingCurrentTitle,
+        editingConvId,
+        addContextModalOpen,
+        isSearchOpen: isChatSearchOpen,
+        modelMenuOpen,
+        sizeMenuOpen,
+        showClearCurrentConfirm,
+        showClearAllConfirm,
+        confirmDeleteId,
+      });
+
+      if (action === 'none') return;
+
+      e.preventDefault();
+      e.stopPropagation();
+
+      switch (action) {
+        case 'cancel_current_title_edit':
+          setIsEditingCurrentTitle(false);
+          break;
+        case 'cancel_history_rename':
+          setEditingConvId(null);
+          break;
+        case 'close_add_context_modal':
+          setAddContextModalOpen(false);
+          setWordSearchInput('');
+          break;
+        case 'close_search':
+          closeChatSearch();
+          break;
+        case 'close_model_menu':
+          setModelMenuOpen(false);
+          break;
+        case 'close_size_menu':
+          setSizeMenuOpen(false);
+          break;
+        case 'cancel_clear_current_confirm':
+          setShowClearCurrentConfirm(false);
+          break;
+        case 'cancel_clear_all_confirm':
+          setShowClearAllConfirm(false);
+          break;
+        case 'cancel_delete_confirm':
+          setConfirmDeleteId(null);
+          break;
+        case 'minimize_widget':
+          setIsOpen(false);
+          break;
+      }
+    };
+
+    window.addEventListener('keydown', handleEscapeKeyDown);
+    return () => window.removeEventListener('keydown', handleEscapeKeyDown);
+  }, [
+    isOpen,
+    isAuthModalOpen,
+    isEditingCurrentTitle,
+    editingConvId,
+    addContextModalOpen,
+    isChatSearchOpen,
+    closeChatSearch,
+    modelMenuOpen,
+    sizeMenuOpen,
+    showClearCurrentConfirm,
+    showClearAllConfirm,
+    confirmDeleteId,
+    setIsOpen,
+  ]);
+
   const handleSend = () => {
     if (!input.trim() || isLoading) return;
     const text = input;
@@ -845,7 +945,11 @@ export function ChatBotWidget() {
                             onChange={(e) => setCurrentTitleInput(e.target.value)}
                             onKeyDown={(e) => {
                               if (e.key === 'Enter') handleSaveCurrentTitle();
-                              if (e.key === 'Escape') setIsEditingCurrentTitle(false);
+                              if (e.key === 'Escape') {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setIsEditingCurrentTitle(false);
+                              }
                             }}
                             className="px-2 py-0.5 text-xs bg-slate-900 border border-indigo-500 rounded-lg text-white focus:outline-none w-full max-w-[200px]"
                             placeholder="Tên cuộc hội thoại..."
@@ -1175,7 +1279,8 @@ export function ChatBotWidget() {
                   <button
                     type="button"
                     onClick={() => setIsOpen(false)}
-                    title="Thu nhỏ khung chat"
+                    title="Thu nhỏ khung chat (Esc)"
+                    aria-label="Thu nhỏ khung chat"
                     className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors"
                   >
                     <X className="w-4 h-4" />
@@ -1644,7 +1749,11 @@ export function ChatBotWidget() {
                                     onChange={(e) => setEditingTitleInput(e.target.value)}
                                     onKeyDown={(e) => {
                                       if (e.key === 'Enter') handleSaveRename(conv.id, e);
-                                      if (e.key === 'Escape') handleCancelRename(e as unknown as React.MouseEvent);
+                                      if (e.key === 'Escape') {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        handleCancelRename(e as unknown as React.MouseEvent);
+                                      }
                                     }}
                                     className="flex-1 min-w-0 px-2 py-0.5 text-xs bg-slate-950 border border-indigo-500 rounded-lg text-white focus:outline-none focus:ring-1 focus:ring-indigo-500/50"
                                     placeholder="Nhập tên cuộc hội thoại..."
@@ -1975,6 +2084,7 @@ export function ChatBotWidget() {
                         setAddContextModalOpen(false);
                         setWordSearchInput('');
                       }}
+                      title="Đóng (Esc)"
                       className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
                     >
                       <X className="w-4 h-4" />
@@ -2575,8 +2685,8 @@ export function ChatBotWidget() {
                   )}
                 </div>
 
-                <div className="mt-1 px-1 flex items-center justify-between text-[10px] text-slate-500">
-                  <span className="hidden sm:inline">Enter gửi • Shift+Enter xuống dòng</span>
+                <div className="mt-1 px-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[10px] text-slate-500">
+                  <span className="hidden sm:inline">Enter gửi • Shift+Enter xuống dòng • Esc thu nhỏ</span>
                   <span className="sm:hidden">Enter xuống dòng • Bấm nút gửi</span>
                   {!user && (
                     <button

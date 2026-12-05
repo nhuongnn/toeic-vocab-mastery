@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useFocusTimer } from '@/contexts/FocusTimerContext';
 import { useTheme } from '@/contexts/ThemeContext';
+import { FocusTimesUpOverlay } from './FocusTimesUpOverlay';
 import {
   FOCUS_DURATION_PRESETS,
   FOCUS_TIMER_POS_STORAGE_KEY,
@@ -63,7 +64,9 @@ export function FocusTimerWidget() {
     todayFocusSeconds,
     isLoaded,
     justCompleted,
+    showTimesUpOverlay,
     dismissCompleted,
+    dismissTimesUpOverlay,
     setEnabled,
     toggleSound,
     togglePlayPause,
@@ -333,8 +336,14 @@ export function FocusTimerWidget() {
     state.sessions.length > 0;
 
   return (
-    <div
-      ref={containerRef}
+    <>
+      <FocusTimesUpOverlay
+        visible={showTimesUpOverlay}
+        durationMinutes={state.durationMinutes}
+        onDismiss={dismissTimesUpOverlay}
+      />
+      <div
+        ref={containerRef}
       data-focus-timer="true"
       style={
         pos
@@ -783,6 +792,7 @@ export function FocusTimerWidget() {
           </div>
         </div>
       )}
-    </div>
+      </div>
+    </>
   );
 }

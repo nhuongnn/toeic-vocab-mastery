@@ -13,6 +13,7 @@ import {
   FOCUS_TIMER_STORAGE_KEY,
   FocusTimerSnapshot,
   FocusTimerState,
+  TIMES_UP_OVERLAY_DURATION_MS,
   clearAllFocusHistory,
   completeFocusTimer,
   createDefaultFocusTimerState,
@@ -35,7 +36,9 @@ interface FocusTimerContextValue {
   todayFocusSeconds: number;
   isLoaded: boolean;
   justCompleted: boolean;
+  showTimesUpOverlay: boolean;
   dismissCompleted: () => void;
+  dismissTimesUpOverlay: () => void;
   setEnabled: (enabled: boolean) => void;
   toggleEnabled: () => void;
   toggleSound: () => void;
@@ -54,6 +57,7 @@ export function FocusTimerProvider({ children }: { children: React.ReactNode }) 
   const [nowMs, setNowMs] = useState<number>(0);
   const [isLoaded, setIsLoaded] = useState(false);
   const [justCompleted, setJustCompleted] = useState(false);
+  const [showTimesUpOverlay, setShowTimesUpOverlay] = useState(false);
 
   const stateRef = useRef(state);
   useEffect(() => {
@@ -113,6 +117,7 @@ export function FocusTimerProvider({ children }: { children: React.ReactNode }) 
         saveFocusTimerState(completed);
         setState(completed);
         setJustCompleted(true);
+        setShowTimesUpOverlay(true);
         if (completed.soundEnabled) {
           playFocusCompletionChime();
         }
@@ -131,9 +136,22 @@ export function FocusTimerProvider({ children }: { children: React.ReactNode }) 
     return () => clearTimeout(timer);
   }, [justCompleted]);
 
+  // Auto-hide center-screen Time's up overlay within 3 seconds
+  useEffect(() => {
+    if (!showTimesUpOverlay) return;
+    const timer = setTimeout(
+      () => setShowTimesUpOverlay(false),
+      TIMES_UP_OVERLAY_DURATION_MS
+    );
+    return () => clearTimeout(timer);
+  }, [showTimesUpOverlay]);
+
   const setEnabled = useCallback(
     (enabled: boolean) => {
-      if (!enabled) setJustCompleted(false);
+      if (!enabled) {
+        setJustCompleted(false);
+        setShowTimesUpOverlay(false);
+      }
       commitState((prev, ts) => setFocusTimerEnabled(prev, enabled, ts));
     },
     [commitState]
@@ -141,6 +159,7 @@ export function FocusTimerProvider({ children }: { children: React.ReactNode }) 
 
   const toggleEnabled = useCallback(() => {
     setJustCompleted(false);
+    setShowTimesUpOverlay(false);
     commitState((prev, ts) => setFocusTimerEnabled(prev, !prev.enabled, ts));
   }, [commitState]);
 
@@ -154,6 +173,7 @@ export function FocusTimerProvider({ children }: { children: React.ReactNode }) 
 
   const start = useCallback(() => {
     setJustCompleted(false);
+    setShowTimesUpOverlay(false);
     commitState((prev, ts) => startFocusTimer(prev, ts));
   }, [commitState]);
 
@@ -163,6 +183,7 @@ export function FocusTimerProvider({ children }: { children: React.ReactNode }) 
 
   const togglePlayPause = useCallback(() => {
     setJustCompleted(false);
+    setShowTimesUpOverlay(false);
     commitState((prev, ts) =>
       prev.status === 'running' ? pauseFocusTimer(prev, ts) : startFocusTimer(prev, ts)
     );
@@ -170,12 +191,14 @@ export function FocusTimerProvider({ children }: { children: React.ReactNode }) 
 
   const reset = useCallback(() => {
     setJustCompleted(false);
+    setShowTimesUpOverlay(false);
     commitState((prev, ts) => resetFocusTimer(prev, ts));
   }, [commitState]);
 
   const setDurationMinutes = useCallback(
     (minutes: number) => {
       setJustCompleted(false);
+      setShowTimesUpOverlay(false);
       commitState((prev, ts) => setFocusTimerDuration(prev, minutes, ts));
     },
     [commitState]
@@ -183,11 +206,16 @@ export function FocusTimerProvider({ children }: { children: React.ReactNode }) 
 
   const clearAll = useCallback(() => {
     setJustCompleted(false);
+    setShowTimesUpOverlay(false);
     commitState((prev, ts) => clearAllFocusHistory(prev, ts));
   }, [commitState]);
 
   const dismissCompleted = useCallback(() => {
     setJustCompleted(false);
+  }, []);
+
+  const dismissTimesUpOverlay = useCallback(() => {
+    setShowTimesUpOverlay(false);
   }, []);
 
   const snapshot = useMemo(() => {
@@ -209,7 +237,9 @@ export function FocusTimerProvider({ children }: { children: React.ReactNode }) 
       todayFocusSeconds,
       isLoaded,
       justCompleted,
+      showTimesUpOverlay,
       dismissCompleted,
+      dismissTimesUpOverlay,
       setEnabled,
       toggleEnabled,
       toggleSound,
@@ -226,7 +256,9 @@ export function FocusTimerProvider({ children }: { children: React.ReactNode }) 
       todayFocusSeconds,
       isLoaded,
       justCompleted,
+      showTimesUpOverlay,
       dismissCompleted,
+      dismissTimesUpOverlay,
       setEnabled,
       toggleEnabled,
       toggleSound,

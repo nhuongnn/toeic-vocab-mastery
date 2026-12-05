@@ -20,12 +20,16 @@ function FlashcardsContent() {
 
   const modeParam = searchParams.get('mode');
   const phaseParam = searchParams.get('phase');
+  const wordParam = searchParams.get('word');
 
   const initialDeck: DeckFilter = useMemo(() => {
     if (modeParam === 'recent') return 'recent';
     if (modeParam === 'learning-path' || phaseParam) return 'learning-path';
     if (modeParam === 'unlearned') return 'unlearned';
     if (modeParam === 'all') return 'all';
+    if (modeParam && categories.some((c) => c.id === modeParam)) {
+      return modeParam as CategoryId;
+    }
     return 'due';
   }, [modeParam, phaseParam]);
 
@@ -129,7 +133,13 @@ function FlashcardsContent() {
       </div>
 
       {/* Flashcard Component */}
-      <FlashcardDeck words={deckWords} />
+      <FlashcardDeck
+        key={deckFilter}
+        words={deckWords}
+        deckMode={deckFilter}
+        activePhaseId={deckFilter === 'learning-path' ? activePhase?.id : undefined}
+        initialWordId={deckOverride ? undefined : wordParam || undefined}
+      />
     </div>
   );
 }

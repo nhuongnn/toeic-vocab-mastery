@@ -32,6 +32,7 @@ import {
   getWordPopularityScore,
   getDailyCommunicationScore,
   getWordMindMapUrl,
+  getSafeReturnPath,
 } from '@/lib/vocabulary-helpers';
 import {
   STUDY_NAVIGATION_LEVEL_KEY,
@@ -60,6 +61,7 @@ interface WordDetailProps {
   initialLevel?: string;
   initialCategory?: string;
   initialPhase?: string;
+  initialFrom?: string;
 }
 
 export function WordDetail({
@@ -69,6 +71,7 @@ export function WordDetail({
   initialLevel,
   initialCategory,
   initialPhase,
+  initialFrom,
 }: WordDetailProps) {
   const router = useRouter();
   const {
@@ -266,15 +269,18 @@ export function WordDetail({
   const currentRank = currentIndex >= 0 ? currentIndex + 1 : null;
   const totalInLevel = filteredWords.length;
 
+  const safeFrom = useMemo(() => getSafeReturnPath(initialFrom, ''), [initialFrom]);
+
   const buildWordUrl = React.useCallback(
     (targetWordId: string) => {
       return buildWordStudyUrl(targetWordId, {
         level: selectedLevel,
         category: categoryLock ? word.category : undefined,
         phaseId: activePhase?.id || undefined,
+        from: safeFrom || undefined,
       });
     },
-    [selectedLevel, categoryLock, word.category, activePhase]
+    [selectedLevel, categoryLock, word.category, activePhase, safeFrom]
   );
 
   const backToCatalogHref = useMemo(() => {
@@ -285,6 +291,17 @@ export function WordDetail({
     const qs = params.toString();
     return `/categories${qs ? `?${qs}` : ''}`;
   }, [selectedLevel, categoryLock, word.category, activePhase]);
+
+  const backHref = safeFrom || backToCatalogHref;
+  const backLabel = useMemo(() => {
+    if (safeFrom.startsWith('/flashcards')) return 'Quay lại Flashcards';
+    if (safeFrom.startsWith('/mind-map')) return 'Quay lại Mind Map';
+    if (safeFrom.startsWith('/review')) return 'Quay lại Ôn tập';
+    if (safeFrom) return 'Quay lại';
+    return `Kho từ vựng ${
+      selectedLevel !== 'all' ? `(${LEVEL_CONFIG[selectedLevel as WordLevel]?.shortLabel})` : ''
+    }`;
+  }, [safeFrom, selectedLevel]);
 
   // Keyboard navigation shortcuts: ArrowRight -> Next, ArrowLeft -> Prev
   useEffect(() => {
@@ -342,15 +359,29 @@ export function WordDetail({
     <article className="max-w-5xl mx-auto px-4 py-8 space-y-8">
       {/* Top Navigation Bar */}
       <div className="flex items-center justify-between gap-4">
-        <Link
-          href={backToCatalogHref}
-          className="flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-slate-200 transition-colors"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>
-            Kho từ vựng {selectedLevel !== 'all' ? `(${LEVEL_CONFIG[selectedLevel as WordLevel]?.shortLabel})` : ''}
-          </span>
-        </Link>
+        <div className="flex items-center gap-3 flex-wrap">
+          <Link
+            href={backHref}
+            className={`flex items-center gap-1.5 text-xs font-semibold transition-colors ${
+              safeFrom.startsWith('/flashcards')
+                ? 'px-3 py-1.5 rounded-xl bg-pink-500/10 border border-pink-500/30 text-pink-300 hover:bg-pink-500/20 hover:text-pink-200'
+                : safeFrom
+                ? 'px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-slate-200 hover:bg-slate-800 hover:text-white'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>{backLabel}</span>
+          </Link>
+          {safeFrom && (
+            <Link
+              href={backToCatalogHref}
+              className="hidden sm:inline-flex items-center text-xs font-medium text-slate-500 hover:text-slate-300 transition-colors"
+            >
+              Kho từ vựng
+            </Link>
+          )}
+        </div>
 
         {/* Action Controls */}
         <div className="flex items-center gap-2">

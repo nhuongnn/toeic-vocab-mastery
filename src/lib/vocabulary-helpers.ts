@@ -255,18 +255,6 @@ export const SORT_OPTIONS: {
 ];
 
 /**
- * Builds the Vocabulary Mind Map URL focused on a specific word, optionally preserving a safe return path.
- */
-export function getWordMindMapUrl(wordId: string, from?: string): string {
-  const params = new URLSearchParams();
-  params.set('word', wordId);
-  if (from && from.startsWith('/') && !from.startsWith('//')) {
-    params.set('from', from);
-  }
-  return `/mind-map?${params.toString()}`;
-}
-
-/**
  * Validates an internal return path from query parameters to prevent open redirects.
  */
 export function getSafeReturnPath(from: string | null | undefined, fallback = '/categories'): string {
@@ -274,4 +262,39 @@ export function getSafeReturnPath(from: string | null | undefined, fallback = '/
     return from;
   }
   return fallback;
+}
+
+/**
+ * Builds the Vocabulary Mind Map URL focused on a specific word, optionally preserving a safe return path.
+ */
+export function getWordMindMapUrl(wordId: string, from?: string): string {
+  const params = new URLSearchParams();
+  params.set('word', wordId);
+  const safeFrom = getSafeReturnPath(from, '');
+  if (safeFrom) {
+    params.set('from', safeFrom);
+  }
+  return `/mind-map?${params.toString()}`;
+}
+
+/**
+ * Builds a /flashcards URL optionally preserving the active deck mode, learning phase, and focused word.
+ */
+export function getFlashcardsUrl(options?: {
+  mode?: string | null;
+  wordId?: string | null;
+  phaseId?: string | null;
+}): string {
+  const params = new URLSearchParams();
+  if (options?.mode && options.mode !== 'due') {
+    params.set('mode', options.mode);
+  }
+  if (options?.phaseId && options?.mode === 'learning-path') {
+    params.set('phase', options.phaseId);
+  }
+  if (options?.wordId) {
+    params.set('word', options.wordId);
+  }
+  const qs = params.toString();
+  return `/flashcards${qs ? `?${qs}` : ''}`;
 }

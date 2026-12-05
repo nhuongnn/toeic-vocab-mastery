@@ -7,6 +7,8 @@ import {
   RotateCw,
   Sparkles,
   ArrowRight,
+  ArrowUpRight,
+  BookOpen,
   Brain,
   History,
   CheckCircle2,
@@ -17,25 +19,49 @@ import { useProgress } from '@/contexts/ProgressContext';
 import { useSpeech } from '@/hooks/useSpeech';
 import { useSwipe } from '@/lib/gestures/useSwipe';
 import { DictionaryLinks } from '@/components/word/DictionaryLinks';
-import { getWordMindMapUrl } from '@/lib/vocabulary-helpers';
+import { getFlashcardsUrl, getWordMindMapUrl } from '@/lib/vocabulary-helpers';
+import { buildWordStudyUrl } from '@/lib/vocab-study';
 
 interface FlashcardDeckProps {
   words: VocabularyWord[];
+  deckMode?: string;
+  activePhaseId?: string;
+  initialWordId?: string;
 }
 
-export function FlashcardDeck({ words }: FlashcardDeckProps) {
-  const [currentIndex, setCurrentIndex] = useState(0);
+export function FlashcardDeck({
+  words,
+  deckMode,
+  activePhaseId,
+  initialWordId,
+}: FlashcardDeckProps) {
+  const [navIndex, setNavIndex] = useState<number | null>(null);
   const [isFlipped, setIsFlipped] = useState(false);
   const [completed, setCompleted] = useState(false);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const { recordReview, recordVocabStudy, vocabStudyState } = useProgress();
   const { speak } = useSpeech();
 
-  const currentWord = words[currentIndex];
+  const initialWordIndex = initialWordId ? words.findIndex((w) => w.id === initialWordId) : -1;
+  const rawIndex = navIndex !== null ? navIndex : initialWordIndex >= 0 ? initialWordIndex : 0;
+  const safeIndex = words.length > 0 ? Math.min(rawIndex, words.length - 1) : 0;
+  const currentWord = words[safeIndex];
 
-  useEffect(() => {
-    setIsFlipped(false);
-  }, [currentIndex]);
+  const flashcardsReturnUrl = currentWord
+    ? getFlashcardsUrl({
+        mode: deckMode,
+        wordId: currentWord.id,
+        phaseId: activePhaseId,
+      })
+    : '/flashcards';
+
+  const wordDetailUrl = currentWord
+    ? buildWordStudyUrl(currentWord.id, {
+        level: currentWord.level,
+        phaseId: activePhaseId,
+        from: flashcardsReturnUrl,
+      })
+    : '/categories';
 
   const handleRate = (quality: number) => {
     if (!currentWord) return;
@@ -48,8 +74,9 @@ export function FlashcardDeck({ words }: FlashcardDeckProps) {
       preserveStudyState: true,
     });
 
-    if (currentIndex + 1 < words.length) {
-      setCurrentIndex((prev) => prev + 1);
+    if (safeIndex + 1 < words.length) {
+      setNavIndex(safeIndex + 1);
+      setIsFlipped(false);
     } else {
       setCompleted(true);
     }
@@ -86,7 +113,7 @@ export function FlashcardDeck({ words }: FlashcardDeckProps) {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isFlipped, completed, currentIndex]);
+  }, [isFlipped, completed, safeIndex]);
 
   if (words.length === 0) {
     return (
@@ -122,7 +149,7 @@ export function FlashcardDeck({ words }: FlashcardDeckProps) {
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
           <button
             onClick={() => {
-              setCurrentIndex(0);
+              setNavIndex(0);
               setCompleted(false);
               setIsFlipped(false);
             }}
@@ -146,7 +173,7 @@ export function FlashcardDeck({ words }: FlashcardDeckProps) {
       {/* Progress Counter */}
       <div className="flex items-center justify-between text-xs font-semibold text-slate-400">
         <span>
-          Card {currentIndex + 1} of {words.length}
+          Card {safeIndex + 1} of {words.length}
         </span>
         <div className="flex items-center gap-2">
           <span className="hidden sm:inline text-slate-500">Hint: Phím Space để lật, 1-4 để chấm điểm</span>
@@ -154,7 +181,7 @@ export function FlashcardDeck({ words }: FlashcardDeckProps) {
           <div className="w-24 sm:w-32 h-2 rounded-full bg-slate-800 overflow-hidden">
             <div
               className="h-full bg-gradient-to-r from-indigo-500 to-purple-500 transition-all duration-300"
-              style={{ width: `${((currentIndex + 1) / words.length) * 100}%` }}
+              style={{ width: `${((safeIndex + 1) / words.length) * 100}%` }}
             />
           </div>
         </div>
@@ -166,6 +193,17 @@ export function FlashcardDeck({ words }: FlashcardDeckProps) {
         onClick={() => setIsFlipped(!isFlipped)}
         className="cursor-pointer min-h-[380px] rounded-3xl bg-slate-900/90 border-2 border-slate-800 hover:border-indigo-500/50 p-8 flex flex-col justify-between transition-all duration-300 shadow-2xl relative overflow-hidden group select-none touch-pan-y"
       >
+        <Link
+          href={wordDetailUrl}
+          onClick={(e) => e.stopPropagation()}
+          className="absolute top-4 left-4 z-10 inline-flex items-center gap-1.5 text-[11px] font-semibold text-indigo-300 hover:text-white px-2.5 py-1 rounded-full bg-indigo-500/10 hover:bg-indigo-500/25 border border-indigo-500/30 hover:border-indigo-400/60 transition-all"
+          title={`Mở trang chi tiết từ vựng "${currentWord.word}"`}
+        >
+          <BookOpen className="w-3 h-3 text-indigo-400" />
+          <span>Chi tiết từ</span>
+          <ArrowUpRight className="w-3 h-3 text-indigo-400/80" />
+        </Link>
+
         <div className="absolute top-4 right-4 flex items-center gap-2">
           <span className="text-[11px] font-semibold text-slate-400 px-2.5 py-1 rounded-full bg-slate-950/80 border border-slate-800 flex items-center gap-1">
             <RotateCw className="w-3 h-3 text-indigo-400 group-hover:rotate-180 transition-transform duration-500" />
@@ -175,7 +213,7 @@ export function FlashcardDeck({ words }: FlashcardDeckProps) {
 
         {!isFlipped ? (
           /* FRONT SIDE */
-          <div className="my-auto text-center space-y-4">
+          <div className="my-auto text-center space-y-4 pt-6">
             <span className="inline-block px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-indigo-500/10 text-indigo-300 border border-indigo-500/20">
               {currentWord.category.replace('-', ' ')}
             </span>
@@ -206,13 +244,19 @@ export function FlashcardDeck({ words }: FlashcardDeckProps) {
           </div>
         ) : (
           /* BACK SIDE */
-          <div className="space-y-4 my-auto">
+          <div className="space-y-4 my-auto pt-6">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <div>
-                <h3 className="text-2xl font-black text-indigo-400 uppercase">
-                  {currentWord.word}
-                </h3>
-                <span className="text-xs font-mono text-slate-400">{currentWord.partOfSpeech.join(', ')}</span>
+                <Link
+                  href={wordDetailUrl}
+                  onClick={(e) => e.stopPropagation()}
+                  className="inline-flex items-center gap-1.5 text-2xl font-black text-indigo-400 hover:text-indigo-300 hover:underline uppercase transition-colors"
+                  title={`Xem chi tiết từ vựng "${currentWord.word}"`}
+                >
+                  <span>{currentWord.word}</span>
+                  <ArrowUpRight className="w-4 h-4 text-indigo-400/80" />
+                </Link>
+                <span className="block text-xs font-mono text-slate-400">{currentWord.partOfSpeech.join(', ')}</span>
               </div>
               <button
                 onClick={(e) => {
@@ -247,12 +291,22 @@ export function FlashcardDeck({ words }: FlashcardDeckProps) {
               "{currentWord.examples.business[0]}"
             </div>
 
-            {/* Dictionary & Mind Map Quick Links */}
+            {/* Word Detail, Dictionary & Mind Map Quick Links */}
             <div className="pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/60">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[11px] text-slate-400">Tra cứu &amp; Khám phá:</span>
                 <Link
-                  href={getWordMindMapUrl(currentWord.id, '/flashcards')}
+                  href={wordDetailUrl}
+                  onClick={(e) => e.stopPropagation()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/35 hover:border-indigo-400/60 transition-all shadow-sm"
+                  title={`Mở trang chi tiết từ vựng "${currentWord.word}"`}
+                >
+                  <BookOpen className="w-3.5 h-3.5 text-indigo-400" />
+                  <span>Chi tiết từ vựng</span>
+                  <ArrowUpRight className="w-3 h-3 text-indigo-400/80" />
+                </Link>
+                <Link
+                  href={getWordMindMapUrl(currentWord.id, flashcardsReturnUrl)}
                   onClick={(e) => e.stopPropagation()}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 hover:border-purple-500/60 transition-all shadow-sm"
                   title={`Xem Vocabulary Mind Map của "${currentWord.word}"`}

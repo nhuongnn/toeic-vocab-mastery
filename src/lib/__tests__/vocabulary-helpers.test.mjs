@@ -9,6 +9,7 @@ import {
   filterVocabularyWords,
   getWordMindMapUrl,
   getSafeReturnPath,
+  getFlashcardsUrl,
 } from '../vocabulary-helpers.ts';
 
 // Sample mock words
@@ -199,5 +200,18 @@ describe('Vocabulary Helpers - Popularity & Daily Communication', () => {
     assert.strictEqual(getSafeReturnPath('https://evil.example'), '/categories');
     assert.strictEqual(getSafeReturnPath('//evil.example', '/'), '/');
     assert.strictEqual(getSafeReturnPath(null), '/categories');
+  });
+
+  it('builds flashcards URLs preserving deck mode, phase, and word id', () => {
+    assert.strictEqual(getFlashcardsUrl(), '/flashcards');
+    assert.strictEqual(getFlashcardsUrl({ mode: 'due', wordId: 'w-1' }), '/flashcards?word=w-1');
+    assert.strictEqual(
+      getFlashcardsUrl({ mode: 'finance', wordId: 'w-2' }),
+      '/flashcards?mode=finance&word=w-2'
+    );
+    assert.strictEqual(
+      getFlashcardsUrl({ mode: 'learning-path', phaseId: 'phase-1', wordId: 'w-3' }),
+      '/flashcards?mode=learning-path&phase=phase-1&word=w-3'
+    );
   });
 });

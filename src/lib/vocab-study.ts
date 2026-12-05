@@ -1,7 +1,7 @@
 import { LearningPath, LearningPhase } from '@/types/onboarding';
 import { RecentVocabEntry, SRSCard, VocabStudyLevelMode, VocabStudyState } from '@/types/progress';
 import { CategoryId, VocabularyWord, WordSortOption } from '@/types/vocabulary';
-import { sortVocabularyWords } from './vocabulary-helpers';
+import { getSafeReturnPath, sortVocabularyWords } from './vocabulary-helpers';
 
 export const MAX_RECENT_VOCAB_HISTORY = 30;
 export const STUDY_NAVIGATION_LEVEL_KEY = 'toeic_study_navigation_level';
@@ -210,7 +210,7 @@ export function getWordsForStudyContext(
 }
 
 /**
- * Builds a /word/[id] URL preserving study mode, category lock, and learning path phase.
+ * Builds a /word/[id] URL preserving study mode, category lock, learning path phase, and optional safe return path.
  */
 export function buildWordStudyUrl(
   wordId: string,
@@ -218,6 +218,7 @@ export function buildWordStudyUrl(
     level?: VocabStudyLevelMode;
     category?: CategoryId | 'all';
     phaseId?: string | null;
+    from?: string | null;
   }
 ): string {
   const params = new URLSearchParams();
@@ -229,6 +230,10 @@ export function buildWordStudyUrl(
   }
   if (options?.phaseId) {
     params.set('phase', options.phaseId);
+  }
+  const safeFrom = getSafeReturnPath(options?.from, '');
+  if (safeFrom) {
+    params.set('from', safeFrom);
   }
   const qs = params.toString();
   return `/word/${wordId}${qs ? `?${qs}` : ''}`;

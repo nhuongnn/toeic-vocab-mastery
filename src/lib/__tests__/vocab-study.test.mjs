@@ -367,4 +367,21 @@ describe('Recent Vocabulary History, Learning Path Resume & Cross-Device Sync', 
     });
     assert.strictEqual(phaseWithStaleLock.length, 3);
   });
+
+  it('builds word study URLs with safe internal return paths', () => {
+    assert.strictEqual(
+      buildWordStudyUrl('w-office-1', {
+        level: 'essential',
+        from: '/flashcards?mode=finance&word=w-office-1',
+      }),
+      '/word/w-office-1?level=essential&from=%2Fflashcards%3Fmode%3Dfinance%26word%3Dw-office-1'
+    );
+    assert.strictEqual(
+      buildWordStudyUrl('w-office-1', {
+        level: 'essential',
+        from: 'https://evil.example/phish',
+      }),
+      '/word/w-office-1?level=essential'
+    );
+  });
 });

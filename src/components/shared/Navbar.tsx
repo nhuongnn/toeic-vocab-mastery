@@ -85,9 +85,11 @@ export function Navbar() {
             mobileSearchInputRef.current?.select();
           }, 50);
         } else {
-          searchInputRef.current?.focus();
-          searchInputRef.current?.select();
           setSearchFocused(true);
+          setTimeout(() => {
+            searchInputRef.current?.focus();
+            searchInputRef.current?.select();
+          }, 20);
         }
         return;
       }
@@ -106,9 +108,11 @@ export function Navbar() {
             mobileSearchInputRef.current?.select();
           }, 50);
         } else {
-          searchInputRef.current?.focus();
-          searchInputRef.current?.select();
           setSearchFocused(true);
+          setTimeout(() => {
+            searchInputRef.current?.focus();
+            searchInputRef.current?.select();
+          }, 20);
         }
       }
     };
@@ -414,7 +418,7 @@ export function Navbar() {
           </Link>
 
           {/* 2. Desktop Navigation (Compact, Organized & Balanced) */}
-          <nav className="hidden lg:flex flex-1 items-center justify-center min-w-0 gap-0.5 xl:gap-1 whitespace-nowrap">
+          <nav className="hidden lg:flex flex-1 items-center justify-center gap-0.5 xl:gap-1 whitespace-nowrap">
             {/* Từ vựng (Vocab) */}
             <Link
               href="/categories"
@@ -425,7 +429,7 @@ export function Navbar() {
                   : 'text-slate-300 hover:text-white hover:bg-slate-900/80'
               }`}
             >
-              <Layers className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" />
+              <Layers className="hidden xl:block w-4 h-4 shrink-0" />
               <span>Từ vựng</span>
             </Link>
 
@@ -438,7 +442,7 @@ export function Navbar() {
                   : 'text-slate-300 hover:text-white hover:bg-slate-900/80'
               }`}
             >
-              <Bookmark className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0 text-emerald-400" />
+              <Bookmark className="hidden xl:block w-4 h-4 shrink-0 text-emerald-400" />
               <span>Sổ tay</span>
               {mounted && customItems && customItems.length > 0 && (
                 <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
@@ -461,7 +465,7 @@ export function Navbar() {
                     : 'text-slate-300 hover:text-white hover:bg-slate-900/80'
                 }`}
               >
-                <BookOpen className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" />
+                <BookOpen className="hidden xl:block w-4 h-4 shrink-0" />
                 <span>Kỹ năng</span>
                 <ChevronDown
                   className={`w-3 h-3 xl:w-3.5 xl:h-3.5 transition-transform duration-200 ${
@@ -529,7 +533,7 @@ export function Navbar() {
                     : 'text-slate-300 hover:text-white hover:bg-slate-900/80'
                 }`}
               >
-                <Zap className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0 text-amber-400" />
+                <Zap className="hidden xl:block w-4 h-4 shrink-0 text-amber-400" />
                 <span>Luyện tập</span>
                 {safeDueCount > 0 && (
                   <span className="w-2 h-2 rounded-full bg-pink-500 animate-pulse" />
@@ -598,7 +602,7 @@ export function Navbar() {
                   : 'text-slate-300 hover:text-white hover:bg-slate-900/80'
               }`}
             >
-              <FileText className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0 text-indigo-400" />
+              <FileText className="hidden xl:block w-4 h-4 shrink-0 text-indigo-400" />
               <span>Thi thử</span>
               <span className="hidden xl:inline-flex text-[9px] font-extrabold px-1 py-0.2 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
                 ETS
@@ -614,178 +618,200 @@ export function Navbar() {
                   : 'text-slate-300 hover:text-white hover:bg-slate-900/80'
               }`}
             >
-              <Trophy className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" />
+              <Trophy className="hidden xl:block w-4 h-4 shrink-0" />
               <span>Tiến độ</span>
             </Link>
           </nav>
 
           {/* 3. Search & User Profile Actions */}
           <div className="flex items-center gap-1 sm:gap-1.5 xl:gap-2 ml-auto lg:ml-0 shrink-0 whitespace-nowrap">
-            {/* Expandable Search Bar (Overlay on focus so it never shifts or overflows navbar) */}
-            <div
-              ref={searchContainerRef}
-              className="relative hidden md:block w-44 lg:w-28 xl:w-40 2xl:w-44 h-8 shrink-0"
-            >
-              <div
-                className={`transition-all duration-200 ${
+            {/* Search Trigger + Floating Popover (never overlaps nav links) */}
+            <div ref={searchContainerRef} className="relative hidden md:block shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchFocused((prev) => {
+                    const next = !prev;
+                    if (next) {
+                      setTimeout(() => {
+                        searchInputRef.current?.focus();
+                        searchInputRef.current?.select();
+                      }, 20);
+                    }
+                    return next;
+                  });
+                }}
+                aria-label="Tìm kiếm từ vựng"
+                aria-expanded={searchFocused}
+                title={`Tìm kiếm từ vựng (${isMac ? '⌘K' : 'Ctrl+K'} hoặc /)`}
+                className={`flex items-center gap-2 h-8 px-2.5 xl:px-3 rounded-lg border text-xs transition-all cursor-pointer ${
                   searchFocused
-                    ? 'absolute right-0 top-1/2 -translate-y-1/2 w-64 lg:w-72 z-50 shadow-xl rounded-lg'
-                    : 'relative w-full'
+                    ? 'bg-indigo-500/10 border-indigo-500/50 text-indigo-300'
+                    : 'bg-slate-900/90 border-slate-800 hover:border-slate-700 text-slate-400 hover:text-slate-200'
                 }`}
               >
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  ref={searchInputRef}
-                  type="text"
-                  placeholder="Tìm từ vựng..."
-                  value={searchQuery}
-                  onChange={(e) => handleSearch(e.target.value)}
-                  onFocus={() => setSearchFocused(true)}
-                  onKeyDown={handleSearchKeyDown}
-                  className={`w-full h-8 bg-slate-900/90 border border-slate-800 rounded-lg pl-8 ${
-                    searchQuery ? 'pr-7' : searchFocused ? 'pr-12' : 'pr-2.5 xl:pr-12'
-                  } py-1 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all`}
-                  title={`Tìm kiếm từ vựng (${isMac ? '⌘K' : 'Ctrl+K'} hoặc /)`}
-                />
-                {searchQuery ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSearchQuery('');
-                      setSearchResults([]);
-                      setTotalMatches(0);
-                      setSelectedIndex(-1);
-                    }}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 p-0.5"
-                    title="Xóa tìm kiếm (Esc)"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                ) : (
-                  <kbd
-                    className={`${
-                      searchFocused ? 'inline-flex' : 'hidden xl:inline-flex'
-                    } items-center gap-0.5 px-1.5 py-0.5 text-[9px] font-medium font-mono text-slate-400 bg-slate-800/90 border border-slate-700/70 rounded shadow-xs select-none pointer-events-none absolute right-2 top-1/2 -translate-y-1/2`}
-                    title={`Phím tắt tìm kiếm: ${isMac ? '⌘K' : 'Ctrl+K'} hoặc /`}
-                  >
-                    {isMac ? '⌘K' : 'Ctrl K'}
-                  </kbd>
-                )}
-              </div>
+                <Search className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden md:inline lg:hidden xl:inline max-w-[84px] truncate">
+                  {searchQuery.trim() ? searchQuery : 'Tìm từ...'}
+                </span>
+                <kbd className="hidden md:inline-flex lg:hidden xl:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[9px] font-medium font-mono text-slate-400 bg-slate-800/90 border border-slate-700/70 rounded select-none">
+                  {isMac ? '⌘K' : 'Ctrl K'}
+                </kbd>
+              </button>
 
-              {/* Search Dropdown */}
-              {searchFocused && searchQuery.trim() && (
-                <div
-                  onMouseDown={(e) => e.preventDefault()}
-                  className="absolute top-full right-0 mt-2 w-[22rem] sm:w-[26rem] md:w-[28rem] max-w-[calc(100vw-2rem)] bg-slate-900/98 border border-slate-700/80 rounded-2xl shadow-2xl p-2.5 z-50 backdrop-blur-xl animate-in fade-in zoom-in-95 duration-150 whitespace-normal"
-                >
-                  <div className="flex items-center justify-between px-2.5 py-1 text-[11px] font-semibold text-slate-400 border-b border-slate-800/80 mb-1.5">
-                    <span>Kết quả tìm kiếm ({totalMatches} từ)</span>
-                    <div className="hidden sm:flex items-center gap-2 text-[10px] text-slate-400 font-normal">
-                      <span className="flex items-center gap-0.5">
-                        <kbd className="px-1 py-0.2 rounded bg-slate-800 text-[9px] font-mono border border-slate-700 text-slate-300">↑↓</kbd> Chọn
-                      </span>
-                      <span className="flex items-center gap-0.5">
-                        <kbd className="px-1 py-0.2 rounded bg-slate-800 text-[9px] font-mono border border-slate-700 text-slate-300">↵</kbd> Mở
-                      </span>
-                      <span className="flex items-center gap-0.5">
-                        <kbd className="px-1 py-0.2 rounded bg-slate-800 text-[9px] font-mono border border-slate-700 text-slate-300">esc</kbd> Đóng
-                      </span>
-                    </div>
+              {/* Search Popover */}
+              {searchFocused && (
+                <div className="absolute top-full right-0 mt-2 w-[22rem] sm:w-[26rem] md:w-[28rem] max-w-[calc(100vw-2rem)] bg-slate-900/98 border border-slate-700/80 rounded-2xl shadow-2xl p-2.5 z-50 backdrop-blur-xl animate-in fade-in zoom-in-95 duration-150 whitespace-normal">
+                  <div className="relative mb-2">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      ref={searchInputRef}
+                      type="text"
+                      autoFocus
+                      placeholder="Nhập từ vựng, nghĩa hoặc gốc từ..."
+                      value={searchQuery}
+                      onChange={(e) => handleSearch(e.target.value)}
+                      onKeyDown={handleSearchKeyDown}
+                      className="w-full h-9 bg-slate-950/90 border border-slate-700/80 rounded-xl pl-9 pr-8 py-1.5 text-xs sm:text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all"
+                    />
+                    {searchQuery ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearchQuery('');
+                          setSearchResults([]);
+                          setTotalMatches(0);
+                          setSelectedIndex(-1);
+                          searchInputRef.current?.focus();
+                        }}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 p-0.5"
+                        title="Xóa tìm kiếm (Esc)"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    ) : (
+                      <kbd className="inline-flex items-center px-1.5 py-0.5 text-[9px] font-medium font-mono text-slate-400 bg-slate-800/90 border border-slate-700/70 rounded select-none pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2">
+                        esc
+                      </kbd>
+                    )}
                   </div>
 
-                  {searchResults.length > 0 ? (
-                    <div
-                      ref={resultsListRef}
-                      className="max-h-[min(24rem,calc(100vh-8rem))] overflow-y-auto divide-y divide-slate-800/60 pr-1 space-y-0.5"
-                    >
-                      {searchResults.map((word, idx) => {
-                        const levelInfo = LEVEL_CONFIG[word.level];
-                        const isSelected = selectedIndex === idx;
-                        return (
+                  {searchQuery.trim() ? (
+                    <>
+                      <div className="flex items-center justify-between px-2.5 py-1 text-[11px] font-semibold text-slate-400 border-b border-slate-800/80 mb-1.5">
+                        <span>Kết quả tìm kiếm ({totalMatches} từ)</span>
+                        <div className="hidden sm:flex items-center gap-2 text-[10px] text-slate-400 font-normal">
+                          <span className="flex items-center gap-0.5">
+                            <kbd className="px-1 py-0.2 rounded bg-slate-800 text-[9px] font-mono border border-slate-700 text-slate-300">↑↓</kbd> Chọn
+                          </span>
+                          <span className="flex items-center gap-0.5">
+                            <kbd className="px-1 py-0.2 rounded bg-slate-800 text-[9px] font-mono border border-slate-700 text-slate-300">↵</kbd> Mở
+                          </span>
+                          <span className="flex items-center gap-0.5">
+                            <kbd className="px-1 py-0.2 rounded bg-slate-800 text-[9px] font-mono border border-slate-700 text-slate-300">esc</kbd> Đóng
+                          </span>
+                        </div>
+                      </div>
+
+                      {searchResults.length > 0 ? (
+                        <div
+                          ref={resultsListRef}
+                          className="max-h-[min(22rem,calc(100vh-11rem))] overflow-y-auto divide-y divide-slate-800/60 pr-1 space-y-0.5"
+                        >
+                          {searchResults.map((word, idx) => {
+                            const levelInfo = LEVEL_CONFIG[word.level];
+                            const isSelected = selectedIndex === idx;
+                            return (
+                              <Link
+                                key={word.id}
+                                href={`/word/${word.id}`}
+                                onClick={() => {
+                                  setSearchFocused(false);
+                                  setSearchQuery('');
+                                  setSelectedIndex(-1);
+                                }}
+                                className={`flex items-start justify-between gap-3 p-2.5 rounded-xl transition-all group pt-2 pb-2 ${
+                                  isSelected
+                                    ? 'bg-indigo-600/25 ring-1 ring-indigo-500/60 shadow-sm'
+                                    : 'hover:bg-slate-800/80'
+                                }`}
+                              >
+                                <div className="min-w-0 flex-1 space-y-1">
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <span
+                                      className={`font-bold text-xs sm:text-sm transition-colors ${
+                                        isSelected ? 'text-indigo-300' : 'text-slate-100 group-hover:text-indigo-400'
+                                      }`}
+                                    >
+                                      {word.word}
+                                    </span>
+                                    {word.partOfSpeech && word.partOfSpeech.length > 0 && (
+                                      <span className="text-[10px] font-medium text-slate-400 bg-slate-800/80 px-1.5 py-0.2 rounded border border-slate-700/60">
+                                        {word.partOfSpeech.join(', ')}
+                                      </span>
+                                    )}
+                                    {levelInfo && (
+                                      <span
+                                        className={`text-[9px] font-semibold px-1.5 py-0.2 rounded border ${levelInfo.badgeClass}`}
+                                      >
+                                        {levelInfo.shortLabel}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <p className="text-[11px] sm:text-xs text-slate-300 line-clamp-2 leading-relaxed">
+                                    {word.deepMeaning?.coreConcept || 'Không có mô tả'}
+                                  </p>
+                                </div>
+
+                                <div className="flex flex-col items-end gap-1.5 shrink-0 pt-0.5">
+                                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800/90 text-slate-300 border border-slate-700/70 whitespace-nowrap">
+                                    {word.pronunciation.ipa}
+                                  </span>
+                                  {isSelected && (
+                                    <span className="flex items-center gap-0.5 text-[10px] font-medium text-indigo-300 bg-indigo-500/20 px-1.5 py-0.5 rounded border border-indigo-500/40 animate-in fade-in">
+                                      <span>Mở</span>
+                                      <kbd className="font-mono text-[9px]">↵</kbd>
+                                    </span>
+                                  )}
+                                </div>
+                              </Link>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <div className="p-4 text-center text-xs text-slate-400">
+                          Không tìm thấy từ vựng nào khớp với &ldquo;{searchQuery}&rdquo;
+                        </div>
+                      )}
+
+                      {totalMatches > 0 && (
+                        <div className="pt-2 border-t border-slate-800/80 mt-1.5">
                           <Link
-                            key={word.id}
-                            href={`/word/${word.id}`}
+                            href={`/categories?search=${encodeURIComponent(searchQuery.trim())}`}
                             onClick={() => {
                               setSearchFocused(false);
                               setSearchQuery('');
                               setSelectedIndex(-1);
                             }}
-                            className={`flex items-start justify-between gap-3 p-2.5 rounded-xl transition-all group pt-2 pb-2 ${
-                              isSelected
-                                ? 'bg-indigo-600/25 ring-1 ring-indigo-500/60 shadow-sm'
-                                : 'hover:bg-slate-800/80'
+                            className={`flex items-center justify-center gap-2 w-full p-2 rounded-xl text-xs font-semibold border transition-all text-center ${
+                              selectedIndex === searchResults.length
+                                ? 'bg-indigo-600 text-white border-indigo-500 ring-2 ring-indigo-400/50 shadow-md'
+                                : 'bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 hover:text-indigo-300 border-indigo-500/20'
                             }`}
                           >
-                            <div className="min-w-0 flex-1 space-y-1">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <span
-                                  className={`font-bold text-xs sm:text-sm transition-colors ${
-                                    isSelected ? 'text-indigo-300' : 'text-slate-100 group-hover:text-indigo-400'
-                                  }`}
-                                >
-                                  {word.word}
-                                </span>
-                                {word.partOfSpeech && word.partOfSpeech.length > 0 && (
-                                  <span className="text-[10px] font-medium text-slate-400 bg-slate-800/80 px-1.5 py-0.2 rounded border border-slate-700/60">
-                                    {word.partOfSpeech.join(', ')}
-                                  </span>
-                                )}
-                                {levelInfo && (
-                                  <span
-                                    className={`text-[9px] font-semibold px-1.5 py-0.2 rounded border ${levelInfo.badgeClass}`}
-                                  >
-                                    {levelInfo.shortLabel}
-                                  </span>
-                                )}
-                              </div>
-                              <p className="text-[11px] sm:text-xs text-slate-300 line-clamp-2 leading-relaxed">
-                                {word.deepMeaning?.coreConcept || 'Không có mô tả'}
-                              </p>
-                            </div>
-
-                            <div className="flex flex-col items-end gap-1.5 shrink-0 pt-0.5">
-                              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800/90 text-slate-300 border border-slate-700/70 whitespace-nowrap">
-                                {word.pronunciation.ipa}
-                              </span>
-                              {isSelected && (
-                                <span className="flex items-center gap-0.5 text-[10px] font-medium text-indigo-300 bg-indigo-500/20 px-1.5 py-0.5 rounded border border-indigo-500/40 animate-in fade-in">
-                                  <span>Mở</span>
-                                  <kbd className="font-mono text-[9px]">↵</kbd>
-                                </span>
-                              )}
-                            </div>
+                            <span>Xem tất cả {totalMatches} từ trong Kho từ vựng</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                            {selectedIndex === searchResults.length && (
+                              <kbd className="font-mono text-[9px] bg-indigo-700 px-1.5 py-0.5 rounded border border-indigo-400">↵</kbd>
+                            )}
                           </Link>
-                        );
-                      })}
-                    </div>
+                        </div>
+                      )}
+                    </>
                   ) : (
-                    <div className="p-4 text-center text-xs text-slate-400">
-                      Không tìm thấy từ vựng nào khớp với &ldquo;{searchQuery}&rdquo;
-                    </div>
-                  )}
-
-                  {totalMatches > 0 && (
-                    <div className="pt-2 border-t border-slate-800/80 mt-1.5">
-                      <Link
-                        href={`/categories?search=${encodeURIComponent(searchQuery.trim())}`}
-                        onClick={() => {
-                          setSearchFocused(false);
-                          setSearchQuery('');
-                          setSelectedIndex(-1);
-                        }}
-                        className={`flex items-center justify-center gap-2 w-full p-2 rounded-xl text-xs font-semibold border transition-all text-center ${
-                          selectedIndex === searchResults.length
-                            ? 'bg-indigo-600 text-white border-indigo-500 ring-2 ring-indigo-400/50 shadow-md'
-                            : 'bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 hover:text-indigo-300 border-indigo-500/20'
-                        }`}
-                      >
-                        <span>Xem tất cả {totalMatches} từ trong Kho từ vựng</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                        {selectedIndex === searchResults.length && (
-                          <kbd className="font-mono text-[9px] bg-indigo-700 px-1.5 py-0.5 rounded border border-indigo-400">↵</kbd>
-                        )}
-                      </Link>
+                    <div className="px-2 py-2.5 text-xs text-slate-400 flex items-center justify-between gap-2">
+                      <span>Gõ từ khóa để tra nhanh trong 3.600+ từ TOEIC</span>
+                      <span className="text-[10px] text-slate-500 shrink-0">Phím tắt: {isMac ? '⌘K' : 'Ctrl+K'} hoặc /</span>
                     </div>
                   )}
                 </div>

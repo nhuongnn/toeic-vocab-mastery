@@ -123,7 +123,7 @@ export function FocusTimerQuickToggle({
         )}
       </div>
       {isEnabled && (
-        <span className="hidden sm:inline font-mono text-[11px] font-bold tabular-nums">
+        <span className="hidden sm:inline lg:hidden xl:inline font-mono text-[11px] font-bold tabular-nums">
           {formattedTime}
         </span>
       )}

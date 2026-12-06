@@ -51,9 +51,6 @@ export function AuthButton() {
           ) : (
             <CloudCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
           )}
-          <span className="hidden xl:inline max-w-[85px] truncate text-slate-300">
-            {user.user_metadata?.full_name || user.email?.split('@')[0]}
-          </span>
         </div>
       </button>
     </div>

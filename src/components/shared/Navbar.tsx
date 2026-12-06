@@ -397,10 +397,10 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-50 w-full border-b border-slate-800/80 bg-slate-950/85 backdrop-blur-md">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16 gap-2 lg:gap-4 xl:gap-6 flex-nowrap">
+        <div className="flex items-center justify-between h-16 gap-2 xl:gap-3 flex-nowrap">
           {/* 1. Logo */}
-          <Link href="/" className="flex items-center gap-2.5 group shrink-0">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center text-white shadow-md shadow-indigo-500/20 group-hover:scale-105 transition-all">
+          <Link href="/" className="flex items-center gap-2 group shrink-0">
+            <div className="w-8 h-8 xl:w-9 xl:h-9 rounded-xl bg-gradient-to-tr from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center text-white shadow-md shadow-indigo-500/20 group-hover:scale-105 transition-all">
               <Sparkles className="w-4 h-4 fill-white" />
             </div>
             <div className="flex flex-col">
@@ -413,32 +413,32 @@ export function Navbar() {
             </div>
           </Link>
 
-          {/* 2. Desktop Navigation (Compact, Organized & Elegant) */}
-          <nav className="hidden lg:flex items-center gap-0.5 xl:gap-1.5 shrink-0 whitespace-nowrap">
+          {/* 2. Desktop Navigation (Compact, Organized & Balanced) */}
+          <nav className="hidden lg:flex flex-1 items-center justify-center min-w-0 gap-0.5 xl:gap-1 whitespace-nowrap">
             {/* Từ vựng (Vocab) */}
             <Link
               href="/categories"
               data-tour="vocabulary-link"
-              className={`flex items-center gap-1.5 px-2.5 xl:px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold transition-all ${
+              className={`flex items-center gap-1 xl:gap-1.5 px-2 xl:px-2.5 py-1.5 rounded-lg text-xs xl:text-[13px] font-semibold transition-all ${
                 pathname.startsWith('/categories') || pathname.startsWith('/word')
                   ? 'text-indigo-400 bg-indigo-500/10 shadow-sm shadow-indigo-500/5'
                   : 'text-slate-300 hover:text-white hover:bg-slate-900/80'
               }`}
             >
-              <Layers className="w-4 h-4 shrink-0" />
+              <Layers className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" />
               <span>Từ vựng</span>
             </Link>
 
             {/* Sổ tay cá nhân (Custom Vocab & Patterns) */}
             <Link
               href="/notebook"
-              className={`flex items-center gap-1.5 px-2.5 xl:px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold transition-all ${
+              className={`flex items-center gap-1 xl:gap-1.5 px-2 xl:px-2.5 py-1.5 rounded-lg text-xs xl:text-[13px] font-semibold transition-all ${
                 pathname === '/notebook'
                   ? 'text-indigo-400 bg-indigo-500/10 shadow-sm shadow-indigo-500/5'
                   : 'text-slate-300 hover:text-white hover:bg-slate-900/80'
               }`}
             >
-              <Bookmark className="w-4 h-4 shrink-0 text-emerald-400" />
+              <Bookmark className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0 text-emerald-400" />
               <span>Sổ tay</span>
               {mounted && customItems && customItems.length > 0 && (
                 <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
@@ -455,16 +455,16 @@ export function Navbar() {
             >
               <button
                 type="button"
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold transition-all ${
+                className={`flex items-center gap-1 xl:gap-1.5 px-2 xl:px-2.5 py-1.5 rounded-lg text-xs xl:text-[13px] font-semibold transition-all ${
                   isSkillsActive || activeDropdown === 'skills'
                     ? 'text-indigo-400 bg-indigo-500/10'
                     : 'text-slate-300 hover:text-white hover:bg-slate-900/80'
                 }`}
               >
-                <BookOpen className="w-4 h-4 shrink-0" />
+                <BookOpen className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" />
                 <span>Kỹ năng</span>
                 <ChevronDown
-                  className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                  className={`w-3 h-3 xl:w-3.5 xl:h-3.5 transition-transform duration-200 ${
                     activeDropdown === 'skills' ? 'rotate-180 text-indigo-400' : 'text-slate-400'
                   }`}
                 />
@@ -523,19 +523,19 @@ export function Navbar() {
             >
               <button
                 type="button"
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold transition-all relative ${
+                className={`flex items-center gap-1 xl:gap-1.5 px-2 xl:px-2.5 py-1.5 rounded-lg text-xs xl:text-[13px] font-semibold transition-all relative ${
                   isPracticeActive || activeDropdown === 'practice'
                     ? 'text-indigo-400 bg-indigo-500/10'
                     : 'text-slate-300 hover:text-white hover:bg-slate-900/80'
                 }`}
               >
-                <Zap className="w-4 h-4 shrink-0 text-amber-400" />
+                <Zap className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0 text-amber-400" />
                 <span>Luyện tập</span>
                 {safeDueCount > 0 && (
                   <span className="w-2 h-2 rounded-full bg-pink-500 animate-pulse" />
                 )}
                 <ChevronDown
-                  className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                  className={`w-3 h-3 xl:w-3.5 xl:h-3.5 transition-transform duration-200 ${
                     activeDropdown === 'practice' ? 'rotate-180 text-indigo-400' : 'text-slate-400'
                   }`}
                 />
@@ -592,15 +592,15 @@ export function Navbar() {
             <Link
               href="/mock-test"
               data-tour="mock-test-link"
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold transition-all ${
+              className={`flex items-center gap-1 xl:gap-1.5 px-2 xl:px-2.5 py-1.5 rounded-lg text-xs xl:text-[13px] font-semibold transition-all ${
                 pathname.startsWith('/mock-test')
                   ? 'text-indigo-400 bg-indigo-500/10'
                   : 'text-slate-300 hover:text-white hover:bg-slate-900/80'
               }`}
             >
-              <FileText className="w-4 h-4 shrink-0 text-indigo-400" />
+              <FileText className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0 text-indigo-400" />
               <span>Thi thử</span>
-              <span className="text-[10px] font-extrabold px-1.5 py-0.2 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+              <span className="hidden xl:inline-flex text-[9px] font-extrabold px-1 py-0.2 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
                 ETS
               </span>
             </Link>
@@ -608,25 +608,31 @@ export function Navbar() {
             {/* Tiến độ (Stats) */}
             <Link
               href="/dashboard"
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold transition-all ${
+              className={`flex items-center gap-1 xl:gap-1.5 px-2 xl:px-2.5 py-1.5 rounded-lg text-xs xl:text-[13px] font-semibold transition-all ${
                 pathname === '/dashboard'
                   ? 'text-indigo-400 bg-indigo-500/10'
                   : 'text-slate-300 hover:text-white hover:bg-slate-900/80'
               }`}
             >
-              <Trophy className="w-4 h-4 shrink-0" />
+              <Trophy className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" />
               <span>Tiến độ</span>
             </Link>
           </nav>
 
           {/* 3. Search & User Profile Actions */}
-          <div className="flex items-center gap-1.5 sm:gap-2 xl:gap-3 ml-auto lg:ml-0 shrink-0 whitespace-nowrap">
-            {/* Expandable Search Bar */}
+          <div className="flex items-center gap-1 sm:gap-1.5 xl:gap-2 ml-auto lg:ml-0 shrink-0 whitespace-nowrap">
+            {/* Expandable Search Bar (Overlay on focus so it never shifts or overflows navbar) */}
             <div
               ref={searchContainerRef}
-              className="relative hidden md:block w-36 lg:w-44 xl:w-56 focus-within:w-52 lg:focus-within:w-64 xl:focus-within:w-72 transition-all duration-200 shrink-0"
+              className="relative hidden md:block w-44 lg:w-28 xl:w-40 2xl:w-44 h-8 shrink-0"
             >
-              <div className="relative">
+              <div
+                className={`transition-all duration-200 ${
+                  searchFocused
+                    ? 'absolute right-0 top-1/2 -translate-y-1/2 w-64 lg:w-72 z-50 shadow-xl rounded-lg'
+                    : 'relative w-full'
+                }`}
+              >
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   ref={searchInputRef}
@@ -636,7 +642,9 @@ export function Navbar() {
                   onChange={(e) => handleSearch(e.target.value)}
                   onFocus={() => setSearchFocused(true)}
                   onKeyDown={handleSearchKeyDown}
-                  className="w-full bg-slate-900/90 border border-slate-800 rounded-lg pl-8 pr-12 py-1 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all"
+                  className={`w-full h-8 bg-slate-900/90 border border-slate-800 rounded-lg pl-8 ${
+                    searchQuery ? 'pr-7' : searchFocused ? 'pr-12' : 'pr-2.5 xl:pr-12'
+                  } py-1 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all`}
                   title={`Tìm kiếm từ vựng (${isMac ? '⌘K' : 'Ctrl+K'} hoặc /)`}
                 />
                 {searchQuery ? (
@@ -655,7 +663,9 @@ export function Navbar() {
                   </button>
                 ) : (
                   <kbd
-                    className="hidden sm:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[9px] font-medium font-mono text-slate-400 bg-slate-800/90 border border-slate-700/70 rounded shadow-xs select-none pointer-events-none absolute right-2 top-1/2 -translate-y-1/2"
+                    className={`${
+                      searchFocused ? 'inline-flex' : 'hidden xl:inline-flex'
+                    } items-center gap-0.5 px-1.5 py-0.5 text-[9px] font-medium font-mono text-slate-400 bg-slate-800/90 border border-slate-700/70 rounded shadow-xs select-none pointer-events-none absolute right-2 top-1/2 -translate-y-1/2`}
                     title={`Phím tắt tìm kiếm: ${isMac ? '⌘K' : 'Ctrl+K'} hoặc /`}
                   >
                     {isMac ? '⌘K' : 'Ctrl K'}
@@ -785,11 +795,14 @@ export function Navbar() {
             {/* Streak Pill */}
             <div
               data-tour="streak-display"
-              className="flex items-center gap-1 px-2 xl:px-2.5 py-1 rounded-full bg-gradient-to-r from-amber-500/10 to-orange-500/10 border border-amber-500/25 text-amber-400 text-xs font-semibold shadow-sm shadow-amber-500/5 hover:border-amber-500/40 transition-colors shrink-0 whitespace-nowrap"
+              className="flex items-center gap-1 px-2 py-1 rounded-full bg-gradient-to-r from-amber-500/10 to-orange-500/10 border border-amber-500/25 text-amber-400 text-xs font-semibold shadow-sm shadow-amber-500/5 hover:border-amber-500/40 transition-colors shrink-0 whitespace-nowrap"
               title="Chuỗi ngày học liên tục"
             >
               <Flame className="w-3.5 h-3.5 fill-amber-400 text-amber-400 animate-pulse shrink-0" />
-              <span suppressHydrationWarning>{streak} ngày</span>
+              <span suppressHydrationWarning>
+                {streak}
+                <span className="lg:hidden xl:inline"> ngày</span>
+              </span>
             </div>
 
             {/* Focus Timer Quick Toggle */}
@@ -800,7 +813,7 @@ export function Navbar() {
               href="/settings"
               aria-label="Cài đặt hệ thống"
               title="Cài đặt & Tùy biến"
-              className={`p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-900 border border-transparent hover:border-slate-800 transition-all ${
+              className={`hidden sm:inline-flex p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-900 border border-transparent hover:border-slate-800 transition-all ${
                 pathname === '/settings' ? 'text-indigo-400 bg-indigo-500/10 border-indigo-500/20' : ''
               }`}
             >

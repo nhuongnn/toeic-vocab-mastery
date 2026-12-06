@@ -19,7 +19,7 @@ import { VocabularyWord } from '@/types/vocabulary';
 import { SRSCard } from '@/types/progress';
 import { MindMapGraph, MindMapNode, NODE_TYPE_LABELS } from '@/lib/mind-map/types';
 import { extractMindMapLookupTerms } from '@/lib/mind-map/lookup';
-import { resolveSynonymComparisonTarget } from '@/lib/mind-map/synonymComparison';
+import { resolveAntonymComparisonTarget, resolveWordComparisonTarget } from '@/lib/mind-map/wordComparison';
 import { resolveRelatedWordTarget } from '@/lib/mind-map/relatedWordAnalysis';
 import { resolveRootFamilyTarget } from '@/lib/mind-map/rootFamilyInsight';
 import { getWordById } from '@/data/vocabulary';
@@ -27,7 +27,7 @@ import { categories } from '@/data/categories';
 import { useSpeech } from '@/hooks/useSpeech';
 import { useProgress } from '@/contexts/ProgressContext';
 import { DictionaryLinks } from '@/components/word/DictionaryLinks';
-import { SynonymComparisonCard } from '@/components/mind-map/SynonymComparisonCard';
+import { WordComparisonCard } from '@/components/mind-map/WordComparisonCard';
 import { RelatedWordDetailCard } from '@/components/mind-map/RelatedWordDetailCard';
 import { RootFamilyInsightCard } from '@/components/mind-map/RootFamilyInsightCard';
 
@@ -74,7 +74,9 @@ export function MindMapNodeDetail({
     ? extractMindMapLookupTerms(node.label, node.type)
     : [];
 
-  const synonymTarget = resolveSynonymComparisonTarget(node, graph);
+  const synonymTarget = resolveWordComparisonTarget(node, graph, 'synonym');
+  const antonymTarget = resolveAntonymComparisonTarget(node, graph);
+  const comparisonTarget = synonymTarget ?? antonymTarget;
   const relatedTarget = resolveRelatedWordTarget(node, graph);
   const rootFamilyTarget = resolveRootFamilyTarget(node, graph);
   const rootMemberWords = rootFamilyTarget
@@ -82,12 +84,12 @@ export function MindMapNodeDetail({
         .map((id) => getWordById(id))
         .filter((w): w is VocabularyWord => Boolean(w))
     : [];
-  const activeMainNode = synonymTarget?.mainNode ?? relatedTarget?.mainNode;
+  const activeMainNode = comparisonTarget?.mainNode ?? relatedTarget?.mainNode;
   const mainWordObj = activeMainNode?.wordId
     ? getWordById(activeMainNode.wordId)
     : undefined;
   const mainConceptFallback = activeMainNode?.meta?.coreConcept || mainContext;
-  const hasRichInsightCard = Boolean(synonymTarget || relatedTarget || rootFamilyTarget);
+  const hasRichInsightCard = Boolean(comparisonTarget || relatedTarget || rootFamilyTarget);
   const isStructuralCenter =
     node.type === 'center' &&
     (node.id.startsWith('root:') ||
@@ -232,16 +234,17 @@ export function MindMapNodeDetail({
         </div>
       )}
 
-      {/* Synonym Comparison with Main Word */}
-      {synonymTarget && (
-        <SynonymComparisonCard
-          key={`${synonymTarget.mainWord.toLowerCase()}::${synonymTarget.synonymWord.toLowerCase()}`}
-          mainWord={synonymTarget.mainWord}
-          synonymWord={synonymTarget.synonymWord}
+      {/* Synonym / Antonym Comparison with Main Word */}
+      {comparisonTarget && (
+        <WordComparisonCard
+          key={`${comparisonTarget.kind}::${comparisonTarget.mainWord.toLowerCase()}::${comparisonTarget.targetWord.toLowerCase()}`}
+          kind={comparisonTarget.kind}
+          mainWord={comparisonTarget.mainWord}
+          targetWord={comparisonTarget.targetWord}
           mainWordObj={mainWordObj}
-          synonymWordObj={word}
+          targetWordObj={word}
           mainConceptFallback={mainConceptFallback}
-          synonymNoteFallback={node.meta?.coreConcept}
+          targetNoteFallback={node.meta?.coreConcept}
         />
       )}
 

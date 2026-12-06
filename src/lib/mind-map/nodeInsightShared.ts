@@ -82,13 +82,13 @@ export function formatWordNativeMindset(word: VocabularyWord): string {
 }
 
 /**
- * Resolves the connected main word node for a lexical branch node ('synonym' or 'related')
+ * Resolves the connected main word node for a lexical branch node ('synonym', 'antonym', or 'related')
  * in Word Explorer or Custom Vocab Mind Map graphs.
  */
 export function resolveLinkedMainNode(
   node: MindMapNode | null,
   graph: MindMapGraph | null,
-  expectedType: Extract<NodeType, 'synonym' | 'related'>
+  expectedType: Extract<NodeType, 'synonym' | 'antonym' | 'related'>
 ): LinkedMainNodeTarget | null {
   if (!node || !graph || node.type !== expectedType) return null;
 

@@ -71,6 +71,10 @@ export function MindMapLegend() {
               ))}
             </div>
           </div>
+
+          <div className="pt-1.5 border-t border-slate-800/70 text-[10px] text-slate-400 leading-snug">
+            <span className="font-bold text-indigo-300">Ctrl + Click</span> nhiều node để so sánh
+          </div>
         </div>
       )}
     </div>

@@ -31,6 +31,9 @@ import { MindMapNodeDetail } from '@/components/mind-map/MindMapNodeDetail';
 import { MindMapLegend } from '@/components/mind-map/MindMapLegend';
 import { MindMapMinimap } from '@/components/mind-map/MindMapMinimap';
 import { MindMapEmptyState } from '@/components/mind-map/MindMapEmptyState';
+import { MindMapMultiSelectBar } from '@/components/mind-map/MindMapMultiSelectBar';
+import { MultiWordComparisonPanel } from '@/components/mind-map/MultiWordComparisonPanel';
+import { useMindMapSelection } from '@/hooks/useMindMapSelection';
 
 function MindMapWorkspace() {
   const searchParams = useSearchParams();
@@ -89,7 +92,6 @@ function MindMapWorkspace() {
     key: string;
     graph: MindMapGraph;
   } | null>(null);
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null | undefined>(undefined);
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
   const [camera, setCamera] = useState<{ zoom: number; panX: number; panY: number } | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -148,20 +150,29 @@ function MindMapWorkspace() {
 
   const graph = graphOverride?.key === graphKey ? graphOverride.graph : baseGraph;
 
+  const {
+    activeSelectedNodeId,
+    multiSelectedEntries,
+    canvasSelectedNodeIds,
+    isMultiComparing,
+    selectionNotice,
+    handleSelectNode,
+    removeMultiNode,
+    clearMultiSelection,
+    resetSelection,
+  } = useMindMapSelection(graph);
+
   const activeCamera = useMemo(() => {
     if (camera) return camera;
     return computeFitView(graph, viewport.width, viewport.height);
   }, [camera, graph, viewport.width, viewport.height]);
 
-  const activeSelectedNodeId =
-    selectedNodeId === undefined ? (graph?.centerNodeId ?? null) : selectedNodeId;
-
   const resetInteractionState = useCallback(() => {
     setGraphOverride(null);
     setCamera(null);
-    setSelectedNodeId(undefined);
+    resetSelection();
     setSearchQuery('');
-  }, []);
+  }, [resetSelection]);
 
   const handleViewportResize = useCallback((width: number, height: number) => {
     setViewport((prev) =>
@@ -250,6 +261,7 @@ function MindMapWorkspace() {
       mode,
       graph,
       selectedNodeId: activeSelectedNodeId,
+      selectedNodeIds: canvasSelectedNodeIds,
       hoveredNodeId,
       zoom: activeCamera.zoom,
       panX: activeCamera.panX,
@@ -262,6 +274,7 @@ function MindMapWorkspace() {
       mode,
       graph,
       activeSelectedNodeId,
+      canvasSelectedNodeIds,
       hoveredNodeId,
       activeCamera,
       searchQuery,
@@ -381,7 +394,7 @@ function MindMapWorkspace() {
             <MindMapCanvas
               graph={graph}
               state={mindMapState}
-              onSelectNode={setSelectedNodeId}
+              onSelectNode={handleSelectNode}
               onHoverNode={setHoveredNodeId}
               onPanZoomChange={(panX, panY, zoom) => setCamera({ panX, panY, zoom })}
               onDrillIn={handleDrillIn}
@@ -390,6 +403,14 @@ function MindMapWorkspace() {
               onNodeMove={handleNodeMove}
             />
           )}
+
+          {/* Multi-Select Comparison Bar (Top Left) */}
+          <MindMapMultiSelectBar
+            entries={multiSelectedEntries}
+            notice={selectionNotice}
+            onRemoveNode={removeMultiNode}
+            onClear={clearMultiSelection}
+          />
 
           {/* Legend Overlay (Bottom Left) */}
           <div className="absolute bottom-3 left-3 z-10 hidden sm:block">
@@ -411,17 +432,25 @@ function MindMapWorkspace() {
         </div>
 
         {/* Slide-in Side Panel (Desktop) / Bottom Sheet (Mobile) */}
-        {selectedNode && (
-          <MindMapNodeDetail
-            node={selectedNode}
-            word={selectedNodeWord}
-            graph={graph}
-            srsCard={selectedNodeWord ? progress.cards[selectedNodeWord.id] : undefined}
-            canExpand={canExpandSelected}
-            onClose={() => setSelectedNodeId(null)}
-            onExploreWord={handleExploreWord}
-            onExpandNode={handleExpandNode}
+        {isMultiComparing ? (
+          <MultiWordComparisonPanel
+            entries={multiSelectedEntries}
+            onRemoveNode={removeMultiNode}
+            onClose={clearMultiSelection}
           />
+        ) : (
+          selectedNode && (
+            <MindMapNodeDetail
+              node={selectedNode}
+              word={selectedNodeWord}
+              graph={graph}
+              srsCard={selectedNodeWord ? progress.cards[selectedNodeWord.id] : undefined}
+              canExpand={canExpandSelected}
+              onClose={() => handleSelectNode(null)}
+              onExploreWord={handleExploreWord}
+              onExpandNode={handleExpandNode}
+            />
+          )
         )}
       </div>
     </div>

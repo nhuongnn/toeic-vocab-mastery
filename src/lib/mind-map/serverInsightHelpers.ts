@@ -105,6 +105,7 @@ export async function runMindMapJsonAI<TPayload>(params: {
   userId?: string;
   userEmail?: string;
   guestId?: string;
+  cloudflareMaxTokens?: number;
 }): Promise<
   | { provider: 'gemini' | 'cloudflare'; model: string; payload: TPayload }
   | null
@@ -117,6 +118,7 @@ export async function runMindMapJsonAI<TPayload>(params: {
     userId,
     userEmail,
     guestId,
+    cloudflareMaxTokens = 1400,
   } = params;
 
   if (canUseProvider('gemini') && isGeminiConfigured()) {
@@ -147,7 +149,7 @@ export async function runMindMapJsonAI<TPayload>(params: {
       const rawText = await generateContentCloudflare(
         [{ role: 'user', content: prompt }],
         cloudflareSystemPrompt,
-        { maxTokens: 1400, timeoutMs: 30000 }
+        { maxTokens: cloudflareMaxTokens, timeoutMs: 30000 }
       );
       const parsed = safeParseJsonObject<TPayload>(rawText);
       if (isValid(parsed)) {

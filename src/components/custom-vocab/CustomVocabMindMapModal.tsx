@@ -43,6 +43,9 @@ import { MindMapCanvas } from '@/components/mind-map/MindMapCanvas';
 import { MindMapLegend } from '@/components/mind-map/MindMapLegend';
 import { MindMapMinimap } from '@/components/mind-map/MindMapMinimap';
 import { MindMapNodeDetail } from '@/components/mind-map/MindMapNodeDetail';
+import { MindMapMultiSelectBar } from '@/components/mind-map/MindMapMultiSelectBar';
+import { MultiWordComparisonPanel } from '@/components/mind-map/MultiWordComparisonPanel';
+import { useMindMapSelection } from '@/hooks/useMindMapSelection';
 
 interface CustomVocabMindMapModalProps {
   item: CustomVocabItem | null;
@@ -78,7 +81,6 @@ function CustomVocabMindMapModalContent({
     key: string;
     graph: MindMapGraph;
   } | null>(null);
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null | undefined>(undefined);
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
   const [camera, setCamera] = useState<{ zoom: number; panX: number; panY: number } | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -93,13 +95,50 @@ function CustomVocabMindMapModalContent({
     };
   }, []);
 
+  const graphKey = useMemo(() => {
+    if (!item.mindMap) return '';
+    return `custom_${item.id}_${item.mindMap.generatedAt}`;
+  }, [item.id, item.mindMap]);
+
+  const baseGraph = useMemo<MindMapGraph | null>(() => {
+    if (item.type !== 'vocabulary' || !item.mindMap) return null;
+
+    const rawGraph = buildCustomVocabGraph(item, allVocabularyWords, progress.cards);
+    const cached = graphKey ? getCachedLayout(graphKey, rawGraph) : null;
+    if (cached) return cached;
+
+    const positioned = forceDirectedLayout(rawGraph, {
+      width: 900,
+      height: 600,
+      iterations: 180,
+    });
+    if (graphKey) {
+      saveCachedLayout(graphKey, positioned);
+    }
+    return positioned;
+  }, [item, progress.cards, graphKey]);
+
+  const graph = graphOverride?.key === graphKey ? graphOverride.graph : baseGraph;
+
+  const {
+    activeSelectedNodeId,
+    multiSelectedEntries,
+    canvasSelectedNodeIds,
+    isMultiComparing,
+    selectionNotice,
+    handleSelectNode,
+    removeMultiNode,
+    clearMultiSelection,
+    resetSelection,
+  } = useMindMapSelection(graph);
+
   const resetViewState = useCallback(() => {
     setGraphOverride(null);
     setCamera(null);
-    setSelectedNodeId(undefined);
+    resetSelection();
     setHoveredNodeId(null);
     setSearchQuery('');
-  }, []);
+  }, [resetSelection]);
 
   const runMindMapGeneration = useCallback(
     async (targetItem: CustomVocabItem, fromInitialEffect = false) => {
@@ -194,38 +233,10 @@ function CustomVocabMindMapModalContent({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
 
-  const graphKey = useMemo(() => {
-    if (!item.mindMap) return '';
-    return `custom_${item.id}_${item.mindMap.generatedAt}`;
-  }, [item.id, item.mindMap]);
-
-  const baseGraph = useMemo<MindMapGraph | null>(() => {
-    if (item.type !== 'vocabulary' || !item.mindMap) return null;
-
-    const rawGraph = buildCustomVocabGraph(item, allVocabularyWords, progress.cards);
-    const cached = graphKey ? getCachedLayout(graphKey, rawGraph) : null;
-    if (cached) return cached;
-
-    const positioned = forceDirectedLayout(rawGraph, {
-      width: 900,
-      height: 600,
-      iterations: 180,
-    });
-    if (graphKey) {
-      saveCachedLayout(graphKey, positioned);
-    }
-    return positioned;
-  }, [item, progress.cards, graphKey]);
-
-  const graph = graphOverride?.key === graphKey ? graphOverride.graph : baseGraph;
-
   const activeCamera = useMemo(() => {
     if (camera) return camera;
     return computeFitView(graph, viewport.width, viewport.height);
   }, [camera, graph, viewport.width, viewport.height]);
-
-  const activeSelectedNodeId =
-    selectedNodeId === undefined ? (graph?.centerNodeId ?? null) : selectedNodeId;
 
   const highlightedPath = useMemo(() => {
     if (!graph || !searchQuery.trim()) return [];
@@ -242,6 +253,7 @@ function CustomVocabMindMapModalContent({
       mode: 'word-explorer',
       graph,
       selectedNodeId: activeSelectedNodeId,
+      selectedNodeIds: canvasSelectedNodeIds,
       hoveredNodeId,
       zoom: activeCamera.zoom,
       panX: activeCamera.panX,
@@ -253,6 +265,7 @@ function CustomVocabMindMapModalContent({
     [
       graph,
       activeSelectedNodeId,
+      canvasSelectedNodeIds,
       hoveredNodeId,
       activeCamera,
       searchQuery,
@@ -601,7 +614,7 @@ function CustomVocabMindMapModalContent({
                 <MindMapCanvas
                   graph={graph}
                   state={mindMapState}
-                  onSelectNode={setSelectedNodeId}
+                  onSelectNode={handleSelectNode}
                   onHoverNode={setHoveredNodeId}
                   onPanZoomChange={(panX, panY, zoom) => setCamera({ panX, panY, zoom })}
                   onDrillIn={(node) => {
@@ -613,6 +626,13 @@ function CustomVocabMindMapModalContent({
                   onFitView={handleFitView}
                   onViewportResize={handleViewportResize}
                   onNodeMove={handleNodeMove}
+                />
+
+                <MindMapMultiSelectBar
+                  entries={multiSelectedEntries}
+                  notice={selectionNotice}
+                  onRemoveNode={removeMultiNode}
+                  onClear={clearMultiSelection}
                 />
 
                 <div className="absolute bottom-3 left-3 z-10 hidden sm:block">
@@ -632,18 +652,26 @@ function CustomVocabMindMapModalContent({
                 </div>
               </div>
 
-              {selectedNode && (
-                <MindMapNodeDetail
-                  node={selectedNode}
-                  word={selectedNodeWord}
-                  graph={graph}
-                  srsCard={selectedNodeWord ? progress.cards[selectedNodeWord.id] : undefined}
-                  canExpand={canExpandSelected}
-                  mainContext={[item.explanation, item.context].filter(Boolean).join(' — ')}
-                  onClose={() => setSelectedNodeId(null)}
-                  onExploreWord={handleExploreWord}
-                  onExpandNode={handleExpandNode}
+              {isMultiComparing ? (
+                <MultiWordComparisonPanel
+                  entries={multiSelectedEntries}
+                  onRemoveNode={removeMultiNode}
+                  onClose={clearMultiSelection}
                 />
+              ) : (
+                selectedNode && (
+                  <MindMapNodeDetail
+                    node={selectedNode}
+                    word={selectedNodeWord}
+                    graph={graph}
+                    srsCard={selectedNodeWord ? progress.cards[selectedNodeWord.id] : undefined}
+                    canExpand={canExpandSelected}
+                    mainContext={[item.explanation, item.context].filter(Boolean).join(' — ')}
+                    onClose={() => handleSelectNode(null)}
+                    onExploreWord={handleExploreWord}
+                    onExpandNode={handleExpandNode}
+                  />
+                )
               )}
             </>
           )}

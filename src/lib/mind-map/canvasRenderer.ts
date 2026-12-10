@@ -51,6 +51,12 @@ export function renderMindMap(
   const query = state.searchQuery.trim().toLowerCase();
   const hasSearch = query.length > 0;
   const highlightedSet = new Set(state.highlightedPath);
+  const multiSelectedIds = state.selectedNodeIds ?? [];
+  const multiSelectedIndex = new Map<string, number>(
+    multiSelectedIds.map((id, index) => [id, index + 1])
+  );
+  const isNodeSelected = (id: string) =>
+    state.selectedNodeId === id || multiSelectedIndex.has(id);
 
   // 1. Draw edges
   for (const edge of graph.edges) {
@@ -68,8 +74,8 @@ export function renderMindMap(
 
     const isHighlighted =
       (highlightedSet.has(edge.source) && highlightedSet.has(edge.target)) ||
-      state.selectedNodeId === edge.source ||
-      state.selectedNodeId === edge.target ||
+      isNodeSelected(edge.source) ||
+      isNodeSelected(edge.target) ||
       state.hoveredNodeId === edge.source ||
       state.hoveredNodeId === edge.target;
 
@@ -95,19 +101,22 @@ export function renderMindMap(
         (node.meta?.coreConcept?.toLowerCase().includes(query) ?? false));
 
     const isConnectedToSelected =
-      state.selectedNodeId !== null &&
+      (state.selectedNodeId !== null || multiSelectedIds.length > 0) &&
       graph.edges.some(
         (e) =>
-          (e.source === state.selectedNodeId && e.target === node.id) ||
-          (e.target === state.selectedNodeId && e.source === node.id)
+          (isNodeSelected(e.source) && e.target === node.id) ||
+          (isNodeSelected(e.target) && e.source === node.id)
       );
 
     const isPathNode = highlightedSet.has(node.id);
+    const selected = isNodeSelected(node.id);
     const dimmed =
-      hasSearch && !matchesSearch && !isPathNode && node.id !== state.selectedNodeId;
+      hasSearch && !matchesSearch && !isPathNode && !selected;
 
     drawNode(ctx, node, {
-      isSelected: state.selectedNodeId === node.id,
+      isSelected: selected,
+      selectionOrder:
+        multiSelectedIds.length >= 2 ? multiSelectedIndex.get(node.id) : undefined,
       isHovered: state.hoveredNodeId === node.id,
       isSearchMatch: matchesSearch,
       isPathNode,
@@ -227,6 +236,7 @@ function drawNode(
   node: MindMapNode,
   opts: {
     isSelected: boolean;
+    selectionOrder?: number;
     isHovered: boolean;
     isSearchMatch: boolean;
     isPathNode: boolean;
@@ -241,6 +251,7 @@ function drawNode(
 ): void {
   const {
     isSelected,
+    selectionOrder,
     isHovered,
     isSearchMatch,
     isPathNode,
@@ -310,6 +321,26 @@ function drawNode(
     ctx.lineWidth = 1.8;
   }
   ctx.stroke();
+
+  // Multi-select order badge (top-right of node)
+  if (selectionOrder !== undefined) {
+    const bx = node.x + r * 0.72;
+    const by = node.y - r * 0.72;
+    const badgeR = 9;
+    ctx.beginPath();
+    ctx.arc(bx, by, badgeR, 0, Math.PI * 2);
+    ctx.fillStyle = '#6366f1';
+    ctx.fill();
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = isLight ? '#ffffff' : '#0f172a';
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 10px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(selectionOrder), bx, by + 0.5);
+  }
 
   // Inner label or center text
   if (node.type === 'center') {

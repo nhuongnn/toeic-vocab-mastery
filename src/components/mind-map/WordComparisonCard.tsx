@@ -21,8 +21,8 @@ import {
   WordComparisonKind,
 } from '@/lib/mind-map/wordComparison';
 import {
+  COMPARISON_AXIS_ORDER,
   getInsightProviderLabel,
-  InsightAxisKey,
   MIND_MAP_INSIGHT_AXES,
 } from './insightUiShared';
 
@@ -35,14 +35,6 @@ export interface WordComparisonCardProps {
   mainConceptFallback?: string;
   targetNoteFallback?: string;
 }
-
-const COMPARISON_AXIS_ORDER: InsightAxisKey[] = [
-  'basicDefinition',
-  'nativeMindset',
-  'spatialTemporal',
-  'nuance',
-  'usageContext',
-];
 
 interface ComparisonUiTheme {
   endpoint: string;

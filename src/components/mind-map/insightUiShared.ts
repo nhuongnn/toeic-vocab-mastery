@@ -14,6 +14,14 @@ export type InsightAxisKey =
   | 'nuance'
   | 'usageContext';
 
+export const COMPARISON_AXIS_ORDER: InsightAxisKey[] = [
+  'basicDefinition',
+  'nativeMindset',
+  'spatialTemporal',
+  'nuance',
+  'usageContext',
+];
+
 export interface InsightAxisConfig {
   key: InsightAxisKey;
   title: string;

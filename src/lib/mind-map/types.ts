@@ -94,6 +94,7 @@ export interface MindMapState {
   mode: MindMapMode;
   graph: MindMapGraph | null;
   selectedNodeId: string | null;
+  selectedNodeIds?: string[];
   hoveredNodeId: string | null;
   zoom: number;
   panX: number;

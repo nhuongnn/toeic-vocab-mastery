@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { MindMapGraph, MindMapNode, MindMapState } from '@/lib/mind-map/types';
 import { extractMindMapLookupTerms } from '@/lib/mind-map/lookup';
+import { isComparableMindMapNode } from '@/lib/mind-map/multiWordComparison';
 import { renderMindMap } from '@/lib/mind-map/canvasRenderer';
 import { hitTestNode, screenToWorld } from '@/lib/mind-map/interactions';
 import { useTheme } from '@/contexts/ThemeContext';
@@ -10,7 +11,7 @@ import { useTheme } from '@/contexts/ThemeContext';
 interface MindMapCanvasProps {
   graph: MindMapGraph | null;
   state: MindMapState;
-  onSelectNode: (nodeId: string | null) => void;
+  onSelectNode: (nodeId: string | null, options?: { multiToggle?: boolean }) => void;
   onHoverNode: (nodeId: string | null) => void;
   onPanZoomChange: (panX: number, panY: number, zoom: number) => void;
   onDrillIn: (node: MindMapNode) => void;
@@ -147,6 +148,7 @@ export function MindMapCanvas({
 
   // Mouse handlers
   const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (e.button !== 0) return;
     const { x, y } = getLocalCoords(e.clientX, e.clientY);
     pointerDownPosRef.current = { x, y };
     lastPointerRef.current = { x, y };
@@ -194,13 +196,22 @@ export function MindMapCanvas({
   };
 
   const handleMouseUp = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    const { x, y } = getLocalCoords(e.clientX, e.clientY);
-    const dist = Math.hypot(x - pointerDownPosRef.current.x, y - pointerDownPosRef.current.y);
+    if (e.button === 0) {
+      const { x, y } = getLocalCoords(e.clientX, e.clientY);
+      const dist = Math.hypot(x - pointerDownPosRef.current.x, y - pointerDownPosRef.current.y);
 
-    if (dist < 5) {
-      const world = screenToWorld(x, y, state.panX, state.panY, state.zoom);
-      const hit = hitTestNode(graph, world.x, world.y);
-      onSelectNode(hit ? hit.id : null);
+      if (dist < 5) {
+        const multiToggle = e.ctrlKey || e.metaKey;
+        const world = screenToWorld(x, y, state.panX, state.panY, state.zoom);
+        const hit = hitTestNode(graph, world.x, world.y);
+        if (multiToggle) {
+          if (hit) {
+            onSelectNode(hit.id, { multiToggle: true });
+          }
+        } else {
+          onSelectNode(hit ? hit.id : null);
+        }
+      }
     }
 
     dragModeRef.current = 'none';
@@ -362,7 +373,7 @@ export function MindMapCanvas({
         ref={canvasRef}
         tabIndex={0}
         role="application"
-        aria-label="Interactive Vocabulary Mind Map Canvas. Use arrow keys or Tab to navigate nodes, Enter to explore, Escape to deselect."
+        aria-label="Interactive Vocabulary Mind Map Canvas. Use arrow keys or Tab to navigate nodes, Ctrl+Click nodes to multi-select and compare, Enter to explore, Escape to deselect."
         style={{ width: size.width, height: size.height, touchAction: 'none' }}
         className={`block outline-none ${
           state.hoveredNodeId ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'
@@ -370,6 +381,11 @@ export function MindMapCanvas({
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
+        onContextMenu={(e) => {
+          if (e.ctrlKey || e.metaKey) {
+            e.preventDefault();
+          }
+        }}
         onMouseLeave={() => {
           dragModeRef.current = 'none';
           onHoverNode(null);
@@ -415,6 +431,13 @@ export function MindMapCanvas({
                 Click để tra từ điển Cambridge / Oxford
               </div>
             )
+          )}
+          {isComparableMindMapNode(tooltip.node) && (
+            <div className="text-[10px] text-emerald-400/90 mt-0.5 font-medium">
+              {state.selectedNodeIds?.includes(tooltip.node.id)
+                ? 'Đang chọn so sánh • Ctrl+Click để bỏ'
+                : 'Ctrl+Click để chọn nhiều & so sánh'}
+            </div>
           )}
         </div>
       )}

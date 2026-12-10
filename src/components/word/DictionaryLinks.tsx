@@ -22,6 +22,7 @@ interface DictionaryLinksProps {
   variant?: 'buttons' | 'dropdown' | 'compact' | 'inline';
   className?: string;
   showLabel?: boolean;
+  showShortcuts?: boolean;
 }
 
 export function DictionaryLinks({
@@ -29,6 +30,7 @@ export function DictionaryLinks({
   variant = 'dropdown',
   className = '',
   showLabel = true,
+  showShortcuts = false,
 }: DictionaryLinksProps) {
   const { progress, updatePreferences } = useProgress();
   const [isOpen, setIsOpen] = useState(false);
@@ -76,7 +78,11 @@ export function DictionaryLinks({
           rel="noopener noreferrer"
           onClick={(e) => e.stopPropagation()}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 hover:border-amber-500/60 transition-all shadow-sm group"
-          title="Tra cứu từ này trên Cambridge Advanced Learner's Dictionary"
+          title={
+            showShortcuts
+              ? "Tra cứu từ này trên Cambridge Advanced Learner's Dictionary (Phím C)"
+              : "Tra cứu từ này trên Cambridge Advanced Learner's Dictionary"
+          }
         >
           <BookOpen className="w-3.5 h-3.5 text-amber-400 group-hover:scale-110 transition-transform" />
           <span>Cambridge</span>
@@ -85,6 +91,11 @@ export function DictionaryLinks({
               className="w-1.5 h-1.5 rounded-full bg-amber-400"
               title="Từ điển mặc định của bạn"
             />
+          )}
+          {showShortcuts && (
+            <kbd className="hidden sm:inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-semibold rounded bg-amber-950/60 text-amber-200 border border-amber-500/40">
+              C
+            </kbd>
           )}
           <ExternalLink className="w-3 h-3 text-amber-400/70 group-hover:text-amber-300" />
         </a>
@@ -97,9 +108,10 @@ export function DictionaryLinks({
           onClick={(e) => e.stopPropagation()}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 border border-sky-500/30 hover:border-sky-500/60 transition-all shadow-sm group"
           title={
-            oxfordInfo.isConverted
+            (oxfordInfo.isConverted
               ? `Tra cứu từ này trên Oxford Advanced Learner's Dictionary (Nguyên mẫu: "${oxfordInfo.baseForm}")`
-              : "Tra cứu từ này trên Oxford Advanced Learner's Dictionary (OALD)"
+              : "Tra cứu từ này trên Oxford Advanced Learner's Dictionary (OALD)") +
+            (showShortcuts ? ' (Phím O)' : '')
           }
         >
           <BookOpen className="w-3.5 h-3.5 text-sky-400 group-hover:scale-110 transition-transform" />
@@ -114,6 +126,11 @@ export function DictionaryLinks({
               className="w-1.5 h-1.5 rounded-full bg-sky-400"
               title="Từ điển mặc định của bạn"
             />
+          )}
+          {showShortcuts && (
+            <kbd className="hidden sm:inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-semibold rounded bg-sky-950/60 text-sky-200 border border-sky-500/40">
+              O
+            </kbd>
           )}
           <ExternalLink className="w-3 h-3 text-sky-400/70 group-hover:text-sky-300" />
         </a>
@@ -243,7 +260,11 @@ export function DictionaryLinks({
           rel="noopener noreferrer"
           onClick={(e) => e.stopPropagation()}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800 rounded-l-xl transition-all"
-          title={`Mở nhanh từ điển ${DICTIONARY_OPTIONS[preferredDict].shortName} (Mặc định)`}
+          title={
+            showShortcuts
+              ? `Mở nhanh từ điển ${DICTIONARY_OPTIONS[preferredDict].shortName} (Mặc định • Phím D)`
+              : `Mở nhanh từ điển ${DICTIONARY_OPTIONS[preferredDict].shortName} (Mặc định)`
+          }
         >
           <BookOpen className="w-3.5 h-3.5 text-indigo-400" />
           <span>Từ điển</span>
@@ -256,6 +277,11 @@ export function DictionaryLinks({
           >
             {DICTIONARY_OPTIONS[preferredDict].shortName}
           </span>
+          {showShortcuts && (
+            <kbd className="hidden sm:inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-semibold rounded bg-slate-950 text-slate-300 border border-slate-700">
+              D
+            </kbd>
+          )}
           <ExternalLink className="w-3 h-3 text-slate-400" />
         </a>
 
@@ -304,6 +330,11 @@ export function DictionaryLinks({
                   className="flex items-center gap-2 text-amber-400 hover:text-amber-300 text-xs font-bold group"
                 >
                   <span>Cambridge Dictionary</span>
+                  {showShortcuts && (
+                    <kbd className="hidden sm:inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-semibold rounded bg-amber-950/60 text-amber-200 border border-amber-500/40">
+                      C
+                    </kbd>
+                  )}
                   <ExternalLink className="w-3 h-3 text-amber-400/70 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
                 </a>
 
@@ -343,6 +374,11 @@ export function DictionaryLinks({
                   className="flex items-center gap-2 text-sky-400 hover:text-sky-300 text-xs font-bold group"
                 >
                   <span>Oxford Learner&apos;s (OALD)</span>
+                  {showShortcuts && (
+                    <kbd className="hidden sm:inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-semibold rounded bg-sky-950/60 text-sky-200 border border-sky-500/40">
+                      O
+                    </kbd>
+                  )}
                   <ExternalLink className="w-3 h-3 text-sky-400/70 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
                 </a>
 

@@ -1,8 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Volume2, VolumeX, Globe } from 'lucide-react';
+import React, { useState, useCallback, useImperativeHandle, forwardRef } from 'react';
+import { Volume2, Globe } from 'lucide-react';
 import { useSpeech } from '@/hooks/useSpeech';
+
+export interface PronunciationPlayerHandle {
+  play: () => void;
+}
 
 interface PronunciationPlayerProps {
   word: string;
@@ -11,20 +15,28 @@ interface PronunciationPlayerProps {
   stressPattern: string;
   commonMistakes?: string;
   audioUrl?: string;
+  showShortcut?: boolean;
 }
 
-export function PronunciationPlayer({
-  word,
-  ipa,
-  syllables,
-  stressPattern,
-  commonMistakes,
-  audioUrl,
-}: PronunciationPlayerProps) {
+export const PronunciationPlayer = forwardRef<
+  PronunciationPlayerHandle,
+  PronunciationPlayerProps
+>(function PronunciationPlayer(
+  {
+    word,
+    ipa,
+    syllables,
+    stressPattern,
+    commonMistakes,
+    audioUrl,
+    showShortcut = false,
+  },
+  ref
+) {
   const { speak, isPlaying } = useSpeech();
   const [accent, setAccent] = useState<'en-US' | 'en-GB'>('en-US');
 
-  const handlePlay = () => {
+  const handlePlay = useCallback(() => {
     if (accent === 'en-GB') {
       speak(word, 'en-GB', 0.85);
     } else if (audioUrl) {
@@ -33,22 +45,45 @@ export function PronunciationPlayer({
     } else {
       speak(word, 'en-US', 0.85);
     }
-  };
+  }, [accent, audioUrl, speak, word]);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      play: handlePlay,
+    }),
+    [handlePlay]
+  );
 
   return (
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
       <div className="flex items-center gap-4">
         {/* Play Button */}
         <button
+          type="button"
           onClick={handlePlay}
-          className={`w-14 h-14 rounded-2xl flex items-center justify-center transition-all shadow-lg ${
+          className={`relative w-14 h-14 rounded-2xl flex items-center justify-center transition-all shadow-lg cursor-pointer ${
             isPlaying
               ? 'bg-indigo-500 text-white shadow-indigo-500/40 scale-95'
               : 'bg-gradient-to-tr from-indigo-600 to-violet-500 text-white hover:shadow-indigo-500/30 hover:scale-105'
           }`}
-          title="Listen to native pronunciation"
+          title={
+            showShortcut
+              ? 'Nghe phát âm bản xứ (Phím P)'
+              : 'Listen to native pronunciation'
+          }
+          aria-label={
+            showShortcut
+              ? `Nghe phát âm từ ${word} (Phím P)`
+              : `Listen to pronunciation of ${word}`
+          }
         >
-          {isPlaying ? <Volume2 className="w-7 h-7 animate-pulse" /> : <Volume2 className="w-7 h-7" />}
+          <Volume2 className={`w-7 h-7 ${isPlaying ? 'animate-pulse' : ''}`} />
+          {showShortcut && (
+            <kbd className="hidden sm:inline-flex items-center justify-center min-w-5 h-5 px-1 text-[10px] font-mono font-bold rounded-md bg-slate-950/90 text-indigo-200 border border-indigo-400/50 shadow absolute -bottom-1.5 -right-1.5">
+              P
+            </kbd>
+          )}
         </button>
 
         {/* Phonetics & Syllables */}
@@ -81,4 +116,4 @@ export function PronunciationPlayer({
       )}
     </div>
   );
-}
+});

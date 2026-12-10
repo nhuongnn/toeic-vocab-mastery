@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -20,6 +20,7 @@ import {
   Cloud,
   CloudCheck,
   RefreshCw,
+  Keyboard,
 } from 'lucide-react';
 import { VocabularyWord, WordLevel } from '@/types/vocabulary';
 import { VocabStudyLevelMode } from '@/types/progress';
@@ -42,8 +43,18 @@ import {
   getWordsForStudyContext,
   resolveActivePhase,
 } from '@/lib/vocab-study';
+import {
+  DICTIONARY_OPTIONS,
+  DictionaryProvider,
+  getDictionaryUrl,
+} from '@/lib/dictionary';
+import {
+  SRS_RATING_OPTIONS,
+  WORD_DETAIL_SHORTCUT_HINTS,
+  resolveWordDetailShortcut,
+} from '@/lib/word-detail-shortcuts';
 import { allVocabularyWords, wordsById } from '@/data/vocabulary';
-import { PronunciationPlayer } from './PronunciationPlayer';
+import { PronunciationPlayer, PronunciationPlayerHandle } from './PronunciationPlayer';
 import { EtymologySection } from './EtymologySection';
 import { NativeMindset } from './NativeMindset';
 import { SentenceExamples } from './SentenceExamples';
@@ -75,6 +86,7 @@ export function WordDetail({
 }: WordDetailProps) {
   const router = useRouter();
   const {
+    progress,
     isLoaded,
     recordReview,
     toggleBookmark,
@@ -88,12 +100,45 @@ export function WordDetail({
     forceSync,
   } = useProgress();
   const { state: onboardingState, setCurrentLevel } = useOnboarding();
-  const { user, openAuthModal } = useAuth();
+  const { user, openAuthModal, isAuthModalOpen } = useAuth();
   const { openChat, isOpen: isChatOpen } = useChat();
   const [ratedQuality, setRatedQuality] = useState<number | null>(null);
+  const [shortcutFeedback, setShortcutFeedback] = useState<{
+    message: string;
+    tone: 'indigo' | 'purple' | 'amber' | 'sky' | 'emerald' | 'rose';
+  } | null>(null);
   const [showRecentDrawer, setShowRecentDrawer] = useState(false);
   const [recentScope, setRecentScope] = useState<'mode' | 'path' | 'all'>('mode');
   const hasRecordedVisitRef = useRef<string | null>(null);
+  const pronunciationRef = useRef<PronunciationPlayerHandle | null>(null);
+  const rateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const preferredDict: DictionaryProvider =
+    progress?.preferences?.preferredDictionary || 'cambridge';
+
+  useEffect(() => {
+    return () => {
+      if (rateTimerRef.current) clearTimeout(rateTimerRef.current);
+      if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
+    };
+  }, []);
+
+  const showShortcutFeedback = useCallback(
+    (
+      message: string,
+      tone: 'indigo' | 'purple' | 'amber' | 'sky' | 'emerald' | 'rose' = 'indigo'
+    ) => {
+      setShortcutFeedback({ message, tone });
+      if (feedbackTimerRef.current) {
+        clearTimeout(feedbackTimerRef.current);
+      }
+      feedbackTimerRef.current = setTimeout(() => {
+        setShortcutFeedback(null);
+      }, 2400);
+    },
+    []
+  );
 
   const establishedLevel: WordLevel =
     onboardingState.learningPath?.currentLevel ||
@@ -303,38 +348,129 @@ export function WordDetail({
     }`;
   }, [safeFrom, selectedLevel]);
 
-  // Keyboard navigation shortcuts: ArrowRight -> Next, ArrowLeft -> Prev
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement;
-      if (
-        target.tagName === 'INPUT' ||
-        target.tagName === 'TEXTAREA' ||
-        target.isContentEditable
-      ) {
-        return;
-      }
-      if (e.key === 'Escape') {
-        if (isChatOpen) return;
-        router.back();
-      } else if (e.key === 'ArrowRight' && nextWord) {
-        router.push(buildWordUrl(nextWord.id));
-      } else if (e.key === 'ArrowLeft' && prevWord) {
-        router.push(buildWordUrl(prevWord.id));
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [nextWord, prevWord, buildWordUrl, router, isChatOpen]);
-
   const bookmarked = isBookmarked(word.id);
   const currentCard = getCard(word.id);
 
-  const handleRate = (quality: number) => {
-    recordReview(word.id, quality);
-    setRatedQuality(quality);
-    setTimeout(() => setRatedQuality(null), 3000);
-  };
+  const handleRate = useCallback(
+    (quality: number, viaShortcut = false) => {
+      recordReview(word.id, quality);
+      setRatedQuality(quality);
+      if (rateTimerRef.current) {
+        clearTimeout(rateTimerRef.current);
+      }
+      rateTimerRef.current = setTimeout(() => setRatedQuality(null), 3000);
+      if (viaShortcut) {
+        const matched = SRS_RATING_OPTIONS.find((opt) => opt.quality === quality);
+        showShortcutFeedback(
+          `✓ Đã đánh giá SRS: ${matched?.label ?? quality}`,
+          matched?.tone ?? 'emerald'
+        );
+      }
+    },
+    [recordReview, word.id, showShortcutFeedback]
+  );
+
+  const openExternalDictionary = useCallback(
+    (provider: DictionaryProvider) => {
+      const url = getDictionaryUrl(word.word, provider);
+      window.open(url, '_blank', 'noopener,noreferrer');
+      const name = DICTIONARY_OPTIONS[provider].shortName;
+      showShortcutFeedback(
+        `📖 Đang mở từ điển ${name}...`,
+        provider === 'oxford' ? 'sky' : 'amber'
+      );
+    },
+    [word.word, showShortcutFeedback]
+  );
+
+  // Keyboard shortcuts:
+  // P -> Pronounce, M -> Mind Map, C/O/D -> Dictionaries, 1-4 -> SRS Rating,
+  // ArrowLeft/ArrowRight -> Prev/Next word, Escape -> Back
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isEditableTarget = Boolean(
+        target &&
+          (target.tagName === 'INPUT' ||
+            target.tagName === 'TEXTAREA' ||
+            target.tagName === 'SELECT' ||
+            target.isContentEditable)
+      );
+      const hasExternalOverlay = Boolean(
+        document.querySelector('[data-selection-translator="true"]')
+      );
+
+      const action = resolveWordDetailShortcut({
+        key: e.key,
+        code: e.code,
+        ctrlKey: e.ctrlKey,
+        metaKey: e.metaKey,
+        altKey: e.altKey,
+        shiftKey: e.shiftKey,
+        isComposing: e.isComposing,
+        keyCode: e.keyCode,
+        defaultPrevented: e.defaultPrevented,
+        isEditableTarget,
+        isChatOpen,
+        isAuthModalOpen,
+        hasExternalOverlay,
+        hasPrevWord: Boolean(prevWord),
+        hasNextWord: Boolean(nextWord),
+      });
+
+      if (action.type === 'none') return;
+
+      e.preventDefault();
+
+      switch (action.type) {
+        case 'back':
+          router.back();
+          break;
+        case 'next_word':
+          if (nextWord) router.push(buildWordUrl(nextWord.id));
+          break;
+        case 'prev_word':
+          if (prevWord) router.push(buildWordUrl(prevWord.id));
+          break;
+        case 'pronounce':
+          pronunciationRef.current?.play();
+          showShortcutFeedback(`🔊 Phát âm: ${word.word}`, 'indigo');
+          break;
+        case 'mind_map':
+          showShortcutFeedback('🧠 Đang mở Vocabulary Mind Map...', 'purple');
+          router.push(getWordMindMapUrl(word.id, buildWordUrl(word.id)));
+          break;
+        case 'dict_cambridge':
+          openExternalDictionary('cambridge');
+          break;
+        case 'dict_oxford':
+          openExternalDictionary('oxford');
+          break;
+        case 'dict_default':
+          openExternalDictionary(preferredDict);
+          break;
+        case 'srs_rate':
+          handleRate(action.quality, true);
+          break;
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [
+    nextWord,
+    prevWord,
+    buildWordUrl,
+    router,
+    isChatOpen,
+    isAuthModalOpen,
+    word.id,
+    word.word,
+    preferredDict,
+    openExternalDictionary,
+    handleRate,
+    showShortcutFeedback,
+  ]);
 
   const handleOpenAi = () => {
     openChat(
@@ -385,16 +521,19 @@ export function WordDetail({
 
         {/* Action Controls */}
         <div className="flex items-center gap-2">
-          <DictionaryLinks word={word.word} variant="dropdown" />
+          <DictionaryLinks word={word.word} variant="dropdown" showShortcuts />
 
           <Link
             href={getWordMindMapUrl(word.id, buildWordUrl(word.id))}
-            title="Xem Vocabulary Mind Map của từ này"
-            aria-label="Xem Vocabulary Mind Map của từ này"
+            title="Xem Vocabulary Mind Map của từ này (Phím M)"
+            aria-label="Xem Vocabulary Mind Map của từ này (Phím M)"
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-purple-500/30 bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 text-xs font-semibold transition-all shadow-sm"
           >
             <Brain className="w-3.5 h-3.5 text-purple-400" />
             <span className="hidden sm:inline">Mind Map</span>
+            <kbd className="hidden sm:inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-semibold rounded bg-purple-950/70 text-purple-200 border border-purple-500/40">
+              M
+            </kbd>
           </Link>
 
           <button
@@ -723,14 +862,17 @@ export function WordDetail({
             {/* Quick Dictionary & Mind Map lookup buttons */}
             <div className="mt-4 flex flex-wrap items-center gap-2.5">
               <span className="text-xs text-slate-400 font-medium">Tra cứu &amp; Khám phá:</span>
-              <DictionaryLinks word={word.word} variant="buttons" />
+              <DictionaryLinks word={word.word} variant="buttons" showShortcuts />
               <Link
                 href={getWordMindMapUrl(word.id, buildWordUrl(word.id))}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 hover:border-purple-500/60 transition-all shadow-sm group"
-                title={`Mở Vocabulary Mind Map của "${word.word}"`}
+                title={`Mở Vocabulary Mind Map của "${word.word}" (Phím M)`}
               >
                 <Brain className="w-3.5 h-3.5 text-purple-400 group-hover:scale-110 transition-transform" />
                 <span>Vocabulary Mind Map</span>
+                <kbd className="hidden sm:inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-semibold rounded bg-purple-950/70 text-purple-200 border border-purple-500/40">
+                  M
+                </kbd>
               </Link>
             </div>
           </div>
@@ -749,14 +891,39 @@ export function WordDetail({
         </div>
       </header>
 
+      {/* Keyboard Shortcuts Quick Strip */}
+      <div className="hidden sm:flex items-center justify-between gap-3 flex-wrap px-4 py-2.5 rounded-2xl bg-slate-900/70 border border-slate-800/80 text-[11px] text-slate-400">
+        <div className="flex items-center gap-1.5 text-slate-300 font-semibold shrink-0">
+          <Keyboard className="w-3.5 h-3.5 text-indigo-400" />
+          <span>Phím tắt nhanh:</span>
+        </div>
+        <div className="flex items-center gap-x-3.5 gap-y-1.5 flex-wrap">
+          {WORD_DETAIL_SHORTCUT_HINTS.map((hint) => (
+            <span key={hint.label} className="inline-flex items-center gap-1">
+              {hint.keys.map((k) => (
+                <kbd
+                  key={k}
+                  className="inline-flex items-center justify-center min-w-5 h-5 px-1.5 text-[10px] font-mono font-semibold rounded bg-slate-950 text-slate-200 border border-slate-700/80"
+                >
+                  {k}
+                </kbd>
+              ))}
+              <span>{hint.label}</span>
+            </span>
+          ))}
+        </div>
+      </div>
+
       {/* 1. Pronunciation Player */}
       <PronunciationPlayer
+        ref={pronunciationRef}
         word={word.word}
         ipa={word.pronunciation.ipa}
         syllables={word.pronunciation.syllableBreakdown}
         stressPattern={word.pronunciation.stressPattern}
         commonMistakes={word.pronunciation.commonMistakes}
         audioUrl={word.pronunciation.audioUrl}
+        showShortcut
       />
 
       {/* 2. Etymology & Origins */}
@@ -800,12 +967,15 @@ export function WordDetail({
 
       {/* SRS Recall Self-Check Bar */}
       <section className="rounded-2xl bg-slate-900 border border-slate-800 p-6 space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-2 text-indigo-400">
             <Zap className="w-5 h-5" />
             <h3 className="text-sm font-bold uppercase tracking-wider text-slate-100">
               Spaced Repetition Memory Rating
             </h3>
+            <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-mono text-slate-400 bg-slate-950/80 border border-slate-800 px-2 py-0.5 rounded-md">
+              Phím 1 - 4
+            </span>
           </div>
           {ratedQuality !== null && (
             <span className="text-xs text-emerald-400 font-semibold animate-pulse">
@@ -818,34 +988,48 @@ export function WordDetail({
         </p>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <button
-            onClick={() => handleRate(1)}
-            className="p-3 rounded-xl bg-slate-950 border border-rose-500/30 hover:border-rose-500 hover:bg-rose-950/20 text-rose-300 text-xs font-semibold transition-all text-center"
-          >
-            <div className="text-sm font-bold block mb-0.5">Again</div>
-            <div className="text-[10px] text-slate-400">1 day review</div>
-          </button>
-          <button
-            onClick={() => handleRate(3)}
-            className="p-3 rounded-xl bg-slate-950 border border-amber-500/30 hover:border-amber-500 hover:bg-amber-950/20 text-amber-300 text-xs font-semibold transition-all text-center"
-          >
-            <div className="text-sm font-bold block mb-0.5">Hard</div>
-            <div className="text-[10px] text-slate-400">Recalled with effort</div>
-          </button>
-          <button
-            onClick={() => handleRate(4)}
-            className="p-3 rounded-xl bg-slate-950 border border-indigo-500/30 hover:border-indigo-500 hover:bg-indigo-950/20 text-indigo-300 text-xs font-semibold transition-all text-center"
-          >
-            <div className="text-sm font-bold block mb-0.5">Good</div>
-            <div className="text-[10px] text-slate-400">Hesitated slightly</div>
-          </button>
-          <button
-            onClick={() => handleRate(5)}
-            className="p-3 rounded-xl bg-slate-950 border border-emerald-500/30 hover:border-emerald-500 hover:bg-emerald-950/20 text-emerald-300 text-xs font-semibold transition-all text-center"
-          >
-            <div className="text-sm font-bold block mb-0.5">Easy</div>
-            <div className="text-[10px] text-slate-400">Instant recall</div>
-          </button>
+          {SRS_RATING_OPTIONS.map((option) => {
+            const isSelected = ratedQuality === option.quality;
+            const toneStyles = {
+              rose: isSelected
+                ? 'border-rose-400 bg-rose-950/40 text-rose-200 ring-2 ring-rose-500/40 scale-[1.02]'
+                : 'border-rose-500/30 hover:border-rose-500 hover:bg-rose-950/20 text-rose-300',
+              amber: isSelected
+                ? 'border-amber-400 bg-amber-950/40 text-amber-200 ring-2 ring-amber-500/40 scale-[1.02]'
+                : 'border-amber-500/30 hover:border-amber-500 hover:bg-amber-950/20 text-amber-300',
+              indigo: isSelected
+                ? 'border-indigo-400 bg-indigo-950/40 text-indigo-200 ring-2 ring-indigo-500/40 scale-[1.02]'
+                : 'border-indigo-500/30 hover:border-indigo-500 hover:bg-indigo-950/20 text-indigo-300',
+              emerald: isSelected
+                ? 'border-emerald-400 bg-emerald-950/40 text-emerald-200 ring-2 ring-emerald-500/40 scale-[1.02]'
+                : 'border-emerald-500/30 hover:border-emerald-500 hover:bg-emerald-950/20 text-emerald-300',
+            }[option.tone];
+
+            const kbdStyles = {
+              rose: 'bg-rose-950/70 text-rose-200 border-rose-500/40',
+              amber: 'bg-amber-950/70 text-amber-200 border-amber-500/40',
+              indigo: 'bg-indigo-950/70 text-indigo-200 border-indigo-500/40',
+              emerald: 'bg-emerald-950/70 text-emerald-200 border-emerald-500/40',
+            }[option.tone];
+
+            return (
+              <button
+                key={option.quality}
+                type="button"
+                onClick={() => handleRate(option.quality)}
+                title={`${option.label} — ${option.description} (Phím ${option.shortcutKey})`}
+                className={`relative p-3 rounded-xl bg-slate-950 border text-xs font-semibold transition-all text-center cursor-pointer ${toneStyles}`}
+              >
+                <kbd
+                  className={`hidden sm:inline-flex items-center justify-center min-w-5 h-5 px-1 text-[10px] font-mono font-bold rounded border absolute top-2 right-2 ${kbdStyles}`}
+                >
+                  {option.shortcutKey}
+                </kbd>
+                <div className="text-sm font-bold block mb-0.5">{option.label}</div>
+                <div className="text-[10px] text-slate-400">{option.description}</div>
+              </button>
+            );
+          })}
         </div>
       </section>
 
@@ -931,6 +1115,30 @@ export function WordDetail({
           )}
         </div>
       </footer>
+
+      {/* Keyboard Shortcut Toast Feedback */}
+      {shortcutFeedback && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-20 sm:bottom-6 left-1/2 -translate-x-1/2 z-40 pointer-events-none animate-in fade-in slide-in-from-bottom-2 duration-150"
+        >
+          <div
+            className={`px-4 py-2 rounded-full border backdrop-blur-md shadow-2xl text-xs font-semibold whitespace-nowrap ${
+              {
+                indigo: 'bg-slate-900/95 border-indigo-500/50 text-indigo-200',
+                purple: 'bg-slate-900/95 border-purple-500/50 text-purple-200',
+                amber: 'bg-slate-900/95 border-amber-500/50 text-amber-200',
+                sky: 'bg-slate-900/95 border-sky-500/50 text-sky-200',
+                emerald: 'bg-slate-900/95 border-emerald-500/50 text-emerald-200',
+                rose: 'bg-slate-900/95 border-rose-500/50 text-rose-200',
+              }[shortcutFeedback.tone]
+            }`}
+          >
+            {shortcutFeedback.message}
+          </div>
+        </div>
+      )}
     </article>
   );
 }

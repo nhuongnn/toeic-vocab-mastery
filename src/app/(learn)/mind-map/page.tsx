@@ -24,7 +24,7 @@ import {
 } from '@/lib/mind-map/layoutEngine';
 import { computeFitView } from '@/lib/mind-map/interactions';
 import { getSafeReturnPath, getWordMindMapUrl } from '@/lib/vocabulary-helpers';
-import { MindMapGraph, MindMapMode, MindMapNode, MindMapState } from '@/lib/mind-map/types';
+import { EdgeType, MindMapGraph, MindMapMode, MindMapNode, MindMapState } from '@/lib/mind-map/types';
 import { MindMapCanvas } from '@/components/mind-map/MindMapCanvas';
 import { MindMapControls } from '@/components/mind-map/MindMapControls';
 import { MindMapNodeDetail } from '@/components/mind-map/MindMapNodeDetail';
@@ -86,6 +86,9 @@ function MindMapWorkspace() {
   const [selectedCategory, setSelectedCategory] = useState<CategoryId>(initialCategory);
   const [selectedRoot, setSelectedRoot] = useState<string>(initialRoot);
   const [categoryLimit, setCategoryLimit] = useState<number>(12);
+  const [visibleEdgeTypes, setVisibleEdgeTypes] = useState<EdgeType[]>([
+    'synonym', 'antonym', 'family', 'collocation', 'related', 'category', 'root', 'progress',
+  ]);
 
   const [viewport, setViewport] = useState({ width: 900, height: 600 });
   const [graphOverride, setGraphOverride] = useState<{
@@ -148,7 +151,18 @@ function MindMapWorkspace() {
     graphKey,
   ]);
 
-  const graph = graphOverride?.key === graphKey ? graphOverride.graph : baseGraph;
+  const sourceGraph = graphOverride?.key === graphKey ? graphOverride.graph : baseGraph;
+  const graph = useMemo<MindMapGraph | null>(() => {
+    if (!sourceGraph) return null;
+    const edges = sourceGraph.edges.filter((edge) => visibleEdgeTypes.includes(edge.type));
+    const connectedNodeIds = new Set(edges.flatMap((edge) => [edge.source, edge.target]));
+    connectedNodeIds.add(sourceGraph.centerNodeId);
+    return {
+      ...sourceGraph,
+      edges,
+      nodes: sourceGraph.nodes.filter((node) => connectedNodeIds.has(node.id)),
+    };
+  }, [sourceGraph, visibleEdgeTypes]);
 
   const {
     activeSelectedNodeId,
@@ -219,8 +233,8 @@ function MindMapWorkspace() {
 
   const handleExpandNode = useCallback(
     (nodeId: string) => {
-      if (!graph) return;
-      const expanded = expandWordNodeInGraph(graph, nodeId, allVocabularyWords, progress.cards);
+      if (!sourceGraph) return;
+      const expanded = expandWordNodeInGraph(sourceGraph, nodeId, allVocabularyWords, progress.cards);
       const laidOut = forceDirectedLayout(expanded, {
         width: viewport.width,
         height: viewport.height,
@@ -228,21 +242,21 @@ function MindMapWorkspace() {
       });
       setGraphOverride({ key: graphKey, graph: laidOut });
     },
-    [graph, graphKey, progress.cards, viewport]
+    [sourceGraph, graphKey, progress.cards, viewport]
   );
 
   const handleNodeMove = useCallback(
     (nodeId: string, x: number, y: number) => {
-      if (!graph) return;
+      if (!sourceGraph) return;
       const updated: MindMapGraph = {
-        ...graph,
-        nodes: graph.nodes.map((n) =>
+        ...sourceGraph,
+        nodes: sourceGraph.nodes.map((n) =>
           n.id === nodeId ? { ...n, x, y, fx: x, fy: y } : n
         ),
       };
       setGraphOverride({ key: graphKey, graph: updated });
     },
-    [graph, graphKey]
+    [sourceGraph, graphKey]
   );
 
   // Compute highlighted shortest path when searching
@@ -361,6 +375,9 @@ function MindMapWorkspace() {
           }}
           rootFamilies={rootFamilies}
           allWords={allVocabularyWords}
+          availableEdgeTypes={[...new Set(sourceGraph?.edges.map((edge) => edge.type) ?? [])]}
+          visibleEdgeTypes={visibleEdgeTypes}
+          onVisibleEdgeTypesChange={setVisibleEdgeTypes}
           searchQuery={searchQuery}
           onSearchQueryChange={setSearchQuery}
           zoom={activeCamera.zoom}

@@ -16,7 +16,7 @@ import {
 import { CategoryId, VocabularyWord } from '@/types/vocabulary';
 import { categories } from '@/data/categories';
 import { RootFamily } from '@/data/mind-map/rootFamilies';
-import { MindMapMode } from '@/lib/mind-map/types';
+import { EDGE_COLORS, EdgeType, MindMapMode } from '@/lib/mind-map/types';
 
 interface MindMapControlsProps {
   mode: MindMapMode;
@@ -29,6 +29,9 @@ interface MindMapControlsProps {
   onSelectRoot: (root: string) => void;
   rootFamilies: RootFamily[];
   allWords: VocabularyWord[];
+  availableEdgeTypes: EdgeType[];
+  visibleEdgeTypes: EdgeType[];
+  onVisibleEdgeTypesChange: (types: EdgeType[]) => void;
   searchQuery: string;
   onSearchQueryChange: (q: string) => void;
   zoom: number;
@@ -56,6 +59,9 @@ export function MindMapControls({
   onSelectRoot,
   rootFamilies,
   allWords,
+  availableEdgeTypes,
+  visibleEdgeTypes,
+  onVisibleEdgeTypesChange,
   searchQuery,
   onSearchQueryChange,
   zoom,
@@ -260,6 +266,57 @@ export function MindMapControls({
           </div>
         </div>
       </div>
+
+      {availableEdgeTypes.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-800/80 pt-2">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1">
+            Loại liên kết
+          </span>
+          {availableEdgeTypes.map((type) => {
+            const active = visibleEdgeTypes.includes(type);
+            const labels: Record<EdgeType, string> = {
+              synonym: 'Đồng nghĩa', antonym: 'Trái nghĩa', family: 'Họ từ',
+              collocation: 'Collocation', related: 'Liên quan', category: 'Chủ đề',
+              root: 'Gốc từ', progress: 'Tiến độ',
+            };
+            return (
+              <button
+                key={type}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onVisibleEdgeTypesChange(
+                  active
+                    ? visibleEdgeTypes.filter((item) => item !== type)
+                    : [...visibleEdgeTypes, type]
+                )}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] font-semibold transition-colors ${
+                  active
+                    ? 'border-slate-700 bg-slate-800/80 text-slate-100'
+                    : 'border-slate-800 bg-slate-950/60 text-slate-500'
+                }`}
+              >
+                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: active ? EDGE_COLORS[type].slice(0, 7) : '#475569' }} />
+                {labels[type]}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => onVisibleEdgeTypesChange([])}
+            disabled={visibleEdgeTypes.length === 0}
+            className="px-2 py-1 text-[10px] font-semibold text-rose-300 hover:text-rose-200 disabled:cursor-default disabled:text-slate-600"
+          >
+            Xóa tất cả
+          </button>
+          <button
+            type="button"
+            onClick={() => onVisibleEdgeTypesChange(availableEdgeTypes)}
+            className="px-2 py-1 text-[10px] font-semibold text-indigo-300 hover:text-indigo-200"
+          >
+            Hiện tất cả
+          </button>
+        </div>
+      )}
     </div>
   );
 }

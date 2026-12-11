@@ -1,8 +1,15 @@
-import React from 'react';
+'use client';
+
+import React, { forwardRef, useCallback, useImperativeHandle, useState } from 'react';
 import Link from 'next/link';
-import { History, BookOpen, Brain } from 'lucide-react';
+import { History, BookOpen, Brain, Languages, Loader2 } from 'lucide-react';
 import { VocabularyWord } from '@/types/vocabulary';
 import { getWordMindMapUrl } from '@/lib/vocabulary-helpers';
+import { useTranslate } from '@/hooks/useTranslate';
+
+export interface EtymologySectionHandle {
+  toggleVietnameseTranslation: () => void;
+}
 
 interface EtymologySectionProps {
   etymology: VocabularyWord['etymology'];
@@ -10,9 +17,43 @@ interface EtymologySectionProps {
   returnTo?: string;
 }
 
-export function EtymologySection({ etymology, wordId, returnTo }: EtymologySectionProps) {
-  return (
-    <div className="rounded-2xl bg-gradient-to-br from-slate-900/90 to-slate-900/40 border border-slate-800 p-6 relative overflow-hidden">
+export const EtymologySection = forwardRef<EtymologySectionHandle, EtymologySectionProps>(
+  function EtymologySection({ etymology, wordId, returnTo }, ref) {
+    const { translate } = useTranslate();
+    const [showVietnamese, setShowVietnamese] = useState(false);
+    const [translatedEvolution, setTranslatedEvolution] = useState<string | null>(null);
+    const [isTranslating, setIsTranslating] = useState(false);
+    const [translationError, setTranslationError] = useState(false);
+
+    const toggleVietnameseTranslation = useCallback(async () => {
+      if (translatedEvolution) {
+        setShowVietnamese((visible) => !visible);
+        return;
+      }
+      if (isTranslating) return;
+
+      setIsTranslating(true);
+      setTranslationError(false);
+      try {
+        const result = await translate(etymology.evolution, { from: 'en', to: 'vi' });
+        if (!result.translatedText) throw new Error('Empty translation');
+        setTranslatedEvolution(result.translatedText);
+        setShowVietnamese(true);
+      } catch {
+        setTranslationError(true);
+      } finally {
+        setIsTranslating(false);
+      }
+    }, [etymology.evolution, isTranslating, translate, translatedEvolution]);
+
+    useImperativeHandle(
+      ref,
+      () => ({ toggleVietnameseTranslation }),
+      [toggleVietnameseTranslation]
+    );
+
+    return (
+      <div className="rounded-2xl bg-gradient-to-br from-slate-900/90 to-slate-900/40 border border-slate-800 p-6 relative overflow-hidden">
       {/* Decorative background glow */}
       <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500/5 rounded-full blur-3xl pointer-events-none" />
 
@@ -73,14 +114,56 @@ export function EtymologySection({ etymology, wordId, returnTo }: EtymologySecti
 
       {/* Evolution Story */}
       <div>
-        <div className="text-xs uppercase tracking-wider text-slate-400 font-semibold mb-2 flex items-center gap-1.5">
-          <BookOpen className="w-3.5 h-3.5 text-indigo-400" />
-          <span>How The Word Evolved</span>
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div className="text-xs uppercase tracking-wider text-slate-400 font-semibold flex items-center gap-1.5">
+            <BookOpen className="w-3.5 h-3.5 text-indigo-400" />
+            <span>How The Word Evolved</span>
+          </div>
+          <button
+            type="button"
+            onClick={toggleVietnameseTranslation}
+            disabled={isTranslating}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all border ${
+              showVietnamese
+                ? 'bg-purple-950/60 border-purple-500/50 text-purple-300 shadow-sm'
+                : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
+            } disabled:opacity-60`}
+            title="Bật/Tắt hiển thị bản dịch tiếng Việt cho phần lịch sử phát triển của từ"
+          >
+            {isTranslating ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-purple-400" />
+                <span>Đang dịch tiếng Việt...</span>
+              </>
+            ) : (
+              <>
+                <Languages className="w-3.5 h-3.5 text-purple-400" />
+                <span>{showVietnamese ? 'Ẩn dịch tiếng Việt' : '🇻🇳 Dịch tiếng Việt'}</span>
+              </>
+            )}
+            <kbd className="ml-0.5 rounded border border-purple-500/40 bg-slate-950/60 px-1 py-0.5 text-[9px] text-purple-200">
+              Y
+            </kbd>
+          </button>
         </div>
         <p className="text-sm leading-relaxed text-slate-300 bg-slate-950/40 p-4 rounded-xl border border-slate-800/60">
           {etymology.evolution}
         </p>
+        {showVietnamese && translatedEvolution && (
+          <p
+            lang="vi"
+            className="mt-2 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4 text-sm leading-relaxed text-emerald-100"
+          >
+            {translatedEvolution}
+          </p>
+        )}
+        {translationError && (
+          <p role="alert" className="mt-2 text-xs text-rose-400">
+            Không thể dịch nội dung. Vui lòng thử lại.
+          </p>
+        )}
       </div>
-    </div>
-  );
-}
+      </div>
+    );
+  }
+);

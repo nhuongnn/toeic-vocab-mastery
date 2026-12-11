@@ -4,10 +4,14 @@ export type WordDetailShortcutAction =
   | { type: 'prev_word' }
   | { type: 'next_word' }
   | { type: 'pronounce' }
+  | { type: 'translate_vi' }
+  | { type: 'translate_mindset' }
+  | { type: 'translate_sentences' }
   | { type: 'mind_map' }
   | { type: 'dict_cambridge' }
   | { type: 'dict_oxford' }
   | { type: 'dict_default' }
+  | { type: 'content_tab'; tab: 'meaning' | 'usage' | 'immersion' | 'toeic'; label: string }
   | { type: 'srs_rate'; quality: 1 | 3 | 4 | 5; label: string };
 
 export interface WordDetailShortcutInput {
@@ -74,10 +78,17 @@ export interface WordDetailShortcutHint {
 
 export const WORD_DETAIL_SHORTCUT_HINTS: readonly WordDetailShortcutHint[] = [
   { keys: ['P'], label: 'Phát âm' },
+  { keys: ['Y'], label: 'Dịch How The Word Evolved sang tiếng Việt' },
+  { keys: ['X'], label: 'Dịch Native Speaker Mindset sang tiếng Việt' },
+  { keys: ['R'], label: 'Dịch/ẩn nhóm câu ví dụ đang chọn' },
   { keys: ['M'], label: 'Mind Map' },
   { keys: ['C'], label: 'Cambridge' },
   { keys: ['O'], label: 'Oxford' },
   { keys: ['D'], label: 'Từ điển mặc định' },
+  { keys: ['N'], label: 'Nghĩa & phát âm' },
+  { keys: ['V'], label: 'Ví dụ & họ từ' },
+  { keys: ['I'], label: 'Video' },
+  { keys: ['T'], label: 'TOEIC & AI' },
   { keys: ['1-4'], label: 'Đánh giá SRS' },
   { keys: ['←', '→'], label: 'Từ trước / sau' },
   { keys: ['Esc'], label: 'Quay lại' },
@@ -126,6 +137,12 @@ export function resolveWordDetailShortcut(
   switch (lowerKey) {
     case 'p':
       return { type: 'pronounce' };
+    case 'y':
+      return { type: 'translate_vi' };
+    case 'x':
+      return { type: 'translate_mindset' };
+    case 'r':
+      return { type: 'translate_sentences' };
     case 'm':
       return { type: 'mind_map' };
     case 'c':
@@ -134,6 +151,14 @@ export function resolveWordDetailShortcut(
       return { type: 'dict_oxford' };
     case 'd':
       return { type: 'dict_default' };
+    case 'n':
+      return { type: 'content_tab', tab: 'meaning', label: 'Nghĩa & phát âm' };
+    case 'v':
+      return { type: 'content_tab', tab: 'usage', label: 'Ví dụ & họ từ' };
+    case 'i':
+      return { type: 'content_tab', tab: 'immersion', label: 'Video' };
+    case 't':
+      return { type: 'content_tab', tab: 'toeic', label: 'TOEIC & AI' };
   }
 
   const digit = resolveDigit1To4(input.key, input.code);

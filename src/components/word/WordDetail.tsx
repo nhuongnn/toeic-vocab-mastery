@@ -55,9 +55,9 @@ import {
 } from '@/lib/word-detail-shortcuts';
 import { allVocabularyWords, wordsById } from '@/data/vocabulary';
 import { PronunciationPlayer, PronunciationPlayerHandle } from './PronunciationPlayer';
-import { EtymologySection } from './EtymologySection';
-import { NativeMindset } from './NativeMindset';
-import { SentenceExamples } from './SentenceExamples';
+import { EtymologySection, EtymologySectionHandle } from './EtymologySection';
+import { NativeMindset, NativeMindsetHandle } from './NativeMindset';
+import { SentenceExamples, SentenceExamplesHandle } from './SentenceExamples';
 import { VisualAssociation } from './VisualAssociation';
 import { WordFamilySection } from './WordFamilySection';
 import { ToeicTipsSection } from './ToeicTipsSection';
@@ -103,6 +103,9 @@ export function WordDetail({
   const { user, openAuthModal, isAuthModalOpen } = useAuth();
   const { openChat, isOpen: isChatOpen } = useChat();
   const [ratedQuality, setRatedQuality] = useState<number | null>(null);
+  const [showShortcutHints, setShowShortcutHints] = useState(false);
+  const [activeContentTab, setActiveContentTab] = useState<'meaning' | 'usage' | 'immersion' | 'toeic'>('meaning');
+  const [pendingTranslation, setPendingTranslation] = useState<'evolution' | 'mindset' | 'sentences' | null>(null);
   const [shortcutFeedback, setShortcutFeedback] = useState<{
     message: string;
     tone: 'indigo' | 'purple' | 'amber' | 'sky' | 'emerald' | 'rose';
@@ -111,8 +114,24 @@ export function WordDetail({
   const [recentScope, setRecentScope] = useState<'mode' | 'path' | 'all'>('mode');
   const hasRecordedVisitRef = useRef<string | null>(null);
   const pronunciationRef = useRef<PronunciationPlayerHandle | null>(null);
+  const etymologyRef = useRef<EtymologySectionHandle | null>(null);
+  const mindsetRef = useRef<NativeMindsetHandle | null>(null);
+  const sentencesRef = useRef<SentenceExamplesHandle | null>(null);
   const rateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (pendingTranslation === 'evolution' && activeContentTab === 'meaning' && etymologyRef.current) {
+      etymologyRef.current.toggleVietnameseTranslation();
+      setPendingTranslation(null);
+    } else if (pendingTranslation === 'mindset' && activeContentTab === 'meaning' && mindsetRef.current) {
+      mindsetRef.current.toggleTranslations();
+      setPendingTranslation(null);
+    } else if (pendingTranslation === 'sentences' && activeContentTab === 'usage' && sentencesRef.current) {
+      sentencesRef.current.toggleVisibleTranslations();
+      setPendingTranslation(null);
+    }
+  }, [activeContentTab, pendingTranslation]);
 
   const preferredDict: DictionaryProvider =
     progress?.preferences?.preferredDictionary || 'cambridge';
@@ -390,7 +409,8 @@ export function WordDetail({
   }, [word.id, buildWordUrl, showShortcutFeedback]);
 
   // Keyboard shortcuts:
-  // P -> Pronounce, M -> Mind Map, C/O/D -> Dictionaries, 1-4 -> SRS Rating,
+  // P -> Pronounce, Y -> Vietnamese translation, M -> Mind Map, C/O/D -> Dictionaries,
+  // N/V/I/T -> content tabs, 1-4 -> SRS Rating,
   // ArrowLeft/ArrowRight -> Prev/Next word, Escape -> Back
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -442,6 +462,33 @@ export function WordDetail({
           pronunciationRef.current?.play();
           showShortcutFeedback(`🔊 Phát âm: ${word.word}`, 'indigo');
           break;
+        case 'translate_vi':
+          if (etymologyRef.current) {
+            etymologyRef.current.toggleVietnameseTranslation();
+          } else {
+            setPendingTranslation('evolution');
+            setActiveContentTab('meaning');
+          }
+          showShortcutFeedback('🇻🇳 Dịch How The Word Evolved', 'emerald');
+          break;
+        case 'translate_mindset':
+          if (mindsetRef.current) {
+            mindsetRef.current.toggleTranslations();
+          } else {
+            setPendingTranslation('mindset');
+            setActiveContentTab('meaning');
+          }
+          showShortcutFeedback('🇻🇳 Dịch Native Speaker Mindset', 'emerald');
+          break;
+        case 'translate_sentences':
+          if (sentencesRef.current) {
+            sentencesRef.current.toggleVisibleTranslations();
+          } else {
+            setPendingTranslation('sentences');
+            setActiveContentTab('usage');
+          }
+          showShortcutFeedback('🇻🇳 Dịch các câu ví dụ', 'emerald');
+          break;
         case 'mind_map':
           openMindMapInNewTab();
           break;
@@ -456,6 +503,10 @@ export function WordDetail({
           break;
         case 'srs_rate':
           handleRate(action.quality, true);
+          break;
+        case 'content_tab':
+          setActiveContentTab(action.tab);
+          showShortcutFeedback(`Đã chuyển tab: ${action.label}`, 'indigo');
           break;
       }
     };
@@ -897,79 +948,83 @@ export function WordDetail({
         </div>
       </header>
 
-      {/* Keyboard Shortcuts Quick Strip */}
-      <div className="hidden sm:flex items-center justify-between gap-3 flex-wrap px-4 py-2.5 rounded-2xl bg-slate-900/70 border border-slate-800/80 text-[11px] text-slate-400">
-        <div className="flex items-center gap-1.5 text-slate-300 font-semibold shrink-0">
-          <Keyboard className="w-3.5 h-3.5 text-indigo-400" />
-          <span>Phím tắt nhanh:</span>
-        </div>
-        <div className="flex items-center gap-x-3.5 gap-y-1.5 flex-wrap">
-          {WORD_DETAIL_SHORTCUT_HINTS.map((hint) => (
-            <span key={hint.label} className="inline-flex items-center gap-1">
-              {hint.keys.map((k) => (
-                <kbd
-                  key={k}
-                  className="inline-flex items-center justify-center min-w-5 h-5 px-1.5 text-[10px] font-mono font-semibold rounded bg-slate-950 text-slate-200 border border-slate-700/80"
-                >
-                  {k}
-                </kbd>
-              ))}
-              <span>{hint.label}</span>
-            </span>
+      {/* Word content tabs */}
+      <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-2">
+        <div
+          role="tablist"
+          aria-label="Nội dung từ vựng"
+          className="grid grid-cols-2 sm:grid-cols-4 gap-1.5"
+        >
+          {([
+            ['meaning', 'Nghĩa & phát âm'],
+            ['usage', 'Ví dụ & họ từ'],
+            ['immersion', 'Video'],
+            ['toeic', 'TOEIC & AI'],
+          ] as const).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              id={`word-tab-${id}`}
+              aria-selected={activeContentTab === id}
+              aria-controls={`word-panel-${id}`}
+              onClick={() => setActiveContentTab(id)}
+              className={`rounded-xl px-3 py-2.5 text-xs sm:text-sm font-semibold transition-colors ${
+                activeContentTab === id
+                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-900/30'
+                  : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+              }`}
+            >
+              {label}
+            </button>
           ))}
         </div>
+      </section>
+
+      <div
+        role="tabpanel"
+        id={`word-panel-${activeContentTab}`}
+        aria-labelledby={`word-tab-${activeContentTab}`}
+        className="space-y-8"
+      >
+      {activeContentTab === 'meaning' && <>
+        <PronunciationPlayer
+          ref={pronunciationRef}
+          word={word.word}
+          ipa={word.pronunciation.ipa}
+          syllables={word.pronunciation.syllableBreakdown}
+          stressPattern={word.pronunciation.stressPattern}
+          commonMistakes={word.pronunciation.commonMistakes}
+          audioUrl={word.pronunciation.audioUrl}
+          showShortcut
+        />
+        <EtymologySection ref={etymologyRef} etymology={word.etymology} wordId={word.id} returnTo={buildWordUrl(word.id)} />
+        <NativeMindset ref={mindsetRef} nativeMindset={word.nativeMindset} deepMeaning={word.deepMeaning} />
+      </>}
+      {activeContentTab === 'usage' && <>
+        <VisualAssociation visual={word.visual} word={word.word} wordId={word.id} />
+        <SentenceExamples ref={sentencesRef} examples={word.examples} word={word.word} />
+        <WordFamilySection
+          wordFamily={word.wordFamily}
+          synonyms={word.synonyms}
+          antonyms={word.antonyms}
+          currentWord={word.word}
+          wordId={word.id}
+          returnTo={buildWordUrl(word.id)}
+        />
+      </>}
+      {activeContentTab === 'toeic' && <>
+        <ToeicTipsSection
+          toeicContext={word.toeicContext}
+          frequency={word.toeicFrequency}
+          dailyFrequencyScore={getDailyCommunicationScore(word)}
+        />
+        <AiTutorSection word={word} />
+      </>}
+      {activeContentTab === 'immersion' && (
+        <VideoSection key={word.id} video={word.video} word={word.word} category={word.category} />
+      )}
       </div>
-
-      {/* 1. Pronunciation Player */}
-      <PronunciationPlayer
-        ref={pronunciationRef}
-        word={word.word}
-        ipa={word.pronunciation.ipa}
-        syllables={word.pronunciation.syllableBreakdown}
-        stressPattern={word.pronunciation.stressPattern}
-        commonMistakes={word.pronunciation.commonMistakes}
-        audioUrl={word.pronunciation.audioUrl}
-        showShortcut
-      />
-
-      {/* 2. Etymology & Origins */}
-      <EtymologySection
-        etymology={word.etymology}
-        wordId={word.id}
-        returnTo={buildWordUrl(word.id)}
-      />
-
-      {/* 3. Native Speaker Mindset & Perception */}
-      <NativeMindset nativeMindset={word.nativeMindset} deepMeaning={word.deepMeaning} />
-
-      {/* 4. Visual Anchor */}
-      <VisualAssociation visual={word.visual} word={word.word} wordId={word.id} />
-
-      {/* 5. Real-World Sentences */}
-      <SentenceExamples examples={word.examples} word={word.word} />
-
-      {/* 6. Word Family & Forms (Part 5) */}
-      <WordFamilySection
-        wordFamily={word.wordFamily}
-        synonyms={word.synonyms}
-        antonyms={word.antonyms}
-        currentWord={word.word}
-        wordId={word.id}
-        returnTo={buildWordUrl(word.id)}
-      />
-
-      {/* 7. TOEIC Intelligence Tips */}
-      <ToeicTipsSection
-        toeicContext={word.toeicContext}
-        frequency={word.toeicFrequency}
-        dailyFrequencyScore={getDailyCommunicationScore(word)}
-      />
-
-      {/* 8. AI Tutor Interactive Assistant (Hybrid Gemini + Cloudflare) */}
-      <AiTutorSection word={word} />
-
-      {/* 9. Video & Multimedia Immersion */}
-      <VideoSection key={word.id} video={word.video} word={word.word} category={word.category} />
 
       {/* SRS Recall Self-Check Bar */}
       <section className="rounded-2xl bg-slate-900 border border-slate-800 p-6 space-y-4">
@@ -1121,6 +1176,37 @@ export function WordDetail({
           )}
         </div>
       </footer>
+
+      {/* Keyboard Shortcuts Help */}
+      <section className="rounded-2xl bg-slate-900/70 border border-slate-800/80 text-[11px] text-slate-400">
+        <button
+          type="button"
+          aria-expanded={showShortcutHints}
+          aria-controls="word-shortcut-hints"
+          onClick={() => setShowShortcutHints((visible) => !visible)}
+          className="flex w-full items-center gap-2 px-4 py-2.5 text-left font-semibold text-slate-300 hover:text-white transition-colors"
+        >
+          <Keyboard className="w-3.5 h-3.5 text-indigo-400" />
+          <span>{showShortcutHints ? 'Ẩn hướng dẫn phím tắt' : 'Hiện hướng dẫn phím tắt'}</span>
+        </button>
+        {showShortcutHints && (
+          <div id="word-shortcut-hints" className="flex items-center gap-x-3.5 gap-y-2 flex-wrap px-4 pb-3">
+            {WORD_DETAIL_SHORTCUT_HINTS.map((hint) => (
+              <span key={hint.label} className="inline-flex items-center gap-1">
+                {hint.keys.map((k) => (
+                  <kbd
+                    key={k}
+                    className="inline-flex items-center justify-center min-w-5 h-5 px-1.5 text-[10px] font-mono font-semibold rounded bg-slate-950 text-slate-200 border border-slate-700/80"
+                  >
+                    {k}
+                  </kbd>
+                ))}
+                <span>{hint.label}</span>
+              </span>
+            ))}
+          </div>
+        )}
+      </section>
 
       {/* Keyboard Shortcut Toast Feedback */}
       {shortcutFeedback && (

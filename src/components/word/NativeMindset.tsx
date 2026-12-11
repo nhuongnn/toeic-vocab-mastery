@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { forwardRef, useCallback, useImperativeHandle, useState } from 'react';
 import { Brain, Eye, CheckCircle2, XCircle, Globe2, Languages, Loader2, RefreshCw } from 'lucide-react';
 import { VocabularyWord } from '@/types/vocabulary';
 import { useTranslate } from '@/hooks/useTranslate';
@@ -10,14 +10,19 @@ interface NativeMindsetProps {
   deepMeaning: VocabularyWord['deepMeaning'];
 }
 
-export function NativeMindset({ nativeMindset, deepMeaning }: NativeMindsetProps) {
+export interface NativeMindsetHandle {
+  toggleTranslations: () => void;
+}
+
+export const NativeMindset = forwardRef<NativeMindsetHandle, NativeMindsetProps>(
+  function NativeMindset({ nativeMindset, deepMeaning }, ref) {
   const [showTranslations, setShowTranslations] = useState(false);
   const [loading, setLoading] = useState(false);
   const [hasError, setHasError] = useState(false);
   const [translations, setTranslations] = useState<Record<string, string>>({});
   const { translate } = useTranslate();
 
-  const runTranslateAll = async (skipCache = false) => {
+  const runTranslateAll = useCallback(async (skipCache = false) => {
     setLoading(true);
     setHasError(false);
     const textsToTranslate = {
@@ -50,9 +55,9 @@ export function NativeMindset({ nativeMindset, deepMeaning }: NativeMindsetProps
     setTranslations((prev) => ({ ...prev, ...results }));
     setHasError(failedCount > 0);
     setLoading(false);
-  };
+  }, [deepMeaning, nativeMindset, translate]);
 
-  const toggleAllTranslations = async () => {
+  const toggleAllTranslations = useCallback(async () => {
     if (showTranslations) {
       setShowTranslations(false);
       return;
@@ -64,7 +69,13 @@ export function NativeMindset({ nativeMindset, deepMeaning }: NativeMindsetProps
     if (Object.keys(translations).length > 0 && !hasError) return;
 
     await runTranslateAll(false);
-  };
+  }, [hasError, runTranslateAll, showTranslations, translations]);
+
+  useImperativeHandle(
+    ref,
+    () => ({ toggleTranslations: toggleAllTranslations }),
+    [toggleAllTranslations]
+  );
 
   return (
     <div className="rounded-2xl bg-gradient-to-br from-slate-900/90 to-slate-900/40 border border-slate-800 p-6 space-y-6">
@@ -113,6 +124,9 @@ export function NativeMindset({ nativeMindset, deepMeaning }: NativeMindsetProps
                 <span>{showTranslations ? 'Ẩn dịch tiếng Việt' : '🇻🇳 Dịch tiếng Việt'}</span>
               </>
             )}
+            <kbd className="ml-0.5 rounded border border-purple-500/40 bg-slate-950/60 px-1 py-0.5 text-[9px] text-purple-200">
+              X
+            </kbd>
           </button>
         </div>
       </div>
@@ -243,4 +257,5 @@ export function NativeMindset({ nativeMindset, deepMeaning }: NativeMindsetProps
       )}
     </div>
   );
-}
+  }
+);

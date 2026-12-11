@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { forwardRef, useCallback, useImperativeHandle, useState } from 'react';
 import { Briefcase, MessageSquare, Coffee, Bookmark, Volume2, Languages, Loader2, RefreshCw } from 'lucide-react';
 import { VocabularyWord } from '@/types/vocabulary';
 import { useSpeech } from '@/hooks/useSpeech';
@@ -11,7 +11,12 @@ interface SentenceExamplesProps {
   word: string;
 }
 
-export function SentenceExamples({ examples, word }: SentenceExamplesProps) {
+export interface SentenceExamplesHandle {
+  toggleVisibleTranslations: () => void;
+}
+
+export const SentenceExamples = forwardRef<SentenceExamplesHandle, SentenceExamplesProps>(
+  function SentenceExamples({ examples, word }, ref) {
   const [activeTab, setActiveTab] = useState<'business' | 'daily' | 'conversation'>('business');
   const [translations, setTranslations] = useState<Record<string, string>>({});
   const [translationErrors, setTranslationErrors] = useState<Record<string, boolean>>({});
@@ -79,13 +84,46 @@ export function SentenceExamples({ examples, word }: SentenceExamplesProps) {
     await runTranslate(sentence, false);
   };
 
+  const toggleVisibleTranslations = useCallback(() => {
+    const visibleSentences = examples[activeTab];
+    if (visibleSentences.length === 0) return;
+
+    const allTranslated = visibleSentences.every(
+      (sentence) => Boolean(translations[sentence]) && translations[sentence] !== 'loading' && !translationErrors[sentence]
+    );
+
+    if (allTranslated) {
+      const visibleSet = new Set(visibleSentences);
+      setTranslations((current) =>
+        Object.fromEntries(Object.entries(current).filter(([sentence]) => !visibleSet.has(sentence)))
+      );
+      setTranslationErrors((current) =>
+        Object.fromEntries(Object.entries(current).filter(([sentence]) => !visibleSet.has(sentence)))
+      );
+      return;
+    }
+
+    visibleSentences.forEach((sentence) => {
+      if (!translations[sentence] || translationErrors[sentence]) {
+        void runTranslate(sentence, false);
+      }
+    });
+  }, [activeTab, examples, runTranslate, translationErrors, translations]);
+
+  useImperativeHandle(ref, () => ({ toggleVisibleTranslations }), [toggleVisibleTranslations]);
+
   return (
     <div className="rounded-2xl bg-gradient-to-br from-slate-900/90 to-slate-900/40 border border-slate-800 p-6 space-y-6">
       {/* Header and Tabs */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <h3 className="text-base font-bold uppercase tracking-wider text-slate-200">
-          Native Real-World Sentences
-        </h3>
+        <div className="flex items-center gap-2">
+          <h3 className="text-base font-bold uppercase tracking-wider text-slate-200">
+            Native Real-World Sentences
+          </h3>
+          <kbd className="rounded border border-indigo-500/40 bg-slate-950/70 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-indigo-200">
+            R
+          </kbd>
+        </div>
 
         {/* Tab Buttons */}
         <div className="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 self-start sm:self-auto">
@@ -239,4 +277,5 @@ export function SentenceExamples({ examples, word }: SentenceExamplesProps) {
       )}
     </div>
   );
-}
+  }
+);

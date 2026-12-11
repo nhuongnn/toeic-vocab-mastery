@@ -113,12 +113,34 @@ export function WordDetail({
   const [showRecentDrawer, setShowRecentDrawer] = useState(false);
   const [recentScope, setRecentScope] = useState<'mode' | 'path' | 'all'>('mode');
   const hasRecordedVisitRef = useRef<string | null>(null);
+  const contentPanelRef = useRef<HTMLDivElement | null>(null);
+  const scrollToContentAfterTabChangeRef = useRef(false);
   const pronunciationRef = useRef<PronunciationPlayerHandle | null>(null);
   const etymologyRef = useRef<EtymologySectionHandle | null>(null);
   const mindsetRef = useRef<NativeMindsetHandle | null>(null);
   const sentencesRef = useRef<SentenceExamplesHandle | null>(null);
   const rateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const selectContentTabFromShortcut = useCallback(
+    (tab: typeof activeContentTab) => {
+      scrollToContentAfterTabChangeRef.current = true;
+      if (activeContentTab === tab) {
+        requestAnimationFrame(() =>
+          contentPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        );
+        scrollToContentAfterTabChangeRef.current = false;
+      }
+      setActiveContentTab(tab);
+    },
+    [activeContentTab]
+  );
+
+  useEffect(() => {
+    if (!scrollToContentAfterTabChangeRef.current) return;
+    scrollToContentAfterTabChangeRef.current = false;
+    contentPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [activeContentTab]);
 
   useEffect(() => {
     if (pendingTranslation === 'evolution' && activeContentTab === 'meaning' && etymologyRef.current) {
@@ -467,7 +489,7 @@ export function WordDetail({
             etymologyRef.current.toggleVietnameseTranslation();
           } else {
             setPendingTranslation('evolution');
-            setActiveContentTab('meaning');
+            selectContentTabFromShortcut('meaning');
           }
           showShortcutFeedback('🇻🇳 Dịch How The Word Evolved', 'emerald');
           break;
@@ -476,7 +498,7 @@ export function WordDetail({
             mindsetRef.current.toggleTranslations();
           } else {
             setPendingTranslation('mindset');
-            setActiveContentTab('meaning');
+            selectContentTabFromShortcut('meaning');
           }
           showShortcutFeedback('🇻🇳 Dịch Native Speaker Mindset', 'emerald');
           break;
@@ -485,7 +507,7 @@ export function WordDetail({
             sentencesRef.current.toggleVisibleTranslations();
           } else {
             setPendingTranslation('sentences');
-            setActiveContentTab('usage');
+            selectContentTabFromShortcut('usage');
           }
           showShortcutFeedback('🇻🇳 Dịch các câu ví dụ', 'emerald');
           break;
@@ -505,7 +527,7 @@ export function WordDetail({
           handleRate(action.quality, true);
           break;
         case 'content_tab':
-          setActiveContentTab(action.tab);
+          selectContentTabFromShortcut(action.tab);
           showShortcutFeedback(`Đã chuyển tab: ${action.label}`, 'indigo');
           break;
       }
@@ -523,6 +545,7 @@ export function WordDetail({
     word.id,
     word.word,
     preferredDict,
+    selectContentTabFromShortcut,
     openExternalDictionary,
     openMindMapInNewTab,
     handleRate,
@@ -982,10 +1005,11 @@ export function WordDetail({
       </section>
 
       <div
+        ref={contentPanelRef}
         role="tabpanel"
         id={`word-panel-${activeContentTab}`}
         aria-labelledby={`word-tab-${activeContentTab}`}
-        className="space-y-8"
+        className="space-y-8 scroll-mt-24"
       >
       {activeContentTab === 'meaning' && <>
         <PronunciationPlayer

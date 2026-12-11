@@ -383,6 +383,12 @@ export function WordDetail({
     [word.word, showShortcutFeedback]
   );
 
+  const openMindMapInNewTab = useCallback(() => {
+    const url = getWordMindMapUrl(word.id, buildWordUrl(word.id));
+    window.open(url, '_blank', 'noopener,noreferrer');
+    showShortcutFeedback('🧠 Đang mở Vocabulary Mind Map...', 'purple');
+  }, [word.id, buildWordUrl, showShortcutFeedback]);
+
   // Keyboard shortcuts:
   // P -> Pronounce, M -> Mind Map, C/O/D -> Dictionaries, 1-4 -> SRS Rating,
   // ArrowLeft/ArrowRight -> Prev/Next word, Escape -> Back
@@ -437,8 +443,7 @@ export function WordDetail({
           showShortcutFeedback(`🔊 Phát âm: ${word.word}`, 'indigo');
           break;
         case 'mind_map':
-          showShortcutFeedback('🧠 Đang mở Vocabulary Mind Map...', 'purple');
-          router.push(getWordMindMapUrl(word.id, buildWordUrl(word.id)));
+          openMindMapInNewTab();
           break;
         case 'dict_cambridge':
           openExternalDictionary('cambridge');
@@ -468,6 +473,7 @@ export function WordDetail({
     word.word,
     preferredDict,
     openExternalDictionary,
+    openMindMapInNewTab,
     handleRate,
     showShortcutFeedback,
   ]);

@@ -270,8 +270,13 @@ export function ChatBubble() {
     return () => clearTimeout(timer);
   }, [errorToast, clearErrorToast]);
 
-  // Chỉ hiển thị khi người dùng đã đăng nhập
-  if (!user) {
+  useEffect(() => {
+    if (!settings.enabled) closeBubble();
+  }, [settings.enabled, closeBubble]);
+
+  // Chỉ hiển thị bong bóng khi đã đăng nhập và tính năng Chat Bubble được bật.
+  // Cài đặt này không điều khiển giao diện AI tutor.
+  if (!user || !settings.enabled) {
     return null;
   }
 

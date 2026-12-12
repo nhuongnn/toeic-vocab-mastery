@@ -14,7 +14,7 @@ export type WordDetailShortcutAction =
   | { type: 'content_tab'; tab: 'meaning' | 'usage' | 'immersion' | 'toeic'; label: string }
   | { type: 'play_youglish' }
   | { type: 'replay_video' }
-  | { type: 'pause_video' }
+  | { type: 'toggle_video_playback' }
   | { type: 'previous_video' }
   | { type: 'next_video' }
   | { type: 'fullscreen_video' }
@@ -96,7 +96,7 @@ export const WORD_DETAIL_SHORTCUT_HINTS: readonly WordDetailShortcutHint[] = [
   { keys: ['I'], label: 'Video' },
   { keys: ['G'], label: 'Phát video YouGlish' },
   { keys: ['L'], label: 'Phát lại video' },
-  { keys: ['K'], label: 'Tạm dừng video YouGlish' },
+  { keys: ['K'], label: 'Phát / tạm dừng video YouGlish' },
   { keys: ['[', ']'], label: 'Video trước / sau' },
   { keys: ['F'], label: 'Toàn màn hình video' },
   { keys: ['T'], label: 'TOEIC & AI' },
@@ -173,7 +173,7 @@ export function resolveWordDetailShortcut(
     case 'l':
       return { type: 'replay_video' };
     case 'k':
-      return { type: 'pause_video' };
+      return { type: 'toggle_video_playback' };
     case '[':
       return { type: 'previous_video' };
     case ']':

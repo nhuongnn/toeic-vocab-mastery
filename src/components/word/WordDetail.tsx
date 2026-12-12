@@ -560,10 +560,10 @@ export function WordDetail({
           }
           showShortcutFeedback('↻ Phát lại video', 'rose');
           break;
-        case 'pause_video':
-          if (videoRef.current) videoRef.current.pause();
+        case 'toggle_video_playback':
+          if (videoRef.current) videoRef.current.togglePlayback();
           else selectContentTabFromShortcut('immersion');
-          showShortcutFeedback('⏸ Tạm dừng video YouGlish', 'rose');
+          showShortcutFeedback('⏯ Phát / tạm dừng video YouGlish', 'rose');
           break;
         case 'previous_video':
           if (videoRef.current) videoRef.current.previous();

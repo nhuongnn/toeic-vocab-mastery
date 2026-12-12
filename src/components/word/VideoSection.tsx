@@ -10,7 +10,7 @@ import { getCambridgeUrl, getOxfordUrl } from '@/lib/dictionary';
 export interface VideoSectionHandle {
   playYouGlish: () => void;
   replay: () => void;
-  pause: () => void;
+  togglePlayback: () => void;
   previous: () => void;
   next: () => void;
   fullscreen: () => void;
@@ -31,6 +31,7 @@ type AccentType = 'all' | 'us' | 'uk' | 'aus';
 interface YouGlishWidget {
   fetch: (query: string, lang: string, accent?: string) => void;
   replay: () => void;
+  play: () => void;
   pause: () => void;
   next: () => void;
   previous: () => void;
@@ -39,7 +40,7 @@ interface YouGlishWidget {
 
 declare global {
   interface Window {
-    YG?: { Widget: new (container: HTMLElement, options: { width: number; height: number; components: number }) => YouGlishWidget };
+    YG?: { Widget: new (container: HTMLElement, options: { width: number; height: number; components: number; events: { onPlayerStateChange: (event: { state: number }) => void } }) => YouGlishWidget };
     onYouglishAPIReady?: () => void;
   }
 }
@@ -50,6 +51,7 @@ export const VideoSection = forwardRef<VideoSectionHandle, VideoSectionProps>(fu
 ) {
   const pathname = usePathname();
   const [isPlaying, setIsPlaying] = useState(false);
+  const [isYouGlishPaused, setIsYouGlishPaused] = useState(false);
   const [accent, setAccent] = useState<AccentType>('all');
   const [activeTab, setActiveTab] = useState<'immersion' | 'custom'>('immersion');
   const [customUrl, setCustomUrl] = useState('');
@@ -167,13 +169,11 @@ export const VideoSection = forwardRef<VideoSectionHandle, VideoSectionProps>(fu
     setIframeKey((prev) => prev + 1);
   }, [activeTab]);
 
-  const pauseVideo = useCallback(() => {
-    if (activeTab === 'immersion') youGlishWidgetRef.current?.pause();
-    else iframeRef.current?.contentWindow?.postMessage(
-      JSON.stringify({ event: 'command', func: 'pauseVideo', args: [] }),
-      '*'
-    );
-  }, [activeTab]);
+  const toggleYouGlishPlayback = useCallback(() => {
+    if (activeTab !== 'immersion' || !youGlishWidgetRef.current) return;
+    if (isYouGlishPaused) youGlishWidgetRef.current.play();
+    else youGlishWidgetRef.current.pause();
+  }, [activeTab, isYouGlishPaused]);
 
   const moveYouGlishTrack = useCallback((direction: 'next' | 'previous') => {
     if (activeTab !== 'immersion') setActiveTab('immersion');
@@ -198,6 +198,9 @@ export const VideoSection = forwardRef<VideoSectionHandle, VideoSectionProps>(fu
         width: Math.max(container.clientWidth, 320),
         height: Math.max(container.clientHeight, 560),
         components: 9,
+        events: {
+          onPlayerStateChange: (event) => setIsYouGlishPaused(event.state === 2),
+        },
       });
       youGlishWidgetRef.current = widget;
       widget.fetch(cleanWord, 'english', accent === 'all' ? undefined : accent);
@@ -227,12 +230,12 @@ export const VideoSection = forwardRef<VideoSectionHandle, VideoSectionProps>(fu
     () => ({
       playYouGlish,
       replay: replayVideo,
-      pause: pauseVideo,
+      togglePlayback: toggleYouGlishPlayback,
       previous: () => moveYouGlishTrack('previous'),
       next: () => moveYouGlishTrack('next'),
       fullscreen: enterFullscreen,
     }),
-    [playYouGlish, replayVideo, pauseVideo, moveYouGlishTrack, enterFullscreen]
+    [playYouGlish, replayVideo, toggleYouGlishPlayback, moveYouGlishTrack, enterFullscreen]
   );
 
   const handleCustomSubmit = (e: React.FormEvent) => {
@@ -317,7 +320,7 @@ export const VideoSection = forwardRef<VideoSectionHandle, VideoSectionProps>(fu
                 {' '}
                 · Phím <kbd className="font-mono text-slate-300">G</kbd> phát YouGlish · Phím{' '}
                 <kbd className="font-mono text-slate-300">L</kbd> phát lại ·{' '}
-                <kbd className="font-mono text-slate-300">K</kbd> tạm dừng ·{' '}
+                <kbd className="font-mono text-slate-300">K</kbd> phát/tạm dừng ·{' '}
                 <kbd className="font-mono text-slate-300">[</kbd>/<kbd className="font-mono text-slate-300">]</kbd> video trước/sau ·{' '}
                 <kbd className="font-mono text-slate-300">F</kbd> toàn màn hình
               </span>

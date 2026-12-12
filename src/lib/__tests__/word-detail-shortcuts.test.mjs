@@ -99,8 +99,8 @@ describe('WordDetail Keyboard Shortcuts', () => {
       resolveWordDetailShortcut(createBaseInput({ key: 'L', code: 'KeyL' })),
       { type: 'replay_video' }
     );
-    assert.deepStrictEqual(resolveWordDetailShortcut(createBaseInput({ key: 'k', code: 'KeyK' })), { type: 'pause_video' });
-    assert.deepStrictEqual(resolveWordDetailShortcut(createBaseInput({ key: 'K', code: 'KeyK' })), { type: 'pause_video' });
+    assert.deepStrictEqual(resolveWordDetailShortcut(createBaseInput({ key: 'k', code: 'KeyK' })), { type: 'toggle_video_playback' });
+    assert.deepStrictEqual(resolveWordDetailShortcut(createBaseInput({ key: 'K', code: 'KeyK' })), { type: 'toggle_video_playback' });
     assert.deepStrictEqual(resolveWordDetailShortcut(createBaseInput({ key: '[' })), { type: 'previous_video' });
     assert.deepStrictEqual(resolveWordDetailShortcut(createBaseInput({ key: ']' })), { type: 'next_video' });
     assert.deepStrictEqual(resolveWordDetailShortcut(createBaseInput({ key: 'f', code: 'KeyF' })), { type: 'fullscreen_video' });
@@ -124,7 +124,7 @@ describe('WordDetail Keyboard Shortcuts', () => {
     );
     assert.ok(
       WORD_DETAIL_SHORTCUT_HINTS.some(
-        (hint) => hint.keys.includes('K') && hint.label.includes('Tạm dừng')
+        (hint) => hint.keys.includes('K') && hint.label.includes('Phát / tạm dừng')
       )
     );
   });

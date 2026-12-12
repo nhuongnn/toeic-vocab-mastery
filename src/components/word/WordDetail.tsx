@@ -21,6 +21,8 @@ import {
   CloudCheck,
   RefreshCw,
   Keyboard,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { VocabularyWord, WordLevel } from '@/types/vocabulary';
 import { VocabStudyLevelMode } from '@/types/progress';
@@ -104,7 +106,8 @@ export function WordDetail({
   const { openChat, isOpen: isChatOpen } = useChat();
   const [ratedQuality, setRatedQuality] = useState<number | null>(null);
   const [showShortcutHints, setShowShortcutHints] = useState(false);
-  const [activeContentTab, setActiveContentTab] = useState<'meaning' | 'usage' | 'immersion' | 'toeic'>('meaning');
+  const [showStudyModePanel, setShowStudyModePanel] = useState(false);
+  const [activeContentTab, setActiveContentTab] = useState<'meaning' | 'mindset' | 'usage' | 'immersion' | 'toeic'>('meaning');
   const [pendingTranslation, setPendingTranslation] = useState<'evolution' | 'mindset' | 'sentences' | null>(null);
   const [pendingVideoAction, setPendingVideoAction] = useState<'play' | 'replay' | 'previous' | 'next' | 'fullscreen' | null>(null);
   const [shortcutFeedback, setShortcutFeedback] = useState<{
@@ -148,7 +151,7 @@ export function WordDetail({
     if (pendingTranslation === 'evolution' && activeContentTab === 'meaning' && etymologyRef.current) {
       etymologyRef.current.toggleVietnameseTranslation();
       setPendingTranslation(null);
-    } else if (pendingTranslation === 'mindset' && activeContentTab === 'meaning' && mindsetRef.current) {
+    } else if (pendingTranslation === 'mindset' && activeContentTab === 'mindset' && mindsetRef.current) {
       mindsetRef.current.toggleTranslations();
       setPendingTranslation(null);
     } else if (pendingTranslation === 'sentences' && activeContentTab === 'usage' && sentencesRef.current) {
@@ -444,7 +447,7 @@ export function WordDetail({
 
   // Keyboard shortcuts:
   // P -> Pronounce, Y -> Vietnamese translation, M -> Mind Map, C/O/D -> Dictionaries,
-  // N/V/I/T -> content tabs, G/L/K -> play/replay/pause, [/]-> track, F -> fullscreen, 1-4 -> SRS Rating,
+  // N/T/V/I/A -> content tabs, G/L/K -> play/replay/pause, [/]-> track, F -> fullscreen, 1-4 -> SRS Rating,
   // ArrowLeft/ArrowRight -> Prev/Next word, Escape -> Back
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -517,7 +520,7 @@ export function WordDetail({
             mindsetRef.current.toggleTranslations();
           } else {
             setPendingTranslation('mindset');
-            selectContentTabFromShortcut('meaning');
+            selectContentTabFromShortcut('mindset');
           }
           showShortcutFeedback('🇻🇳 Dịch Native Speaker Mindset', 'emerald');
           break;
@@ -704,8 +707,339 @@ export function WordDetail({
         </div>
       </div>
 
+      {/* Hero Header */}
+      <header className="rounded-3xl bg-gradient-to-br from-indigo-950/60 via-slate-900/90 to-purple-950/40 border border-slate-800 p-8 relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
+
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 relative z-10">
+          <div>
+            <div className="flex items-center gap-2 mb-3 flex-wrap">
+              <span className="px-3 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                {word.category.replace('-', ' ')}
+              </span>
+              <span
+                className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                  LEVEL_CONFIG[word.level]?.badgeClass || 'bg-slate-800 text-slate-400'
+                }`}
+                title={LEVEL_CONFIG[word.level]?.description}
+              >
+                {LEVEL_CONFIG[word.level]?.label || word.level}
+              </span>
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-500/10 border border-indigo-500/30 text-indigo-300">
+                <TrendingUp className="w-3 h-3 text-indigo-400" />
+                <span>TOEIC: {getWordPopularityScore(word)}/10</span>
+              </span>
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">
+                <MessageCircle className="w-3 h-3 text-emerald-400" />
+                <span>Daily: {getDailyCommunicationScore(word)}/10</span>
+              </span>
+              {currentCard && currentCard.repetitions > 0 && (
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
+                  <CheckCircle className="w-3 h-3" />
+                  <span>SRS Streak: {currentCard.repetitions}</span>
+                </span>
+              )}
+            </div>
+
+            <h1 className="text-4xl sm:text-6xl font-black text-white tracking-tight uppercase">
+              {word.word}
+            </h1>
+            <p className="text-slate-300 text-sm sm:text-base mt-2 max-w-2xl leading-relaxed">
+              {word.deepMeaning.coreConcept}
+            </p>
+
+            {/* Quick Dictionary & Mind Map lookup buttons */}
+            <div className="mt-4 flex flex-wrap items-center gap-2.5">
+              <span className="text-xs text-slate-400 font-medium">Tra cứu &amp; Khám phá:</span>
+              <DictionaryLinks word={word.word} variant="buttons" showShortcuts />
+              <Link
+                href={getWordMindMapUrl(word.id, buildWordUrl(word.id))}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 hover:border-purple-500/60 transition-all shadow-sm group"
+                title={`Mở Vocabulary Mind Map của "${word.word}" (Phím M)`}
+              >
+                <Brain className="w-3.5 h-3.5 text-purple-400 group-hover:scale-110 transition-transform" />
+                <span>Vocabulary Mind Map</span>
+                <kbd className="hidden sm:inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-semibold rounded bg-purple-950/70 text-purple-200 border border-purple-500/40">
+                  M
+                </kbd>
+              </Link>
+            </div>
+          </div>
+
+          {/* Quick parts of speech tag */}
+          <div className="flex flex-wrap gap-1.5 self-start md:self-end">
+            {word.partOfSpeech.map((pos) => (
+              <span
+                key={pos}
+                className="px-3 py-1 rounded-lg bg-slate-900/80 border border-slate-700/80 text-xs font-mono font-bold text-indigo-300"
+              >
+                {pos}
+              </span>
+            ))}
+          </div>
+        </div>
+      </header>
+
+      {/* Word content tabs */}
+      <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-2">
+        <div
+          role="tablist"
+          aria-label="Nội dung từ vựng"
+          className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5"
+        >
+          {([
+            ['meaning', 'Nghĩa & phát âm'],
+            ['mindset', 'Tư duy bản xứ'],
+            ['usage', 'Ví dụ & họ từ'],
+            ['immersion', 'Video'],
+            ['toeic', 'TOEIC & AI'],
+          ] as const).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              id={`word-tab-${id}`}
+              aria-selected={activeContentTab === id}
+              aria-controls={`word-panel-${id}`}
+              onClick={() => setActiveContentTab(id)}
+              className={`rounded-xl px-3 py-2.5 text-xs sm:text-sm font-semibold transition-colors ${
+                activeContentTab === id
+                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-900/30'
+                  : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <div
+        ref={contentPanelRef}
+        role="tabpanel"
+        id={`word-panel-${activeContentTab}`}
+        aria-labelledby={`word-tab-${activeContentTab}`}
+        className="space-y-8 scroll-mt-24"
+      >
+      {activeContentTab === 'meaning' && <>
+        <PronunciationPlayer
+          ref={pronunciationRef}
+          word={word.word}
+          ipa={word.pronunciation.ipa}
+          syllables={word.pronunciation.syllableBreakdown}
+          stressPattern={word.pronunciation.stressPattern}
+          commonMistakes={word.pronunciation.commonMistakes}
+          audioUrl={word.pronunciation.audioUrl}
+          showShortcut
+        />
+        <EtymologySection ref={etymologyRef} etymology={word.etymology} wordId={word.id} returnTo={buildWordUrl(word.id)} />
+      </>}
+      {activeContentTab === 'mindset' && (
+        <NativeMindset ref={mindsetRef} nativeMindset={word.nativeMindset} deepMeaning={word.deepMeaning} />
+      )}
+      {activeContentTab === 'usage' && <>
+        <VisualAssociation visual={word.visual} word={word.word} wordId={word.id} />
+        <SentenceExamples ref={sentencesRef} examples={word.examples} word={word.word} />
+        <WordFamilySection
+          wordFamily={word.wordFamily}
+          synonyms={word.synonyms}
+          antonyms={word.antonyms}
+          currentWord={word.word}
+          wordId={word.id}
+          returnTo={buildWordUrl(word.id)}
+        />
+      </>}
+      {activeContentTab === 'toeic' && <>
+        <ToeicTipsSection
+          toeicContext={word.toeicContext}
+          frequency={word.toeicFrequency}
+          dailyFrequencyScore={getDailyCommunicationScore(word)}
+        />
+        <AiTutorSection word={word} />
+      </>}
+      {activeContentTab === 'immersion' && (
+        <VideoSection
+          ref={videoRef}
+          key={word.id}
+          video={word.video}
+          word={word.word}
+          category={word.category}
+        />
+      )}
+      </div>
+
+      {/* SRS Recall Self-Check Bar */}
+      <section className="rounded-2xl bg-slate-900 border border-slate-800 p-6 space-y-4">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2 text-indigo-400">
+            <Zap className="w-5 h-5" />
+            <h3 className="text-sm font-bold uppercase tracking-wider text-slate-100">
+              Spaced Repetition Memory Rating
+            </h3>
+            <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-mono text-slate-400 bg-slate-950/80 border border-slate-800 px-2 py-0.5 rounded-md">
+              Phím 1 - 4
+            </span>
+          </div>
+          {ratedQuality !== null && (
+            <span className="text-xs text-emerald-400 font-semibold animate-pulse">
+              ✓ Review logged in SRS engine!
+            </span>
+          )}
+        </div>
+        <p className="text-xs text-slate-400">
+          How confident are you using this word naturally? Rate your active recall to schedule the next optimal review interval:
+        </p>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {SRS_RATING_OPTIONS.map((option) => {
+            const isSelected = ratedQuality === option.quality;
+            const toneStyles = {
+              rose: isSelected
+                ? 'border-rose-400 bg-rose-950/40 text-rose-200 ring-2 ring-rose-500/40 scale-[1.02]'
+                : 'border-rose-500/30 hover:border-rose-500 hover:bg-rose-950/20 text-rose-300',
+              amber: isSelected
+                ? 'border-amber-400 bg-amber-950/40 text-amber-200 ring-2 ring-amber-500/40 scale-[1.02]'
+                : 'border-amber-500/30 hover:border-amber-500 hover:bg-amber-950/20 text-amber-300',
+              indigo: isSelected
+                ? 'border-indigo-400 bg-indigo-950/40 text-indigo-200 ring-2 ring-indigo-500/40 scale-[1.02]'
+                : 'border-indigo-500/30 hover:border-indigo-500 hover:bg-indigo-950/20 text-indigo-300',
+              emerald: isSelected
+                ? 'border-emerald-400 bg-emerald-950/40 text-emerald-200 ring-2 ring-emerald-500/40 scale-[1.02]'
+                : 'border-emerald-500/30 hover:border-emerald-500 hover:bg-emerald-950/20 text-emerald-300',
+            }[option.tone];
+
+            const kbdStyles = {
+              rose: 'bg-rose-950/70 text-rose-200 border-rose-500/40',
+              amber: 'bg-amber-950/70 text-amber-200 border-amber-500/40',
+              indigo: 'bg-indigo-950/70 text-indigo-200 border-indigo-500/40',
+              emerald: 'bg-emerald-950/70 text-emerald-200 border-emerald-500/40',
+            }[option.tone];
+
+            return (
+              <button
+                key={option.quality}
+                type="button"
+                onClick={() => handleRate(option.quality)}
+                title={`${option.label} — ${option.description} (Phím ${option.shortcutKey})`}
+                className={`relative p-3 rounded-xl bg-slate-950 border text-xs font-semibold transition-all text-center cursor-pointer ${toneStyles}`}
+              >
+                <kbd
+                  className={`hidden sm:inline-flex items-center justify-center min-w-5 h-5 px-1 text-[10px] font-mono font-bold rounded border absolute top-2 right-2 ${kbdStyles}`}
+                >
+                  {option.shortcutKey}
+                </kbd>
+                <div className="text-sm font-bold block mb-0.5">{option.label}</div>
+                <div className="text-[10px] text-slate-400">{option.description}</div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Prev / Next Footer Controls */}
+      <footer className="pt-6 border-t border-slate-800 space-y-4">
+        <div className="flex items-center justify-between text-xs text-slate-400">
+          <div className="flex items-center gap-2">
+            <Target className="w-4 h-4 text-indigo-400" />
+            <span>
+              {activePhase ? 'Đang học theo lộ trình: ' : 'Cấp độ đang học: '}
+              <strong className="text-white">
+                {activePhase
+                  ? activePhase.title
+                  : selectedLevel === 'all'
+                  ? 'Tất cả các từ'
+                  : LEVEL_CONFIG[selectedLevel as WordLevel]?.label}
+              </strong>
+            </span>
+          </div>
+          {currentRank && (
+            <span className="font-mono text-xs text-slate-400">
+              {currentRank} / {totalInLevel} ({Math.round((currentRank / totalInLevel) * 100)}%)
+            </span>
+          )}
+        </div>
+
+        {/* Progress Bar in Level */}
+        {currentRank && (
+          <div className="w-full bg-slate-950 rounded-full h-1.5 overflow-hidden border border-slate-800">
+            <div
+              className="h-full bg-gradient-to-r from-indigo-500 to-purple-500 transition-all duration-300"
+              style={{ width: `${Math.round((currentRank / totalInLevel) * 100)}%` }}
+            />
+          </div>
+        )}
+
+        <div className="flex items-center justify-between gap-4 pt-1">
+          {prevWord ? (
+            <Link
+              href={buildWordUrl(prevWord.id)}
+              className="flex items-center gap-3 px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-slate-700 text-xs font-semibold text-slate-300 transition-all group"
+            >
+              <ArrowLeft className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform text-indigo-400" />
+              <div className="text-left">
+                <div className="text-[10px] text-slate-500 uppercase tracking-wider font-bold">
+                  Từ trước
+                </div>
+                <div className="font-bold text-white truncate max-w-[120px] sm:max-w-[200px]">
+                  {prevWord.word}
+                </div>
+              </div>
+            </Link>
+          ) : (
+            <div className="text-xs text-slate-500 italic px-2">Đầu danh sách cấp độ</div>
+          )}
+
+          {nextWord ? (
+            <Link
+              href={buildWordUrl(nextWord.id)}
+              className="flex items-center gap-3 px-5 py-2.5 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs font-bold transition-all shadow-md shadow-indigo-600/30 group"
+            >
+              <div className="text-right">
+                <div className="text-[10px] text-indigo-200 uppercase tracking-wider font-bold">
+                  Từ tiếp theo (
+                  {activePhase
+                    ? activePhase.title.split(':')[0]
+                    : selectedLevel !== 'all'
+                    ? LEVEL_CONFIG[selectedLevel as WordLevel]?.shortLabel
+                    : 'Tiếp theo'}
+                  )
+                </div>
+                <div className="font-bold truncate max-w-[120px] sm:max-w-[200px]">
+                  {nextWord.word}
+                </div>
+              </div>
+              <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+            </Link>
+          ) : (
+            <div className="text-xs text-emerald-400 font-semibold flex items-center gap-1.5 px-2">
+              <CheckCircle className="w-4 h-4" />
+              <span>Đã hoàn thành toàn bộ từ cấp độ {selectedLevel}!</span>
+            </div>
+          )}
+        </div>
+      </footer>
+
       {/* Learning Level Navigation & Path Banner */}
-      <section className="rounded-3xl bg-slate-900/90 border border-slate-800 p-4 sm:p-5 shadow-xl space-y-3.5">
+      <section className={`rounded-3xl bg-slate-900/90 border border-slate-800 shadow-xl ${showStudyModePanel ? 'p-4 sm:p-5 space-y-3.5' : 'px-3 py-2 shadow-md'}`}>
+        {!showStudyModePanel ? (
+          <button
+            type="button"
+            onClick={() => setShowStudyModePanel(true)}
+            aria-expanded="false"
+            className="flex w-full items-center justify-between gap-3 text-left"
+          >
+            <span className="flex items-center gap-3">
+              <span className="w-7 h-7 rounded-xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
+                <Compass className="w-4 h-4" />
+              </span>
+              <span className="text-xs font-bold text-white uppercase tracking-wider">Chế độ học từ</span>
+            </span>
+            <span className="flex items-center gap-1 text-[11px] font-semibold text-slate-400">
+              Mở <ChevronDown className="w-3.5 h-3.5" />
+            </span>
+          </button>
+        ) : (
+        <>
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3.5">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-indigo-400 shrink-0">
@@ -962,316 +1296,18 @@ export function WordDetail({
             </div>
           )}
         </div>
-      </section>
-
-      {/* Hero Header */}
-      <header className="rounded-3xl bg-gradient-to-br from-indigo-950/60 via-slate-900/90 to-purple-950/40 border border-slate-800 p-8 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
-
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 relative z-10">
-          <div>
-            <div className="flex items-center gap-2 mb-3 flex-wrap">
-              <span className="px-3 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-                {word.category.replace('-', ' ')}
-              </span>
-              <span
-                className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
-                  LEVEL_CONFIG[word.level]?.badgeClass || 'bg-slate-800 text-slate-400'
-                }`}
-                title={LEVEL_CONFIG[word.level]?.description}
-              >
-                {LEVEL_CONFIG[word.level]?.label || word.level}
-              </span>
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-500/10 border border-indigo-500/30 text-indigo-300">
-                <TrendingUp className="w-3 h-3 text-indigo-400" />
-                <span>TOEIC: {getWordPopularityScore(word)}/10</span>
-              </span>
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">
-                <MessageCircle className="w-3 h-3 text-emerald-400" />
-                <span>Daily: {getDailyCommunicationScore(word)}/10</span>
-              </span>
-              {currentCard && currentCard.repetitions > 0 && (
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
-                  <CheckCircle className="w-3 h-3" />
-                  <span>SRS Streak: {currentCard.repetitions}</span>
-                </span>
-              )}
-            </div>
-
-            <h1 className="text-4xl sm:text-6xl font-black text-white tracking-tight uppercase">
-              {word.word}
-            </h1>
-            <p className="text-slate-300 text-sm sm:text-base mt-2 max-w-2xl leading-relaxed">
-              {word.deepMeaning.coreConcept}
-            </p>
-
-            {/* Quick Dictionary & Mind Map lookup buttons */}
-            <div className="mt-4 flex flex-wrap items-center gap-2.5">
-              <span className="text-xs text-slate-400 font-medium">Tra cứu &amp; Khám phá:</span>
-              <DictionaryLinks word={word.word} variant="buttons" showShortcuts />
-              <Link
-                href={getWordMindMapUrl(word.id, buildWordUrl(word.id))}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 hover:border-purple-500/60 transition-all shadow-sm group"
-                title={`Mở Vocabulary Mind Map của "${word.word}" (Phím M)`}
-              >
-                <Brain className="w-3.5 h-3.5 text-purple-400 group-hover:scale-110 transition-transform" />
-                <span>Vocabulary Mind Map</span>
-                <kbd className="hidden sm:inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-semibold rounded bg-purple-950/70 text-purple-200 border border-purple-500/40">
-                  M
-                </kbd>
-              </Link>
-            </div>
-          </div>
-
-          {/* Quick parts of speech tag */}
-          <div className="flex flex-wrap gap-1.5 self-start md:self-end">
-            {word.partOfSpeech.map((pos) => (
-              <span
-                key={pos}
-                className="px-3 py-1 rounded-lg bg-slate-900/80 border border-slate-700/80 text-xs font-mono font-bold text-indigo-300"
-              >
-                {pos}
-              </span>
-            ))}
-          </div>
-        </div>
-      </header>
-
-      {/* Word content tabs */}
-      <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-2">
-        <div
-          role="tablist"
-          aria-label="Nội dung từ vựng"
-          className="grid grid-cols-2 sm:grid-cols-4 gap-1.5"
+        <button
+          type="button"
+          onClick={() => setShowStudyModePanel(false)}
+          aria-expanded="true"
+          aria-label="Thu gọn chế độ học từ"
+          className="flex w-full items-center justify-end gap-1 text-[11px] font-semibold text-slate-400 hover:text-slate-200"
         >
-          {([
-            ['meaning', 'Nghĩa & phát âm'],
-            ['usage', 'Ví dụ & họ từ'],
-            ['immersion', 'Video'],
-            ['toeic', 'TOEIC & AI'],
-          ] as const).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              id={`word-tab-${id}`}
-              aria-selected={activeContentTab === id}
-              aria-controls={`word-panel-${id}`}
-              onClick={() => setActiveContentTab(id)}
-              className={`rounded-xl px-3 py-2.5 text-xs sm:text-sm font-semibold transition-colors ${
-                activeContentTab === id
-                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-900/30'
-                  : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <div
-        ref={contentPanelRef}
-        role="tabpanel"
-        id={`word-panel-${activeContentTab}`}
-        aria-labelledby={`word-tab-${activeContentTab}`}
-        className="space-y-8 scroll-mt-24"
-      >
-      {activeContentTab === 'meaning' && <>
-        <PronunciationPlayer
-          ref={pronunciationRef}
-          word={word.word}
-          ipa={word.pronunciation.ipa}
-          syllables={word.pronunciation.syllableBreakdown}
-          stressPattern={word.pronunciation.stressPattern}
-          commonMistakes={word.pronunciation.commonMistakes}
-          audioUrl={word.pronunciation.audioUrl}
-          showShortcut
-        />
-        <EtymologySection ref={etymologyRef} etymology={word.etymology} wordId={word.id} returnTo={buildWordUrl(word.id)} />
-        <NativeMindset ref={mindsetRef} nativeMindset={word.nativeMindset} deepMeaning={word.deepMeaning} />
-      </>}
-      {activeContentTab === 'usage' && <>
-        <VisualAssociation visual={word.visual} word={word.word} wordId={word.id} />
-        <SentenceExamples ref={sentencesRef} examples={word.examples} word={word.word} />
-        <WordFamilySection
-          wordFamily={word.wordFamily}
-          synonyms={word.synonyms}
-          antonyms={word.antonyms}
-          currentWord={word.word}
-          wordId={word.id}
-          returnTo={buildWordUrl(word.id)}
-        />
-      </>}
-      {activeContentTab === 'toeic' && <>
-        <ToeicTipsSection
-          toeicContext={word.toeicContext}
-          frequency={word.toeicFrequency}
-          dailyFrequencyScore={getDailyCommunicationScore(word)}
-        />
-        <AiTutorSection word={word} />
-      </>}
-      {activeContentTab === 'immersion' && (
-        <VideoSection
-          ref={videoRef}
-          key={word.id}
-          video={word.video}
-          word={word.word}
-          category={word.category}
-        />
-      )}
-      </div>
-
-      {/* SRS Recall Self-Check Bar */}
-      <section className="rounded-2xl bg-slate-900 border border-slate-800 p-6 space-y-4">
-        <div className="flex items-center justify-between gap-2 flex-wrap">
-          <div className="flex items-center gap-2 text-indigo-400">
-            <Zap className="w-5 h-5" />
-            <h3 className="text-sm font-bold uppercase tracking-wider text-slate-100">
-              Spaced Repetition Memory Rating
-            </h3>
-            <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-mono text-slate-400 bg-slate-950/80 border border-slate-800 px-2 py-0.5 rounded-md">
-              Phím 1 - 4
-            </span>
-          </div>
-          {ratedQuality !== null && (
-            <span className="text-xs text-emerald-400 font-semibold animate-pulse">
-              ✓ Review logged in SRS engine!
-            </span>
-          )}
-        </div>
-        <p className="text-xs text-slate-400">
-          How confident are you using this word naturally? Rate your active recall to schedule the next optimal review interval:
-        </p>
-
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {SRS_RATING_OPTIONS.map((option) => {
-            const isSelected = ratedQuality === option.quality;
-            const toneStyles = {
-              rose: isSelected
-                ? 'border-rose-400 bg-rose-950/40 text-rose-200 ring-2 ring-rose-500/40 scale-[1.02]'
-                : 'border-rose-500/30 hover:border-rose-500 hover:bg-rose-950/20 text-rose-300',
-              amber: isSelected
-                ? 'border-amber-400 bg-amber-950/40 text-amber-200 ring-2 ring-amber-500/40 scale-[1.02]'
-                : 'border-amber-500/30 hover:border-amber-500 hover:bg-amber-950/20 text-amber-300',
-              indigo: isSelected
-                ? 'border-indigo-400 bg-indigo-950/40 text-indigo-200 ring-2 ring-indigo-500/40 scale-[1.02]'
-                : 'border-indigo-500/30 hover:border-indigo-500 hover:bg-indigo-950/20 text-indigo-300',
-              emerald: isSelected
-                ? 'border-emerald-400 bg-emerald-950/40 text-emerald-200 ring-2 ring-emerald-500/40 scale-[1.02]'
-                : 'border-emerald-500/30 hover:border-emerald-500 hover:bg-emerald-950/20 text-emerald-300',
-            }[option.tone];
-
-            const kbdStyles = {
-              rose: 'bg-rose-950/70 text-rose-200 border-rose-500/40',
-              amber: 'bg-amber-950/70 text-amber-200 border-amber-500/40',
-              indigo: 'bg-indigo-950/70 text-indigo-200 border-indigo-500/40',
-              emerald: 'bg-emerald-950/70 text-emerald-200 border-emerald-500/40',
-            }[option.tone];
-
-            return (
-              <button
-                key={option.quality}
-                type="button"
-                onClick={() => handleRate(option.quality)}
-                title={`${option.label} — ${option.description} (Phím ${option.shortcutKey})`}
-                className={`relative p-3 rounded-xl bg-slate-950 border text-xs font-semibold transition-all text-center cursor-pointer ${toneStyles}`}
-              >
-                <kbd
-                  className={`hidden sm:inline-flex items-center justify-center min-w-5 h-5 px-1 text-[10px] font-mono font-bold rounded border absolute top-2 right-2 ${kbdStyles}`}
-                >
-                  {option.shortcutKey}
-                </kbd>
-                <div className="text-sm font-bold block mb-0.5">{option.label}</div>
-                <div className="text-[10px] text-slate-400">{option.description}</div>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Prev / Next Footer Controls */}
-      <footer className="pt-6 border-t border-slate-800 space-y-4">
-        <div className="flex items-center justify-between text-xs text-slate-400">
-          <div className="flex items-center gap-2">
-            <Target className="w-4 h-4 text-indigo-400" />
-            <span>
-              {activePhase ? 'Đang học theo lộ trình: ' : 'Cấp độ đang học: '}
-              <strong className="text-white">
-                {activePhase
-                  ? activePhase.title
-                  : selectedLevel === 'all'
-                  ? 'Tất cả các từ'
-                  : LEVEL_CONFIG[selectedLevel as WordLevel]?.label}
-              </strong>
-            </span>
-          </div>
-          {currentRank && (
-            <span className="font-mono text-xs text-slate-400">
-              {currentRank} / {totalInLevel} ({Math.round((currentRank / totalInLevel) * 100)}%)
-            </span>
-          )}
-        </div>
-
-        {/* Progress Bar in Level */}
-        {currentRank && (
-          <div className="w-full bg-slate-950 rounded-full h-1.5 overflow-hidden border border-slate-800">
-            <div
-              className="h-full bg-gradient-to-r from-indigo-500 to-purple-500 transition-all duration-300"
-              style={{ width: `${Math.round((currentRank / totalInLevel) * 100)}%` }}
-            />
-          </div>
+          <ChevronUp className="w-3.5 h-3.5" /> Thu gọn
+        </button>
+        </>
         )}
-
-        <div className="flex items-center justify-between gap-4 pt-1">
-          {prevWord ? (
-            <Link
-              href={buildWordUrl(prevWord.id)}
-              className="flex items-center gap-3 px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-slate-700 text-xs font-semibold text-slate-300 transition-all group"
-            >
-              <ArrowLeft className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform text-indigo-400" />
-              <div className="text-left">
-                <div className="text-[10px] text-slate-500 uppercase tracking-wider font-bold">
-                  Từ trước
-                </div>
-                <div className="font-bold text-white truncate max-w-[120px] sm:max-w-[200px]">
-                  {prevWord.word}
-                </div>
-              </div>
-            </Link>
-          ) : (
-            <div className="text-xs text-slate-500 italic px-2">Đầu danh sách cấp độ</div>
-          )}
-
-          {nextWord ? (
-            <Link
-              href={buildWordUrl(nextWord.id)}
-              className="flex items-center gap-3 px-5 py-2.5 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs font-bold transition-all shadow-md shadow-indigo-600/30 group"
-            >
-              <div className="text-right">
-                <div className="text-[10px] text-indigo-200 uppercase tracking-wider font-bold">
-                  Từ tiếp theo (
-                  {activePhase
-                    ? activePhase.title.split(':')[0]
-                    : selectedLevel !== 'all'
-                    ? LEVEL_CONFIG[selectedLevel as WordLevel]?.shortLabel
-                    : 'Tiếp theo'}
-                  )
-                </div>
-                <div className="font-bold truncate max-w-[120px] sm:max-w-[200px]">
-                  {nextWord.word}
-                </div>
-              </div>
-              <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-            </Link>
-          ) : (
-            <div className="text-xs text-emerald-400 font-semibold flex items-center gap-1.5 px-2">
-              <CheckCircle className="w-4 h-4" />
-              <span>Đã hoàn thành toàn bộ từ cấp độ {selectedLevel}!</span>
-            </div>
-          )}
-        </div>
-      </footer>
+      </section>
 
       {/* Keyboard Shortcuts Help */}
       <section className="rounded-2xl bg-slate-900/70 border border-slate-800/80 text-[11px] text-slate-400">

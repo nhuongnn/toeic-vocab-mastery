@@ -1,6 +1,6 @@
 'use client';
 
-import React, { forwardRef, useCallback, useImperativeHandle, useState } from 'react';
+import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useState } from 'react';
 import { Briefcase, MessageSquare, Coffee, Bookmark, Volume2, Languages, Loader2, RefreshCw } from 'lucide-react';
 import { VocabularyWord } from '@/types/vocabulary';
 import { useSpeech } from '@/hooks/useSpeech';
@@ -22,6 +22,49 @@ export const SentenceExamples = forwardRef<SentenceExamplesHandle, SentenceExamp
   const [translationErrors, setTranslationErrors] = useState<Record<string, boolean>>({});
   const { speak } = useSpeech();
   const { translate } = useTranslate();
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const isEditableTarget = Boolean(
+        target &&
+          (target.tagName === 'INPUT' ||
+            target.tagName === 'TEXTAREA' ||
+            target.tagName === 'SELECT' ||
+            target.isContentEditable)
+      );
+
+      if (
+        event.defaultPrevented ||
+        event.repeat ||
+        event.isComposing ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        !event.shiftKey ||
+        isEditableTarget
+      ) {
+        return;
+      }
+
+      const tabs: Record<string, typeof activeTab> = {
+        Digit1: 'business',
+        Digit2: 'daily',
+        Digit3: 'conversation',
+        Numpad1: 'business',
+        Numpad2: 'daily',
+        Numpad3: 'conversation',
+      };
+      const tab = tabs[event.code];
+      if (!tab) return;
+
+      event.preventDefault();
+      setActiveTab(tab);
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   const highlightWord = (sentence: string) => {
     const regex = new RegExp(`(${word}[a-z]*)`, 'gi');
@@ -128,6 +171,7 @@ export const SentenceExamples = forwardRef<SentenceExamplesHandle, SentenceExamp
         {/* Tab Buttons */}
         <div className="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 self-start sm:self-auto">
           <button
+            type="button"
             onClick={() => setActiveTab('business')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
               activeTab === 'business'
@@ -137,8 +181,10 @@ export const SentenceExamples = forwardRef<SentenceExamplesHandle, SentenceExamp
           >
             <Briefcase className="w-3.5 h-3.5" />
             <span>Business / TOEIC</span>
+            <kbd className="ml-1 rounded border border-current/20 px-1 py-0.5 text-[9px] font-mono opacity-70">⇧1</kbd>
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab('daily')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
               activeTab === 'daily'
@@ -148,8 +194,10 @@ export const SentenceExamples = forwardRef<SentenceExamplesHandle, SentenceExamp
           >
             <Coffee className="w-3.5 h-3.5" />
             <span>Daily Routine</span>
+            <kbd className="ml-1 rounded border border-current/20 px-1 py-0.5 text-[9px] font-mono opacity-70">⇧2</kbd>
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab('conversation')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
               activeTab === 'conversation'
@@ -159,6 +207,7 @@ export const SentenceExamples = forwardRef<SentenceExamplesHandle, SentenceExamp
           >
             <MessageSquare className="w-3.5 h-3.5" />
             <span>Dialogue</span>
+            <kbd className="ml-1 rounded border border-current/20 px-1 py-0.5 text-[9px] font-mono opacity-70">⇧3</kbd>
           </button>
         </div>
       </div>

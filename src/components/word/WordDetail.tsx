@@ -484,13 +484,20 @@ export function WordDetail({
 
       switch (action.type) {
         case 'back':
+          videoRef.current?.stop();
           router.back();
           break;
         case 'next_word':
-          if (nextWord) router.push(buildWordUrl(nextWord.id));
+          if (nextWord) {
+            videoRef.current?.stop();
+            router.push(buildWordUrl(nextWord.id));
+          }
           break;
         case 'prev_word':
-          if (prevWord) router.push(buildWordUrl(prevWord.id));
+          if (prevWord) {
+            videoRef.current?.stop();
+            router.push(buildWordUrl(prevWord.id));
+          }
           break;
         case 'pronounce':
           pronunciationRef.current?.play();

@@ -14,6 +14,7 @@ export interface VideoSectionHandle {
   previous: () => void;
   next: () => void;
   fullscreen: () => void;
+  stop: () => void;
 }
 
 interface VideoSectionProps {
@@ -75,6 +76,7 @@ export const VideoSection = forwardRef<VideoSectionHandle, VideoSectionProps>(fu
 
   // Safely and completely stop the playing video/audio
   const stopVideo = useCallback(() => {
+    youGlishWidgetRef.current?.pause();
     if (iframeRef.current) {
       try {
         // Send pause/stop command via YouTube iframe API
@@ -232,8 +234,9 @@ export const VideoSection = forwardRef<VideoSectionHandle, VideoSectionProps>(fu
       previous: () => moveYouGlishTrack('previous'),
       next: () => moveYouGlishTrack('next'),
       fullscreen: enterFullscreen,
+      stop: stopVideo,
     }),
-    [playYouGlish, replayVideo, toggleYouGlishPlayback, moveYouGlishTrack, enterFullscreen]
+    [playYouGlish, replayVideo, toggleYouGlishPlayback, moveYouGlishTrack, enterFullscreen, stopVideo]
   );
 
   const handleCustomSubmit = (e: React.FormEvent) => {

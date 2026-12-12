@@ -12,6 +12,12 @@ export type WordDetailShortcutAction =
   | { type: 'dict_oxford' }
   | { type: 'dict_default' }
   | { type: 'content_tab'; tab: 'meaning' | 'usage' | 'immersion' | 'toeic'; label: string }
+  | { type: 'play_youglish' }
+  | { type: 'replay_video' }
+  | { type: 'pause_video' }
+  | { type: 'previous_video' }
+  | { type: 'next_video' }
+  | { type: 'fullscreen_video' }
   | { type: 'srs_rate'; quality: 1 | 3 | 4 | 5; label: string };
 
 export interface WordDetailShortcutInput {
@@ -88,6 +94,11 @@ export const WORD_DETAIL_SHORTCUT_HINTS: readonly WordDetailShortcutHint[] = [
   { keys: ['N'], label: 'Nghĩa & phát âm' },
   { keys: ['V'], label: 'Ví dụ & họ từ' },
   { keys: ['I'], label: 'Video' },
+  { keys: ['G'], label: 'Phát video YouGlish' },
+  { keys: ['L'], label: 'Phát lại video' },
+  { keys: ['K'], label: 'Tạm dừng video YouGlish' },
+  { keys: ['[', ']'], label: 'Video trước / sau' },
+  { keys: ['F'], label: 'Toàn màn hình video' },
   { keys: ['T'], label: 'TOEIC & AI' },
   { keys: ['1-4'], label: 'Đánh giá SRS' },
   { keys: ['←', '→'], label: 'Từ trước / sau' },
@@ -157,6 +168,18 @@ export function resolveWordDetailShortcut(
       return { type: 'content_tab', tab: 'usage', label: 'Ví dụ & họ từ' };
     case 'i':
       return { type: 'content_tab', tab: 'immersion', label: 'Video' };
+    case 'g':
+      return { type: 'play_youglish' };
+    case 'l':
+      return { type: 'replay_video' };
+    case 'k':
+      return { type: 'pause_video' };
+    case '[':
+      return { type: 'previous_video' };
+    case ']':
+      return { type: 'next_video' };
+    case 'f':
+      return { type: 'fullscreen_video' };
     case 't':
       return { type: 'content_tab', tab: 'toeic', label: 'TOEIC & AI' };
   }

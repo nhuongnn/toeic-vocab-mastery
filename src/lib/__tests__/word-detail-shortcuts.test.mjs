@@ -82,6 +82,53 @@ describe('WordDetail Keyboard Shortcuts', () => {
     );
   });
 
+  it('resolves YouGlish play and video replay shortcuts', () => {
+    assert.deepStrictEqual(
+      resolveWordDetailShortcut(createBaseInput({ key: 'g', code: 'KeyG' })),
+      { type: 'play_youglish' }
+    );
+    assert.deepStrictEqual(
+      resolveWordDetailShortcut(createBaseInput({ key: 'G', code: 'KeyG' })),
+      { type: 'play_youglish' }
+    );
+    assert.deepStrictEqual(
+      resolveWordDetailShortcut(createBaseInput({ key: 'l', code: 'KeyL' })),
+      { type: 'replay_video' }
+    );
+    assert.deepStrictEqual(
+      resolveWordDetailShortcut(createBaseInput({ key: 'L', code: 'KeyL' })),
+      { type: 'replay_video' }
+    );
+    assert.deepStrictEqual(resolveWordDetailShortcut(createBaseInput({ key: 'k', code: 'KeyK' })), { type: 'pause_video' });
+    assert.deepStrictEqual(resolveWordDetailShortcut(createBaseInput({ key: 'K', code: 'KeyK' })), { type: 'pause_video' });
+    assert.deepStrictEqual(resolveWordDetailShortcut(createBaseInput({ key: '[' })), { type: 'previous_video' });
+    assert.deepStrictEqual(resolveWordDetailShortcut(createBaseInput({ key: ']' })), { type: 'next_video' });
+    assert.deepStrictEqual(resolveWordDetailShortcut(createBaseInput({ key: 'f', code: 'KeyF' })), { type: 'fullscreen_video' });
+    assert.deepStrictEqual(
+      resolveWordDetailShortcut(createBaseInput({ key: 'g', ctrlKey: true })),
+      { type: 'none' }
+    );
+    assert.deepStrictEqual(
+      resolveWordDetailShortcut(createBaseInput({ key: 'l', isEditableTarget: true })),
+      { type: 'none' }
+    );
+    assert.ok(
+      WORD_DETAIL_SHORTCUT_HINTS.some(
+        (hint) => hint.keys.includes('G') && hint.label.includes('YouGlish')
+      )
+    );
+    assert.ok(
+      WORD_DETAIL_SHORTCUT_HINTS.some(
+        (hint) => hint.keys.includes('L') && hint.label.includes('Phát lại')
+      )
+    );
+    assert.ok(
+      WORD_DETAIL_SHORTCUT_HINTS.some(
+        (hint) => hint.keys.includes('K') && hint.label.includes('Tạm dừng')
+      )
+    );
+  });
+
   it('resolves navigation shortcuts while respecting prev/next availability', () => {
     assert.deepStrictEqual(
       resolveWordDetailShortcut(createBaseInput({ key: 'Escape' })),

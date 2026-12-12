@@ -1,11 +1,20 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, forwardRef, useImperativeHandle, useId } from 'react';
 import { usePathname } from 'next/navigation';
-import { Film, Play, ExternalLink, Sparkles, Volume2, Globe, RefreshCw, Languages, X, Search } from 'lucide-react';
+import { Film, Play, ExternalLink, Sparkles, Volume2, Globe, RefreshCw, Languages, X, Search, Maximize } from 'lucide-react';
 import { useSpeech } from '@/hooks/useSpeech';
 import { useTranslate } from '@/hooks/useTranslate';
 import { getCambridgeUrl, getOxfordUrl } from '@/lib/dictionary';
+
+export interface VideoSectionHandle {
+  playYouGlish: () => void;
+  replay: () => void;
+  pause: () => void;
+  previous: () => void;
+  next: () => void;
+  fullscreen: () => void;
+}
 
 interface VideoSectionProps {
   video?: {
@@ -19,7 +28,26 @@ interface VideoSectionProps {
 
 type AccentType = 'all' | 'us' | 'uk' | 'aus';
 
-export function VideoSection({ video, word }: VideoSectionProps) {
+interface YouGlishWidget {
+  fetch: (query: string, lang: string, accent?: string) => void;
+  replay: () => void;
+  pause: () => void;
+  next: () => void;
+  previous: () => void;
+  close: () => void;
+}
+
+declare global {
+  interface Window {
+    YG?: { Widget: new (container: HTMLElement, options: { width: number; height: number; components: number }) => YouGlishWidget };
+    onYouglishAPIReady?: () => void;
+  }
+}
+
+export const VideoSection = forwardRef<VideoSectionHandle, VideoSectionProps>(function VideoSection(
+  { video, word },
+  ref
+) {
   const pathname = usePathname();
   const [isPlaying, setIsPlaying] = useState(false);
   const [accent, setAccent] = useState<AccentType>('all');
@@ -30,13 +58,19 @@ export function VideoSection({ video, word }: VideoSectionProps) {
   const [translateError, setTranslateError] = useState<string | null>(null);
   const [isTranslating, setIsTranslating] = useState(false);
   const [iframeKey, setIframeKey] = useState(0);
+  const playerId = useId().replace(/:/g, '');
 
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const playerContainerRef = useRef<HTMLDivElement | null>(null);
+  const youglishHostRef = useRef<HTMLDivElement | null>(null);
+  const youGlishWidgetRef = useRef<YouGlishWidget | null>(null);
+  const pendingTrackRef = useRef<'next' | 'previous' | null>(null);
   const prevWordRef = useRef(word);
   const prevPathnameRef = useRef(pathname);
 
   const { speak } = useSpeech();
   const { translate } = useTranslate();
+  const cleanWord = word.trim().toLowerCase().replace(/['’]/g, '').replace(/\s+/g, '-');
 
   // Safely and completely stop the playing video/audio
   const stopVideo = useCallback(() => {
@@ -119,6 +153,88 @@ export function VideoSection({ video, word }: VideoSectionProps) {
     return match ? match[1] : null;
   };
 
+  const playYouGlish = useCallback(() => {
+    setActiveTab('immersion');
+    setIsPlaying(true);
+  }, []);
+
+  const replayVideo = useCallback(() => {
+    if (activeTab === 'immersion' && youGlishWidgetRef.current) {
+      youGlishWidgetRef.current.replay();
+      return;
+    }
+    setIsPlaying(true);
+    setIframeKey((prev) => prev + 1);
+  }, [activeTab]);
+
+  const pauseVideo = useCallback(() => {
+    if (activeTab === 'immersion') youGlishWidgetRef.current?.pause();
+    else iframeRef.current?.contentWindow?.postMessage(
+      JSON.stringify({ event: 'command', func: 'pauseVideo', args: [] }),
+      '*'
+    );
+  }, [activeTab]);
+
+  const moveYouGlishTrack = useCallback((direction: 'next' | 'previous') => {
+    if (activeTab !== 'immersion') setActiveTab('immersion');
+    if (!isPlaying) setIsPlaying(true);
+    if (youGlishWidgetRef.current) youGlishWidgetRef.current[direction]();
+    else pendingTrackRef.current = direction;
+  }, [activeTab, isPlaying]);
+
+  const enterFullscreen = useCallback(() => {
+    const player = playerContainerRef.current;
+    if (player?.requestFullscreen) void player.requestFullscreen().catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    if (!isPlaying || activeTab !== 'immersion' || !youglishHostRef.current) return;
+    const container = youglishHostRef.current;
+    let disposed = false;
+    const mountWidget = () => {
+      if (disposed || !window.YG || !container.isConnected) return;
+      container.replaceChildren();
+      const widget = new window.YG.Widget(container, {
+        width: Math.max(container.clientWidth, 320),
+        height: Math.max(container.clientHeight, 560),
+        components: 9,
+      });
+      youGlishWidgetRef.current = widget;
+      widget.fetch(cleanWord, 'english', accent === 'all' ? undefined : accent);
+      if (pendingTrackRef.current) {
+        widget[pendingTrackRef.current]();
+        pendingTrackRef.current = null;
+      }
+    };
+    window.onYouglishAPIReady = mountWidget;
+    if (window.YG) mountWidget();
+    else if (!document.querySelector('script[src="https://youglish.com/public/emb/widget.js"]')) {
+      const script = document.createElement('script');
+      script.src = 'https://youglish.com/public/emb/widget.js';
+      script.async = true;
+      document.head.appendChild(script);
+    }
+    return () => {
+      disposed = true;
+      youGlishWidgetRef.current?.close();
+      youGlishWidgetRef.current = null;
+      if (window.onYouglishAPIReady === mountWidget) delete window.onYouglishAPIReady;
+    };
+  }, [isPlaying, activeTab, cleanWord, accent]);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      playYouGlish,
+      replay: replayVideo,
+      pause: pauseVideo,
+      previous: () => moveYouGlishTrack('previous'),
+      next: () => moveYouGlishTrack('next'),
+      fullscreen: enterFullscreen,
+    }),
+    [playYouGlish, replayVideo, pauseVideo, moveYouGlishTrack, enterFullscreen]
+  );
+
   const handleCustomSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const id = extractYouTubeId(customUrl);
@@ -161,8 +277,6 @@ export function VideoSection({ video, word }: VideoSectionProps) {
   };
 
   // Clean word for YouGlish lookup
-  const cleanWord = word.trim().toLowerCase().replace(/['’]/g, '').replace(/\s+/g, '-');
-
   // URL for YouGlish in new window
   const youGlishUrl = `https://youglish.com/pronounce/${encodeURIComponent(
     cleanWord
@@ -199,6 +313,14 @@ export function VideoSection({ video, word }: VideoSectionProps) {
             </h3>
             <p className="text-[11px] text-slate-400">
               Xem video ngữ cảnh thực tế của người bản xứ trên YouTube
+              <span className="hidden sm:inline text-slate-500">
+                {' '}
+                · Phím <kbd className="font-mono text-slate-300">G</kbd> phát YouGlish · Phím{' '}
+                <kbd className="font-mono text-slate-300">L</kbd> phát lại ·{' '}
+                <kbd className="font-mono text-slate-300">K</kbd> tạm dừng ·{' '}
+                <kbd className="font-mono text-slate-300">[</kbd>/<kbd className="font-mono text-slate-300">]</kbd> video trước/sau ·{' '}
+                <kbd className="font-mono text-slate-300">F</kbd> toàn màn hình
+              </span>
             </p>
           </div>
         </div>
@@ -299,10 +421,12 @@ export function VideoSection({ video, word }: VideoSectionProps) {
 
       {/* Video Player Display Container */}
       <div className="space-y-3">
-        <div className="relative aspect-[16/10] sm:aspect-video w-full rounded-xl overflow-hidden bg-slate-950 border border-slate-800 shadow-xl group">
+        <div ref={playerContainerRef} className={`relative w-full rounded-xl overflow-hidden bg-slate-950 border border-slate-800 shadow-xl group ${activeTab === 'immersion' ? 'h-[min(78vh,760px)] min-h-[560px]' : 'aspect-[16/10] sm:aspect-video'}`}>
           {isPlaying ? (
             <div className="relative w-full h-full">
-              {currentEmbedUrl ? (
+              {activeTab === 'immersion' ? (
+                <div ref={youglishHostRef} id={`youglish-${playerId}`} className="w-full h-full" />
+              ) : currentEmbedUrl ? (
                 <iframe
                   ref={iframeRef}
                   key={`${activeTab}-${accent}-${iframeKey}-${customVideoId}`}
@@ -324,6 +448,11 @@ export function VideoSection({ video, word }: VideoSectionProps) {
 
               {/* Action Toolbar on Top Right of Player */}
               <div className="absolute top-2 right-2 flex items-center gap-1.5 z-20">
+                {activeTab === 'immersion' && <>
+                  <button onClick={() => moveYouGlishTrack('previous')} className="p-1.5 rounded-lg bg-slate-900/90 text-slate-200 border border-slate-700" title="Video trước ([)" aria-label="Video trước">‹</button>
+                  <button onClick={() => moveYouGlishTrack('next')} className="p-1.5 rounded-lg bg-slate-900/90 text-slate-200 border border-slate-700" title="Video tiếp theo (])" aria-label="Video tiếp theo">›</button>
+                </>}
+                <button onClick={enterFullscreen} className="p-1.5 rounded-lg bg-slate-900/90 text-slate-200 border border-slate-700" title="Toàn màn hình video (F)" aria-label="Toàn màn hình video (F)"><Maximize className="w-3.5 h-3.5" /></button>
                 <a
                   href={youGlishUrl}
                   target="_blank"
@@ -335,12 +464,16 @@ export function VideoSection({ video, word }: VideoSectionProps) {
                   <ExternalLink className="w-3 h-3 text-amber-400" />
                 </a>
                 <button
-                  onClick={() => setIframeKey((prev) => prev + 1)}
-                  className="p-1.5 rounded-lg bg-slate-900/90 hover:bg-slate-800 text-slate-300 border border-slate-700/60 shadow-md backdrop-blur transition-colors"
-                  title="Tải lại video"
-                  aria-label="Reload video"
+                  onClick={replayVideo}
+                  className="relative p-1.5 rounded-lg bg-slate-900/90 hover:bg-slate-800 text-slate-300 border border-slate-700/60 shadow-md backdrop-blur transition-colors"
+                  title="Phát lại video (Phím L)"
+                  aria-label="Phát lại video (Phím L)"
+                  aria-keyshortcuts="l"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
+                  <kbd className="hidden sm:inline-flex items-center justify-center min-w-4 h-4 px-0.5 text-[9px] font-mono font-bold rounded bg-slate-950/95 text-rose-200 border border-rose-400/50 absolute -bottom-1 -right-1">
+                    L
+                  </kbd>
                 </button>
                 <button
                   onClick={stopVideo}
@@ -360,11 +493,16 @@ export function VideoSection({ video, word }: VideoSectionProps) {
 
               <div className="relative z-10 flex flex-col items-center max-w-md space-y-3">
                 <button
-                  onClick={() => setIsPlaying(true)}
-                  className="w-16 h-16 rounded-full bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center shadow-lg shadow-rose-600/40 hover:scale-110 active:scale-95 transition-all duration-200"
-                  aria-label="Xem video trực tiếp"
+                  onClick={playYouGlish}
+                  className="relative w-16 h-16 rounded-full bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center shadow-lg shadow-rose-600/40 hover:scale-110 active:scale-95 transition-all duration-200"
+                  aria-label="Xem video YouGlish (Phím G)"
+                  aria-keyshortcuts="g"
+                  title="Xem video YouGlish (Phím G)"
                 >
                   <Play className="w-7 h-7 fill-white translate-x-0.5" />
+                  <kbd className="hidden sm:inline-flex items-center justify-center min-w-5 h-5 px-1 text-[10px] font-mono font-bold rounded-md bg-slate-950/90 text-rose-200 border border-rose-400/50 shadow absolute -bottom-1 -right-1">
+                    G
+                  </kbd>
                 </button>
 
                 <div>
@@ -378,11 +516,16 @@ export function VideoSection({ video, word }: VideoSectionProps) {
 
                 <div className="flex items-center gap-2 pt-1 flex-wrap justify-center">
                   <button
-                    onClick={() => setIsPlaying(true)}
+                    onClick={playYouGlish}
                     className="px-4 py-1.5 rounded-lg bg-rose-600/90 hover:bg-rose-500 text-white text-xs font-semibold shadow-sm transition-colors flex items-center gap-1.5"
+                    aria-keyshortcuts="g"
+                    title="Xem video YouGlish (Phím G)"
                   >
                     <Play className="w-3.5 h-3.5 fill-white" />
                     <span>Xem video YouGlish</span>
+                    <kbd className="inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-bold rounded bg-rose-950/50 text-rose-100 border border-rose-300/40">
+                      G
+                    </kbd>
                   </button>
 
                   <a
@@ -523,4 +666,4 @@ export function VideoSection({ video, word }: VideoSectionProps) {
       </div>
     </section>
   );
-}
+});

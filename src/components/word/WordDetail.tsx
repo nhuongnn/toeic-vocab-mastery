@@ -61,7 +61,7 @@ import { SentenceExamples, SentenceExamplesHandle } from './SentenceExamples';
 import { VisualAssociation } from './VisualAssociation';
 import { WordFamilySection } from './WordFamilySection';
 import { ToeicTipsSection } from './ToeicTipsSection';
-import { VideoSection } from './VideoSection';
+import { VideoSection, VideoSectionHandle } from './VideoSection';
 import { AiTutorSection } from './AiTutorSection';
 import { DictionaryLinks } from './DictionaryLinks';
 
@@ -106,6 +106,7 @@ export function WordDetail({
   const [showShortcutHints, setShowShortcutHints] = useState(false);
   const [activeContentTab, setActiveContentTab] = useState<'meaning' | 'usage' | 'immersion' | 'toeic'>('meaning');
   const [pendingTranslation, setPendingTranslation] = useState<'evolution' | 'mindset' | 'sentences' | null>(null);
+  const [pendingVideoAction, setPendingVideoAction] = useState<'play' | 'replay' | 'previous' | 'next' | 'fullscreen' | null>(null);
   const [shortcutFeedback, setShortcutFeedback] = useState<{
     message: string;
     tone: 'indigo' | 'purple' | 'amber' | 'sky' | 'emerald' | 'rose';
@@ -119,6 +120,7 @@ export function WordDetail({
   const etymologyRef = useRef<EtymologySectionHandle | null>(null);
   const mindsetRef = useRef<NativeMindsetHandle | null>(null);
   const sentencesRef = useRef<SentenceExamplesHandle | null>(null);
+  const videoRef = useRef<VideoSectionHandle | null>(null);
   const rateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -154,6 +156,16 @@ export function WordDetail({
       setPendingTranslation(null);
     }
   }, [activeContentTab, pendingTranslation]);
+
+  useEffect(() => {
+    if (!pendingVideoAction || activeContentTab !== 'immersion' || !videoRef.current) return;
+    if (pendingVideoAction === 'play') videoRef.current.playYouGlish();
+    else if (pendingVideoAction === 'replay') videoRef.current.replay();
+    else if (pendingVideoAction === 'previous') videoRef.current.previous();
+    else if (pendingVideoAction === 'next') videoRef.current.next();
+    else videoRef.current.fullscreen();
+    setPendingVideoAction(null);
+  }, [activeContentTab, pendingVideoAction]);
 
   const preferredDict: DictionaryProvider =
     progress?.preferences?.preferredDictionary || 'cambridge';
@@ -432,7 +444,7 @@ export function WordDetail({
 
   // Keyboard shortcuts:
   // P -> Pronounce, Y -> Vietnamese translation, M -> Mind Map, C/O/D -> Dictionaries,
-  // N/V/I/T -> content tabs, 1-4 -> SRS Rating,
+  // N/V/I/T -> content tabs, G/L/K -> play/replay/pause, [/]-> track, F -> fullscreen, 1-4 -> SRS Rating,
   // ArrowLeft/ArrowRight -> Prev/Next word, Escape -> Back
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -529,6 +541,53 @@ export function WordDetail({
         case 'content_tab':
           selectContentTabFromShortcut(action.tab);
           showShortcutFeedback(`Đã chuyển tab: ${action.label}`, 'indigo');
+          break;
+        case 'play_youglish':
+          if (videoRef.current) {
+            videoRef.current.playYouGlish();
+          } else {
+            setPendingVideoAction('play');
+            selectContentTabFromShortcut('immersion');
+          }
+          showShortcutFeedback('▶ Phát video YouGlish', 'rose');
+          break;
+        case 'replay_video':
+          if (videoRef.current) {
+            videoRef.current.replay();
+          } else {
+            setPendingVideoAction('replay');
+            selectContentTabFromShortcut('immersion');
+          }
+          showShortcutFeedback('↻ Phát lại video', 'rose');
+          break;
+        case 'pause_video':
+          if (videoRef.current) videoRef.current.pause();
+          else selectContentTabFromShortcut('immersion');
+          showShortcutFeedback('⏸ Tạm dừng video YouGlish', 'rose');
+          break;
+        case 'previous_video':
+          if (videoRef.current) videoRef.current.previous();
+          else {
+            setPendingVideoAction('previous');
+            selectContentTabFromShortcut('immersion');
+          }
+          showShortcutFeedback('⏮ Video trước trên YouGlish', 'rose');
+          break;
+        case 'next_video':
+          if (videoRef.current) videoRef.current.next();
+          else {
+            setPendingVideoAction('next');
+            selectContentTabFromShortcut('immersion');
+          }
+          showShortcutFeedback('⏭ Video tiếp theo trên YouGlish', 'rose');
+          break;
+        case 'fullscreen_video':
+          if (videoRef.current) videoRef.current.fullscreen();
+          else selectContentTabFromShortcut('immersion');
+          showShortcutFeedback(
+            videoRef.current ? '⛶ Toàn màn hình video' : 'Mở tab video; nhấn F lần nữa để toàn màn hình',
+            'rose'
+          );
           break;
       }
     };
@@ -1046,7 +1105,13 @@ export function WordDetail({
         <AiTutorSection word={word} />
       </>}
       {activeContentTab === 'immersion' && (
-        <VideoSection key={word.id} video={word.video} word={word.word} category={word.category} />
+        <VideoSection
+          ref={videoRef}
+          key={word.id}
+          video={word.video}
+          word={word.word}
+          category={word.category}
+        />
       )}
       </div>
 

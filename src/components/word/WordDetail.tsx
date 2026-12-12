@@ -680,7 +680,7 @@ export function WordDetail({
           >
             <Brain className="w-3.5 h-3.5 text-purple-400" />
             <span className="hidden sm:inline">Mind Map</span>
-            <kbd className="hidden sm:inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-semibold rounded bg-purple-950/70 text-purple-200 border border-purple-500/40">
+            <kbd className="inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-semibold rounded bg-purple-950/70 text-purple-200 border border-purple-500/40">
               M
             </kbd>
           </Link>
@@ -749,21 +749,26 @@ export function WordDetail({
             </p>
 
             {/* Quick Dictionary & Mind Map lookup buttons */}
-            <div className="mt-4 flex flex-wrap items-center gap-2.5">
-              <span className="text-xs text-slate-400 font-medium">Tra cứu &amp; Khám phá:</span>
-              <DictionaryLinks word={word.word} variant="buttons" showShortcuts />
+            <div className="mt-4 flex flex-nowrap items-center gap-2.5 overflow-x-auto pb-1">
+              <span className="text-xs text-slate-400 font-medium whitespace-nowrap shrink-0">Tra cứu &amp; Khám phá:</span>
+              <div className="shrink-0 whitespace-nowrap"><DictionaryLinks word={word.word} variant="buttons" showShortcuts className="flex-nowrap gap-2.5" /></div>
               <Link
                 href={getWordMindMapUrl(word.id, buildWordUrl(word.id))}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 hover:border-purple-500/60 transition-all shadow-sm group"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 hover:border-purple-500/60 transition-all shadow-sm group whitespace-nowrap shrink-0"
                 title={`Mở Vocabulary Mind Map của "${word.word}" (Phím M)`}
               >
                 <Brain className="w-3.5 h-3.5 text-purple-400 group-hover:scale-110 transition-transform" />
                 <span>Vocabulary Mind Map</span>
-                <kbd className="hidden sm:inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-semibold rounded bg-purple-950/70 text-purple-200 border border-purple-500/40">
+                <kbd className="inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-semibold rounded bg-purple-950/70 text-purple-200 border border-purple-500/40">
                   M
                 </kbd>
               </Link>
             </div>
+            <p className="mt-1 text-xs text-slate-400">
+              Phím tắt: <kbd className="font-mono text-slate-300">C</kbd> Cambridge ·{' '}
+              <kbd className="font-mono text-slate-300">O</kbd> Oxford ·{' '}
+              <kbd className="font-mono text-slate-300">M</kbd> Vocabulary Mind Map
+            </p>
           </div>
 
           {/* Quick parts of speech tag */}

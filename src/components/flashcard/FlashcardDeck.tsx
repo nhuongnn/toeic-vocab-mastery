@@ -8,7 +8,6 @@ import {
   Sparkles,
   ArrowRight,
   ArrowUpRight,
-  BookOpen,
   Brain,
   History,
   CheckCircle2,
@@ -21,6 +20,7 @@ import { useSwipe } from '@/lib/gestures/useSwipe';
 import { DictionaryLinks } from '@/components/word/DictionaryLinks';
 import { getFlashcardsUrl, getWordMindMapUrl } from '@/lib/vocabulary-helpers';
 import { buildWordStudyUrl } from '@/lib/vocab-study';
+import { getCambridgeUrl, getOxfordUrl } from '@/lib/dictionary';
 
 interface FlashcardDeckProps {
   words: VocabularyWord[];
@@ -98,7 +98,37 @@ export function FlashcardDeck({
   // Keyboard navigation
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (completed) return;
+      if (completed || !currentWord) return;
+
+      const target = e.target as HTMLElement | null;
+      const isEditable = Boolean(target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)));
+      if (!isEditable && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (e.key.toLowerCase() === 'p') {
+          e.preventDefault();
+          speak(currentWord.word);
+          return;
+        }
+        if (e.key.toLowerCase() === 'd') {
+          e.preventDefault();
+          window.open(wordDetailUrl, '_blank', 'noopener,noreferrer');
+          return;
+        }
+        if (e.key.toLowerCase() === 'c') {
+          e.preventDefault();
+          window.open(getCambridgeUrl(currentWord.word), '_blank', 'noopener,noreferrer');
+          return;
+        }
+        if (e.key.toLowerCase() === 'o') {
+          e.preventDefault();
+          window.open(getOxfordUrl(currentWord.word), '_blank', 'noopener,noreferrer');
+          return;
+        }
+        if (e.key.toLowerCase() === 'm') {
+          e.preventDefault();
+          window.open(getWordMindMapUrl(currentWord.id, flashcardsReturnUrl), '_blank', 'noopener,noreferrer');
+          return;
+        }
+      }
 
       if (e.code === 'Space') {
         e.preventDefault();
@@ -113,7 +143,7 @@ export function FlashcardDeck({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isFlipped, completed, safeIndex]);
+  }, [isFlipped, completed, safeIndex, currentWord, speak, wordDetailUrl]);
 
   if (words.length === 0) {
     return (
@@ -193,17 +223,6 @@ export function FlashcardDeck({
         onClick={() => setIsFlipped(!isFlipped)}
         className="cursor-pointer min-h-[380px] rounded-3xl bg-slate-900/90 border-2 border-slate-800 hover:border-indigo-500/50 p-8 flex flex-col justify-between transition-all duration-300 shadow-2xl relative overflow-hidden group select-none touch-pan-y"
       >
-        <Link
-          href={wordDetailUrl}
-          onClick={(e) => e.stopPropagation()}
-          className="absolute top-4 left-4 z-10 inline-flex items-center gap-1.5 text-[11px] font-semibold text-indigo-300 hover:text-white px-2.5 py-1 rounded-full bg-indigo-500/10 hover:bg-indigo-500/25 border border-indigo-500/30 hover:border-indigo-400/60 transition-all"
-          title={`Mở trang chi tiết từ vựng "${currentWord.word}"`}
-        >
-          <BookOpen className="w-3 h-3 text-indigo-400" />
-          <span>Chi tiết từ</span>
-          <ArrowUpRight className="w-3 h-3 text-indigo-400/80" />
-        </Link>
-
         <div className="absolute top-4 right-4 flex items-center gap-2">
           <span className="text-[11px] font-semibold text-slate-400 px-2.5 py-1 rounded-full bg-slate-950/80 border border-slate-800 flex items-center gap-1">
             <RotateCw className="w-3 h-3 text-indigo-400 group-hover:rotate-180 transition-transform duration-500" />
@@ -231,8 +250,9 @@ export function FlashcardDeck({
                   e.stopPropagation();
                   speak(currentWord.word);
                 }}
+                aria-keyshortcuts="p"
+                title="Nghe phát âm (Phím P)"
                 className="p-2 rounded-full bg-slate-800 text-slate-300 hover:text-indigo-400 hover:bg-slate-700 transition-colors"
-                title="Pronounce"
               >
                 <Volume2 className="w-5 h-5" />
               </button>
@@ -249,9 +269,12 @@ export function FlashcardDeck({
               <div>
                 <Link
                   href={wordDetailUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   onClick={(e) => e.stopPropagation()}
                   className="inline-flex items-center gap-1.5 text-2xl font-black text-indigo-400 hover:text-indigo-300 hover:underline uppercase transition-colors"
                   title={`Xem chi tiết từ vựng "${currentWord.word}"`}
+                  aria-keyshortcuts="d"
                 >
                   <span>{currentWord.word}</span>
                   <ArrowUpRight className="w-4 h-4 text-indigo-400/80" />
@@ -263,6 +286,8 @@ export function FlashcardDeck({
                   e.stopPropagation();
                   speak(currentWord.word);
                 }}
+                aria-keyshortcuts="p"
+                title="Nghe phát âm (Phím P)"
                 className="p-2 rounded-full bg-slate-800 text-slate-300 hover:text-indigo-400"
               >
                 <Volume2 className="w-4 h-4" />
@@ -292,31 +317,23 @@ export function FlashcardDeck({
             </div>
 
             {/* Word Detail, Dictionary & Mind Map Quick Links */}
-            <div className="pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/60">
-              <div className="flex flex-wrap items-center gap-2">
+            <div className="pt-2 flex items-center gap-2.5 border-t border-slate-800/60 overflow-x-auto">
+              <div className="flex items-center gap-2 whitespace-nowrap">
                 <span className="text-[11px] text-slate-400">Tra cứu &amp; Khám phá:</span>
-                <Link
-                  href={wordDetailUrl}
-                  onClick={(e) => e.stopPropagation()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/35 hover:border-indigo-400/60 transition-all shadow-sm"
-                  title={`Mở trang chi tiết từ vựng "${currentWord.word}"`}
-                >
-                  <BookOpen className="w-3.5 h-3.5 text-indigo-400" />
-                  <span>Chi tiết từ vựng</span>
-                  <ArrowUpRight className="w-3 h-3 text-indigo-400/80" />
-                </Link>
                 <Link
                   href={getWordMindMapUrl(currentWord.id, flashcardsReturnUrl)}
                   onClick={(e) => e.stopPropagation()}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 hover:border-purple-500/60 transition-all shadow-sm"
-                  title={`Xem Vocabulary Mind Map của "${currentWord.word}"`}
+                  title={`Xem Vocabulary Mind Map của "${currentWord.word}" (Phím M)`}
                 >
                   <Brain className="w-3.5 h-3.5 text-purple-400" />
                   <span>Mind Map</span>
+                  <kbd className="inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-semibold rounded bg-purple-950/70 text-purple-200 border border-purple-500/40">M</kbd>
                 </Link>
               </div>
-              <DictionaryLinks word={currentWord.word} variant="buttons" />
+              <div className="shrink-0 whitespace-nowrap"><DictionaryLinks word={currentWord.word} variant="buttons" showShortcuts className="flex-nowrap gap-2.5" /></div>
             </div>
+            <p className="text-xs text-slate-400">Phím tắt: C Cambridge · O Oxford · M Mind Map · P phát âm · D chi tiết từ · Space lật thẻ</p>
           </div>
         )}
 

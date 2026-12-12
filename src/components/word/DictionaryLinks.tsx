@@ -93,7 +93,7 @@ export function DictionaryLinks({
             />
           )}
           {showShortcuts && (
-            <kbd className="hidden sm:inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-semibold rounded bg-amber-950/60 text-amber-200 border border-amber-500/40">
+            <kbd className="inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-semibold rounded bg-amber-950/60 text-amber-200 border border-amber-500/40">
               C
             </kbd>
           )}
@@ -128,7 +128,7 @@ export function DictionaryLinks({
             />
           )}
           {showShortcuts && (
-            <kbd className="hidden sm:inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-semibold rounded bg-sky-950/60 text-sky-200 border border-sky-500/40">
+            <kbd className="inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-semibold rounded bg-sky-950/60 text-sky-200 border border-sky-500/40">
               O
             </kbd>
           )}
@@ -278,7 +278,7 @@ export function DictionaryLinks({
             {DICTIONARY_OPTIONS[preferredDict].shortName}
           </span>
           {showShortcuts && (
-            <kbd className="hidden sm:inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-semibold rounded bg-slate-950 text-slate-300 border border-slate-700">
+            <kbd className="inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-semibold rounded bg-slate-950 text-slate-300 border border-slate-700">
               D
             </kbd>
           )}
@@ -331,7 +331,7 @@ export function DictionaryLinks({
                 >
                   <span>Cambridge Dictionary</span>
                   {showShortcuts && (
-                    <kbd className="hidden sm:inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-semibold rounded bg-amber-950/60 text-amber-200 border border-amber-500/40">
+                    <kbd className="inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-semibold rounded bg-amber-950/60 text-amber-200 border border-amber-500/40">
                       C
                     </kbd>
                   )}
@@ -375,7 +375,7 @@ export function DictionaryLinks({
                 >
                   <span>Oxford Learner&apos;s (OALD)</span>
                   {showShortcuts && (
-                    <kbd className="hidden sm:inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-semibold rounded bg-sky-950/60 text-sky-200 border border-sky-500/40">
+                    <kbd className="inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-semibold rounded bg-sky-950/60 text-sky-200 border border-sky-500/40">
                       O
                     </kbd>
                   )}

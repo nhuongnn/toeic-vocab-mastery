@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useState, useMemo, useCallback } from 'react';
+import React, { Suspense, useState, useMemo, useCallback, useEffect } from 'react';
 import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { ArrowLeft, Brain, PlusCircle } from 'lucide-react';
@@ -163,6 +163,36 @@ function MindMapWorkspace() {
       nodes: sourceGraph.nodes.filter((node) => connectedNodeIds.has(node.id)),
     };
   }, [sourceGraph, visibleEdgeTypes]);
+  const availableEdgeTypes = useMemo(
+    () => [...new Set(sourceGraph?.edges.map((edge) => edge.type) ?? [])],
+    [sourceGraph]
+  );
+
+  useEffect(() => {
+    const handleRelationShortcut = (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
+      ) return;
+
+      if (event.key === '0') {
+        setVisibleEdgeTypes(availableEdgeTypes);
+        event.preventDefault();
+        return;
+      }
+
+      const edgeIndex = Number(event.key) - 1;
+      if (edgeIndex >= 0 && edgeIndex < availableEdgeTypes.length) {
+        setVisibleEdgeTypes([availableEdgeTypes[edgeIndex]]);
+        event.preventDefault();
+      }
+    };
+
+    window.addEventListener('keydown', handleRelationShortcut);
+    return () => window.removeEventListener('keydown', handleRelationShortcut);
+  }, [availableEdgeTypes]);
 
   const {
     activeSelectedNodeId,
@@ -375,7 +405,7 @@ function MindMapWorkspace() {
           }}
           rootFamilies={rootFamilies}
           allWords={allVocabularyWords}
-          availableEdgeTypes={[...new Set(sourceGraph?.edges.map((edge) => edge.type) ?? [])]}
+          availableEdgeTypes={availableEdgeTypes}
           visibleEdgeTypes={visibleEdgeTypes}
           onVisibleEdgeTypesChange={setVisibleEdgeTypes}
           searchQuery={searchQuery}

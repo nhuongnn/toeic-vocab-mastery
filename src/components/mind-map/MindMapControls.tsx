@@ -272,7 +272,7 @@ export function MindMapControls({
           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1">
             Loại liên kết
           </span>
-          {availableEdgeTypes.map((type) => {
+          {availableEdgeTypes.map((type, index) => {
             const active = visibleEdgeTypes.includes(type);
             const labels: Record<EdgeType, string> = {
               synonym: 'Đồng nghĩa', antonym: 'Trái nghĩa', family: 'Họ từ',
@@ -284,6 +284,7 @@ export function MindMapControls({
                 key={type}
                 type="button"
                 aria-pressed={active}
+                title={`Nhấn ${index + 1} để chỉ xem ${labels[type]}`}
                 onClick={() => onVisibleEdgeTypesChange(
                   active
                     ? visibleEdgeTypes.filter((item) => item !== type)
@@ -297,6 +298,7 @@ export function MindMapControls({
               >
                 <span className="h-2 w-2 rounded-full" style={{ backgroundColor: active ? EDGE_COLORS[type].slice(0, 7) : '#475569' }} />
                 {labels[type]}
+                <span className="ml-0.5 text-[9px] opacity-60">{index + 1}</span>
               </button>
             );
           })}
@@ -310,11 +312,15 @@ export function MindMapControls({
           </button>
           <button
             type="button"
+            title="Nhấn 0 để hiện tất cả loại liên kết"
             onClick={() => onVisibleEdgeTypesChange(availableEdgeTypes)}
             className="px-2 py-1 text-[10px] font-semibold text-indigo-300 hover:text-indigo-200"
           >
             Hiện tất cả
           </button>
+          <span className="ml-auto text-[10px] text-slate-500">
+            Phím 1–{availableEdgeTypes.length}: lọc · 0: hiện tất cả
+          </span>
         </div>
       )}
     </div>

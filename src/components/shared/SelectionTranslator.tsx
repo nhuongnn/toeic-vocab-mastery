@@ -24,6 +24,7 @@ import {
 import { useSpeech } from '@/hooks/useSpeech';
 import { useTranslate } from '@/hooks/useTranslate';
 import { useChat } from '@/contexts/ChatContext';
+import { useProgress } from '@/contexts/ProgressContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { getCambridgeUrl, getOxfordUrl, getBaseFormInfo } from '@/lib/dictionary';
 import { TranslationProvider } from '@/types/progress';
@@ -98,6 +99,7 @@ export function SelectionTranslator() {
   const { resolvedTheme } = useTheme();
   const isLight = resolvedTheme === 'light';
   const { addSnippetContext } = useChat();
+  const { customItems } = useProgress();
   const { speak } = useSpeech();
   const {
     translate,
@@ -127,6 +129,7 @@ export function SelectionTranslator() {
   const [copiedTranslation, setCopiedTranslation] = useState(false);
   const [aiMenuOpen, setAiMenuOpen] = useState(false);
   const [vocabMenuOpen, setVocabMenuOpen] = useState(false);
+  const [notebookMenuOpen, setNotebookMenuOpen] = useState(false);
   const [isEnabled, setIsEnabled] = useState(() => {
     if (typeof window !== 'undefined') {
       const saved = localStorage.getItem('selection_translate_enabled');
@@ -396,6 +399,16 @@ export function SelectionTranslator() {
 
   const vocabMatches = useMemo(() => vocabSearch?.matches ?? [], [vocabSearch]);
   const totalVocabMatches = vocabSearch?.totalMatches ?? 0;
+  const notebookMatches = useMemo(() => {
+    if (!state.visible || !state.originalText) return [];
+    const selected = state.originalText.toLowerCase().replace(/[^a-z0-9' -]/g, ' ').replace(/\s+/g, ' ').trim();
+    const selectedTokens = new Set(selected.split(' '));
+    return customItems.filter((item) => {
+      if (item.type !== 'vocabulary') return false;
+      const term = item.text.toLowerCase().replace(/[^a-z0-9' -]/g, ' ').replace(/\s+/g, ' ').trim();
+      return term && (selected === term || ` ${selected} `.includes(` ${term} `) || (term.split(' ').length === 1 && selectedTokens.has(term)));
+    }).slice(0, 12);
+  }, [customItems, state.visible, state.originalText]);
 
   // Shortcut keys 1 through 8 handler
   useEffect(() => {
@@ -436,6 +449,21 @@ export function SelectionTranslator() {
           const chosen = vocabMatches[navMatch - 1];
           handleCloseAfterNavigate();
           router.push(getSystemWordDetailUrl(chosen.word.id));
+          return;
+        }
+      }
+      if (notebookMenuOpen) {
+        if (e.key === 'Escape' || e.key === '8') {
+          e.preventDefault();
+          setNotebookMenuOpen(false);
+          return;
+        }
+        const index = e.key >= '1' && e.key <= '9' ? Number(e.key) - 1 : -1;
+        const item = notebookMatches[index];
+        if (item) {
+          e.preventDefault();
+          handleCloseAfterNavigate();
+          router.push(`/notebook?openItem=${encodeURIComponent(item.id)}`);
           return;
         }
       }
@@ -509,6 +537,12 @@ export function SelectionTranslator() {
             } else if (vocabMatches.length > 1) {
               setAiMenuOpen(false);
               setVocabMenuOpen((prev) => !prev);
+            } else if (notebookMatches.length === 1) {
+              handleCloseAfterNavigate();
+              router.push(`/notebook?openItem=${encodeURIComponent(notebookMatches[0].id)}`);
+            } else if (notebookMatches.length > 1) {
+              setAiMenuOpen(false);
+              setNotebookMenuOpen((prev) => !prev);
             }
             break;
         }
@@ -541,6 +575,9 @@ export function SelectionTranslator() {
               const target = vocabMatches[0];
               handleCloseAfterNavigate();
               router.push(getSystemWordDetailUrl(target.word.id));
+            } else if (notebookMatches.length > 0) {
+              handleCloseAfterNavigate();
+              router.push(`/notebook?openItem=${encodeURIComponent(notebookMatches[0].id)}`);
             }
             break;
         }
@@ -556,7 +593,9 @@ export function SelectionTranslator() {
     state.mode,
     aiMenuOpen,
     vocabMenuOpen,
+    notebookMenuOpen,
     vocabMatches,
+    notebookMatches,
     cambridgeUrl,
     oxfordUrl,
     router,
@@ -648,6 +687,7 @@ export function SelectionTranslator() {
 
   const openAiBelow = state.selectionRect ? state.selectionRect.top < 220 : true;
   const primaryMatch = vocabMatches[0];
+  const primaryNotebookMatch = notebookMatches[0];
   const hasMultipleMatches = vocabMatches.length > 1;
   const showNormalizedHint = Boolean(
     vocabSearch &&
@@ -990,7 +1030,29 @@ export function SelectionTranslator() {
           </button>
 
           {/* 8. Link to System Vocabulary detail (if matched directly or via Mind Map) */}
-          {primaryMatch && (
+          {(primaryMatch || primaryNotebookMatch) && (
+            !primaryMatch ? notebookMatches.length > 1 ? (
+              <button
+                type="button"
+                onClick={() => setNotebookMenuOpen((open) => !open)}
+                className={`${menuButtonBaseClass} bg-violet-500/20 hover:bg-violet-500/35 border-violet-400/45 text-violet-200 hover:text-white`}
+                title={`Tìm thấy ${notebookMatches.length} mục trong sổ tay (Phím 8)`}
+              >
+                <BookOpen className="w-3.5 h-3.5" /><span>{primaryNotebookMatch.text}</span><span>+{notebookMatches.length - 1}</span><kbd className={menuKbdClass}>8</kbd>
+              </button>
+            ) : (
+              <Link
+                href={`/notebook?openItem=${encodeURIComponent(primaryNotebookMatch.id)}`}
+                onClick={handleCloseAfterNavigate}
+                className={`${menuButtonBaseClass} bg-violet-500/20 hover:bg-violet-500/35 border-violet-400/45 text-violet-200 hover:text-white`}
+                title={`Mở sổ tay: ${primaryNotebookMatch.text} (Phím 8)`}
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>{primaryNotebookMatch.text}</span>
+                {notebookMatches.length > 1 && <span className="text-[10px]">+{notebookMatches.length - 1}</span>}
+                <kbd className={menuKbdClass}>8</kbd>
+              </Link>
+            ) : (
             hasMultipleMatches ? (
               <button
                 type="button"
@@ -1079,6 +1141,19 @@ export function SelectionTranslator() {
                 <kbd className={menuKbdClass}>8</kbd>
               </Link>
             )
+            )
+          )}
+          {primaryMatch && primaryNotebookMatch && (
+            <button
+              type="button"
+              onClick={() => { setVocabMenuOpen(false); setNotebookMenuOpen((open) => !open); }}
+              className={`${menuButtonBaseClass} bg-violet-500/20 hover:bg-violet-500/35 border-violet-400/45 text-violet-200 hover:text-white`}
+              title={`Tìm trong sổ tay cá nhân: ${notebookMatches.length} mục`}
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>Sổ tay: {primaryNotebookMatch.text}</span>
+              {notebookMatches.length > 1 && <span>+{notebookMatches.length - 1}</span>}
+            </button>
           )}
 
           <div className="w-px h-4 bg-slate-700/80 hidden sm:block" />
@@ -1113,6 +1188,18 @@ export function SelectionTranslator() {
                 )}
               </div>
               {renderSystemVocabMatchesList(true)}
+            </div>
+          )}
+          {notebookMenuOpen && notebookMatches.length > 0 && (
+            <div className="pt-2 border-t border-slate-800/90 space-y-2 animate-in fade-in duration-150">
+              <div className="px-1 text-[11px] font-bold text-violet-300">Sổ tay cá nhân ({notebookMatches.length})</div>
+              <div className="space-y-1.5 max-h-56 overflow-y-auto">
+                {notebookMatches.map((item, idx) => (
+                  <Link key={item.id} href={`/notebook?openItem=${encodeURIComponent(item.id)}`} onClick={handleCloseAfterNavigate} className="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-950/75 hover:bg-violet-950/40 border border-slate-800/80 text-xs text-white">
+                    <span className="font-bold">{item.text}</span><span className="text-slate-400 line-clamp-1">{item.explanation}</span><kbd className={cardKbdClass}>{idx + 1}</kbd>
+                  </Link>
+                ))}
+              </div>
             </div>
           )}
         </>

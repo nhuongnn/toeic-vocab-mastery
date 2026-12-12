@@ -42,6 +42,16 @@ export default function NotebookPage() {
   const [isManualSyncing, setIsManualSyncing] = useState(false);
   const searchInputRef = React.useRef<HTMLInputElement>(null);
 
+  React.useEffect(() => {
+    const itemId = new URLSearchParams(window.location.search).get('openItem');
+    if (!itemId) return;
+    const item = customItems.find((entry) => entry.id === itemId);
+    if (item) {
+      setDetailItem(item);
+      window.history.replaceState(window.history.state, '', '/notebook');
+    }
+  }, [customItems]);
+
   const mindMapItem = useMemo(
     () =>
       mindMapItemId

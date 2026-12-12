@@ -35,7 +35,6 @@ interface YouGlishWidget {
   pause: () => void;
   next: () => void;
   previous: () => void;
-  close: () => void;
 }
 
 declare global {
@@ -219,7 +218,6 @@ export const VideoSection = forwardRef<VideoSectionHandle, VideoSectionProps>(fu
     }
     return () => {
       disposed = true;
-      youGlishWidgetRef.current?.close();
       youGlishWidgetRef.current = null;
       if (window.onYouglishAPIReady === mountWidget) delete window.onYouglishAPIReady;
     };

@@ -12,6 +12,7 @@ import {
   History,
   CheckCircle2,
   Trophy,
+  Timer,
 } from 'lucide-react';
 import { VocabularyWord } from '@/types/vocabulary';
 import { useProgress } from '@/contexts/ProgressContext';
@@ -21,6 +22,9 @@ import { DictionaryLinks } from '@/components/word/DictionaryLinks';
 import { getFlashcardsUrl, getWordMindMapUrl } from '@/lib/vocabulary-helpers';
 import { buildWordStudyUrl } from '@/lib/vocab-study';
 import { getCambridgeUrl, getOxfordUrl } from '@/lib/dictionary';
+import { useTheme } from '@/contexts/ThemeContext';
+
+const FLASHCARD_RECALL_DURATION_SECONDS = 13;
 
 interface FlashcardDeckProps {
   words: VocabularyWord[];
@@ -38,7 +42,11 @@ export function FlashcardDeck({
   const [navIndex, setNavIndex] = useState<number | null>(null);
   const [isFlipped, setIsFlipped] = useState(false);
   const [completed, setCompleted] = useState(false);
+  const [frontSecondsLeft, setFrontSecondsLeft] = useState(FLASHCARD_RECALL_DURATION_SECONDS);
   const cardRef = useRef<HTMLDivElement | null>(null);
+  const timerCardIdRef = useRef<string | null>(null);
+  const remainingSecondsRef = useRef(FLASHCARD_RECALL_DURATION_SECONDS);
+  const { resolvedTheme } = useTheme();
   const { recordReview, recordVocabStudy, vocabStudyState } = useProgress();
   const { speak } = useSpeech();
 
@@ -46,6 +54,50 @@ export function FlashcardDeck({
   const rawIndex = navIndex !== null ? navIndex : initialWordIndex >= 0 ? initialWordIndex : 0;
   const safeIndex = words.length > 0 ? Math.min(rawIndex, words.length - 1) : 0;
   const currentWord = words[safeIndex];
+
+  useEffect(() => {
+    if (!currentWord) {
+      timerCardIdRef.current = null;
+      remainingSecondsRef.current = FLASHCARD_RECALL_DURATION_SECONDS;
+      setFrontSecondsLeft(FLASHCARD_RECALL_DURATION_SECONDS);
+      return;
+    }
+
+    const isNewCard = timerCardIdRef.current !== currentWord.id;
+    if (isNewCard) {
+      timerCardIdRef.current = currentWord.id;
+      remainingSecondsRef.current = FLASHCARD_RECALL_DURATION_SECONDS;
+      setFrontSecondsLeft(FLASHCARD_RECALL_DURATION_SECONDS);
+    }
+
+    if (isFlipped) return;
+
+    const deadline = Date.now() + remainingSecondsRef.current * 1000;
+    const interval = window.setInterval(() => {
+      const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      remainingSecondsRef.current = remaining;
+      setFrontSecondsLeft(remaining);
+    }, 100);
+
+    return () => {
+      window.clearInterval(interval);
+      const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      remainingSecondsRef.current = remaining;
+      setFrontSecondsLeft(remaining);
+    };
+  }, [currentWord?.id, isFlipped]);
+
+  const countdownColors = resolvedTheme === 'light'
+    ? frontSecondsLeft <= 2
+      ? { text: '#be123c', bg: '#fff1f2', border: '#fda4af', track: '#ffe4e6' }
+      : frontSecondsLeft <= 6
+        ? { text: '#b45309', bg: '#fffbeb', border: '#fcd34d', track: '#fef3c7' }
+        : { text: '#35509a', bg: '#eff6ff', border: '#bfdbfe', track: '#dbeafe' }
+    : frontSecondsLeft <= 2
+      ? { text: '#fb7185', bg: 'rgba(225, 29, 72, 0.18)', border: 'rgba(251, 113, 133, 0.55)', track: 'rgba(244, 63, 94, 0.2)' }
+      : frontSecondsLeft <= 6
+        ? { text: '#fbbf24', bg: 'rgba(217, 119, 6, 0.16)', border: 'rgba(251, 191, 36, 0.5)', track: 'rgba(245, 158, 11, 0.2)' }
+        : { text: '#a5b4fc', bg: 'rgba(99, 102, 241, 0.14)', border: 'rgba(129, 140, 248, 0.4)', track: 'rgba(129, 140, 248, 0.2)' };
 
   const flashcardsReturnUrl = currentWord
     ? getFlashcardsUrl({
@@ -228,6 +280,37 @@ export function FlashcardDeck({
             <RotateCw className="w-3 h-3 text-indigo-400 group-hover:rotate-180 transition-transform duration-500" />
             <span>Click to flip</span>
           </span>
+        </div>
+
+        <div
+          role="timer"
+          aria-label={`Thời gian ghi nhớ còn ${frontSecondsLeft} giây`}
+          className="absolute top-4 left-4 flex items-center gap-2 rounded-full px-2.5 py-1.5 border backdrop-blur-sm transition-colors duration-300"
+          style={{
+            color: countdownColors.text,
+            backgroundColor: countdownColors.bg,
+            borderColor: countdownColors.border,
+          }}
+        >
+          <span className="relative flex h-5 w-5 items-center justify-center">
+            <svg className="absolute inset-0 -rotate-90" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" fill="none" stroke={countdownColors.track} strokeWidth="2.5" />
+              <circle
+                cx="12"
+                cy="12"
+                r="10"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeDasharray={2 * Math.PI * 10}
+                strokeDashoffset={2 * Math.PI * 10 * (1 - frontSecondsLeft / FLASHCARD_RECALL_DURATION_SECONDS)}
+                strokeLinecap="round"
+                className="transition-[stroke-dashoffset] duration-200"
+              />
+            </svg>
+            <Timer className="h-2.5 w-2.5" aria-hidden="true" />
+          </span>
+          <span className="font-mono text-xs font-bold tabular-nums">00:{String(frontSecondsLeft).padStart(2, '0')}</span>
         </div>
 
         {!isFlipped ? (

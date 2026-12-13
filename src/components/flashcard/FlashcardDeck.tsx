@@ -14,6 +14,7 @@ import {
   Trophy,
   Timer,
   Image as ImageIcon,
+  X,
 } from 'lucide-react';
 import { VocabularyWord } from '@/types/vocabulary';
 import { useProgress } from '@/contexts/ProgressContext';
@@ -49,6 +50,9 @@ export function FlashcardDeck({
     url?: string;
     status: 'loading' | 'ready' | 'error';
   } | null>(null);
+  const [isImagePopupOpen, setIsImagePopupOpen] = useState(false);
+  const [imagePopupPosition, setImagePopupPosition] = useState<{ x: number; y: number } | null>(null);
+  const imageDragRef = useRef<{ pointerId: number; startX: number; startY: number; x: number; y: number } | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const imageButtonRef = useRef<HTMLButtonElement | null>(null);
   const timerCardIdRef = useRef<string | null>(null);
@@ -81,6 +85,8 @@ export function FlashcardDeck({
       const imageUrl = data.results?.[0]?.urls?.regular;
       if (!imageUrl) throw new Error('No image returned');
       setVisualImage({ wordId: word.id, url: imageUrl, status: 'ready' });
+      setImagePopupPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
+      setIsImagePopupOpen(true);
     } catch {
       setVisualImage({ wordId: word.id, status: 'error' });
     }
@@ -213,10 +219,17 @@ export function FlashcardDeck({
         }
         if (e.key.toLowerCase() === 'a' && isFlipped) {
           e.preventDefault();
-          imageButtonRef.current?.click();
+          if (visualImage?.wordId === currentWord.id && visualImage.url) {
+            setImagePopupPosition((position) => position || { x: window.innerWidth / 2, y: window.innerHeight / 2 });
+            setIsImagePopupOpen(true);
+          } else {
+            imageButtonRef.current?.click();
+          }
           return;
         }
       }
+
+      if (e.key === 'Escape') setIsImagePopupOpen(false);
 
       if (e.code === 'Space') {
         e.preventDefault();
@@ -231,7 +244,7 @@ export function FlashcardDeck({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isFlipped, completed, safeIndex, currentWord, speak, wordDetailUrl]);
+  }, [isFlipped, completed, safeIndex, currentWord, speak, wordDetailUrl, visualImage]);
 
   if (words.length === 0) {
     return (
@@ -435,49 +448,9 @@ export function FlashcardDeck({
               "{currentWord.examples.business[0]}"
             </div>
 
-            {/* Optional visual memory aid: request an image only after the learner asks for one. */}
-            <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3">
-              {visualImage?.wordId === currentWord.id && visualImage.url ? (
-                <img
-                  src={visualImage.url}
-                  alt={`Minh họa ${currentWord.word}: ${currentWord.visual.imageDescription}`}
-                  onClick={(event) => event.stopPropagation()}
-                  onError={() => setVisualImage({ wordId: currentWord.id, status: 'error' })}
-                  className="max-h-40 w-full rounded-lg object-cover"
-                />
-              ) : (
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-[11px] text-slate-400">Tạo ảnh AI để ghi nhớ từ vựng qua hình ảnh.</p>
-                  <button
-                    type="button"
-                    ref={imageButtonRef}
-                    onClick={generateVisualImage}
-                    aria-keyshortcuts="a"
-                    title="Tạo ảnh AI (Phím A)"
-                    disabled={visualImage?.wordId === currentWord.id && visualImage.status === 'loading'}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-xs font-semibold text-amber-300 transition-colors hover:bg-amber-500/20 disabled:cursor-wait disabled:opacity-60"
-                  >
-                    {visualImage?.wordId === currentWord.id && visualImage.status === 'loading' ? (
-                      <RotateCw className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <ImageIcon className="h-3.5 w-3.5" />
-                    )}
-                    <span>
-                      {visualImage?.wordId === currentWord.id && visualImage.status === 'loading'
-                        ? 'Đang tạo ảnh...'
-                        : visualImage?.wordId === currentWord.id && visualImage.status === 'error'
-                          ? 'Thử tạo lại ảnh'
-                          : 'Tạo ảnh AI'}
-                    </span>
-                  </button>
-                </div>
-              )}
-            </div>
-
             {/* Word Detail, Dictionary & Mind Map Quick Links */}
             <div className="pt-2 flex items-center gap-2.5 border-t border-slate-800/60 overflow-x-auto">
               <div className="flex items-center gap-2 whitespace-nowrap">
-                <span className="text-[11px] text-slate-400">Tra cứu &amp; Khám phá:</span>
                 <Link
                   href={getWordMindMapUrl(currentWord.id, flashcardsReturnUrl)}
                   onClick={(e) => e.stopPropagation()}
@@ -488,6 +461,44 @@ export function FlashcardDeck({
                   <span>Mind Map</span>
                   <kbd className="inline-flex items-center justify-center min-w-4 h-4 px-1 text-[10px] font-mono font-semibold rounded bg-purple-950/70 text-purple-200 border border-purple-500/40">M</kbd>
                 </Link>
+                {visualImage?.wordId === currentWord.id && visualImage.url ? (
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setImagePopupPosition((position) => position || { x: window.innerWidth / 2, y: window.innerHeight / 2 });
+                      setIsImagePopupOpen(true);
+                    }}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-300 transition-colors hover:bg-amber-500/20"
+                    title="Xem ảnh minh họa"
+                  >
+                    <ImageIcon className="h-3.5 w-3.5" />
+                    <span>Ảnh AI</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    ref={imageButtonRef}
+                    onClick={generateVisualImage}
+                    aria-keyshortcuts="a"
+                    title="Tạo ảnh AI (Phím A)"
+                    disabled={visualImage?.wordId === currentWord.id && visualImage.status === 'loading'}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-300 transition-colors hover:bg-amber-500/20 disabled:cursor-wait disabled:opacity-60"
+                  >
+                    {visualImage?.wordId === currentWord.id && visualImage.status === 'loading' ? (
+                      <RotateCw className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <ImageIcon className="h-3.5 w-3.5" />
+                    )}
+                    <span>
+                      {visualImage?.wordId === currentWord.id && visualImage.status === 'loading'
+                        ? 'Đang tạo...'
+                        : visualImage?.wordId === currentWord.id && visualImage.status === 'error'
+                          ? 'Thử lại ảnh'
+                          : 'Tạo ảnh'}
+                    </span>
+                  </button>
+                )}
               </div>
               <div className="shrink-0 whitespace-nowrap"><DictionaryLinks word={currentWord.word} variant="buttons" showShortcuts className="flex-nowrap gap-2.5" /></div>
             </div>
@@ -499,6 +510,72 @@ export function FlashcardDeck({
           Press Spacebar to flip card
         </div>
       </div>
+
+      {isImagePopupOpen && visualImage?.url && visualImage.wordId === currentWord.id && (
+        <div
+          className="fixed inset-0 z-[100] bg-black/35"
+          onClick={() => setIsImagePopupOpen(false)}
+          role="presentation"
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Ảnh minh họa từ ${currentWord.word}`}
+            onClick={(event) => event.stopPropagation()}
+            className="fixed max-h-[90vh] max-w-[94vw] overflow-hidden rounded-xl border border-slate-700 bg-slate-950 shadow-2xl"
+            style={{
+              left: imagePopupPosition?.x ?? '50%',
+              top: imagePopupPosition?.y ?? '50%',
+              transform: 'translate(-50%, -50%)',
+            }}
+          >
+            <header
+              className="flex cursor-move touch-none items-center justify-between gap-6 border-b border-slate-800 bg-slate-900 px-3 py-2"
+              onPointerDown={(event) => {
+                if (event.target instanceof HTMLElement && event.target.closest('button')) return;
+                const rect = event.currentTarget.parentElement?.getBoundingClientRect();
+                if (!rect) return;
+                imageDragRef.current = {
+                  pointerId: event.pointerId,
+                  startX: event.clientX,
+                  startY: event.clientY,
+                  x: rect.left + rect.width / 2,
+                  y: rect.top + rect.height / 2,
+                };
+                event.currentTarget.setPointerCapture(event.pointerId);
+              }}
+              onPointerMove={(event) => {
+                const drag = imageDragRef.current;
+                if (!drag || drag.pointerId !== event.pointerId) return;
+                setImagePopupPosition({ x: drag.x + event.clientX - drag.startX, y: drag.y + event.clientY - drag.startY });
+              }}
+              onPointerUp={(event) => {
+                if (imageDragRef.current?.pointerId === event.pointerId) imageDragRef.current = null;
+              }}
+              onPointerCancel={() => { imageDragRef.current = null; }}
+            >
+              <span className="text-xs font-semibold text-slate-200">{currentWord.word}</span>
+              <button
+                type="button"
+                aria-label="Đóng ảnh"
+                onClick={() => setIsImagePopupOpen(false)}
+                className="rounded-md p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </header>
+            <img
+              src={visualImage.url}
+              alt={`Minh họa ${currentWord.word}: ${currentWord.visual.imageDescription}`}
+              onError={() => {
+                setVisualImage({ wordId: currentWord.id, status: 'error' });
+                setIsImagePopupOpen(false);
+              }}
+              className="block h-auto max-h-[calc(90vh-42px)] w-auto max-w-[94vw] object-contain"
+            />
+          </section>
+        </div>
+      )}
 
       {/* SRS Rating Buttons (Show when flipped) */}
       {isFlipped && (

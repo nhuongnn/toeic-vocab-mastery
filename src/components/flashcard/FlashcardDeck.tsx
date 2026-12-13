@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   Trophy,
   Timer,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { VocabularyWord } from '@/types/vocabulary';
 import { useProgress } from '@/contexts/ProgressContext';
@@ -43,7 +44,13 @@ export function FlashcardDeck({
   const [isFlipped, setIsFlipped] = useState(false);
   const [completed, setCompleted] = useState(false);
   const [frontSecondsLeft, setFrontSecondsLeft] = useState(FLASHCARD_RECALL_DURATION_SECONDS);
+  const [visualImage, setVisualImage] = useState<{
+    wordId: string;
+    url?: string;
+    status: 'loading' | 'ready' | 'error';
+  } | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
+  const imageButtonRef = useRef<HTMLButtonElement | null>(null);
   const timerCardIdRef = useRef<string | null>(null);
   const remainingSecondsRef = useRef(FLASHCARD_RECALL_DURATION_SECONDS);
   const { resolvedTheme } = useTheme();
@@ -54,6 +61,30 @@ export function FlashcardDeck({
   const rawIndex = navIndex !== null ? navIndex : initialWordIndex >= 0 ? initialWordIndex : 0;
   const safeIndex = words.length > 0 ? Math.min(rawIndex, words.length - 1) : 0;
   const currentWord = words[safeIndex];
+
+  const generateVisualImage = async (event: React.MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+    if (!currentWord) return;
+
+    const word = currentWord;
+    setVisualImage({ wordId: word.id, status: 'loading' });
+    try {
+      const params = new URLSearchParams({
+        word: word.word,
+        query: word.visual.imageKeyword || word.word,
+        description: word.visual.imageDescription || word.deepMeaning.coreConcept,
+        style: '3d',
+      });
+      const response = await fetch(`/api/images?${params.toString()}`);
+      if (!response.ok) throw new Error('Image generation failed');
+      const data = await response.json();
+      const imageUrl = data.results?.[0]?.urls?.regular;
+      if (!imageUrl) throw new Error('No image returned');
+      setVisualImage({ wordId: word.id, url: imageUrl, status: 'ready' });
+    } catch {
+      setVisualImage({ wordId: word.id, status: 'error' });
+    }
+  };
 
   useEffect(() => {
     if (!currentWord) {
@@ -178,6 +209,11 @@ export function FlashcardDeck({
         if (e.key.toLowerCase() === 'm') {
           e.preventDefault();
           window.open(getWordMindMapUrl(currentWord.id, flashcardsReturnUrl), '_blank', 'noopener,noreferrer');
+          return;
+        }
+        if (e.key.toLowerCase() === 'a' && isFlipped) {
+          e.preventDefault();
+          imageButtonRef.current?.click();
           return;
         }
       }
@@ -399,6 +435,45 @@ export function FlashcardDeck({
               "{currentWord.examples.business[0]}"
             </div>
 
+            {/* Optional visual memory aid: request an image only after the learner asks for one. */}
+            <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3">
+              {visualImage?.wordId === currentWord.id && visualImage.url ? (
+                <img
+                  src={visualImage.url}
+                  alt={`Minh họa ${currentWord.word}: ${currentWord.visual.imageDescription}`}
+                  onClick={(event) => event.stopPropagation()}
+                  onError={() => setVisualImage({ wordId: currentWord.id, status: 'error' })}
+                  className="max-h-40 w-full rounded-lg object-cover"
+                />
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[11px] text-slate-400">Tạo ảnh AI để ghi nhớ từ vựng qua hình ảnh.</p>
+                  <button
+                    type="button"
+                    ref={imageButtonRef}
+                    onClick={generateVisualImage}
+                    aria-keyshortcuts="a"
+                    title="Tạo ảnh AI (Phím A)"
+                    disabled={visualImage?.wordId === currentWord.id && visualImage.status === 'loading'}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-xs font-semibold text-amber-300 transition-colors hover:bg-amber-500/20 disabled:cursor-wait disabled:opacity-60"
+                  >
+                    {visualImage?.wordId === currentWord.id && visualImage.status === 'loading' ? (
+                      <RotateCw className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <ImageIcon className="h-3.5 w-3.5" />
+                    )}
+                    <span>
+                      {visualImage?.wordId === currentWord.id && visualImage.status === 'loading'
+                        ? 'Đang tạo ảnh...'
+                        : visualImage?.wordId === currentWord.id && visualImage.status === 'error'
+                          ? 'Thử tạo lại ảnh'
+                          : 'Tạo ảnh AI'}
+                    </span>
+                  </button>
+                </div>
+              )}
+            </div>
+
             {/* Word Detail, Dictionary & Mind Map Quick Links */}
             <div className="pt-2 flex items-center gap-2.5 border-t border-slate-800/60 overflow-x-auto">
               <div className="flex items-center gap-2 whitespace-nowrap">
@@ -416,7 +491,7 @@ export function FlashcardDeck({
               </div>
               <div className="shrink-0 whitespace-nowrap"><DictionaryLinks word={currentWord.word} variant="buttons" showShortcuts className="flex-nowrap gap-2.5" /></div>
             </div>
-            <p className="text-xs text-slate-400">Phím tắt: C Cambridge · O Oxford · M Mind Map · P phát âm · D chi tiết từ · Space lật thẻ</p>
+            <p className="text-xs text-slate-400">Phím tắt: A tạo ảnh · C Cambridge · O Oxford · M Mind Map · P phát âm · D chi tiết từ · Space lật thẻ</p>
           </div>
         )}
 

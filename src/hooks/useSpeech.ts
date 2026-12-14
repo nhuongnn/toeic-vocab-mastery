@@ -130,6 +130,8 @@ export function useSpeech() {
         const playPromise = audio.play();
         if (playPromise !== undefined) {
           playPromise.catch((err) => {
+            // stop() or a newer speak() interrupts this promise; the robot voice must not take over then.
+            if (audioRef.current !== audio) return;
             console.warn('Audio play prevented or failed, fallback to SpeechSynthesis:', err);
             audioRef.current = null;
             playSpeechSynthesis(cleanText, accent, rate);

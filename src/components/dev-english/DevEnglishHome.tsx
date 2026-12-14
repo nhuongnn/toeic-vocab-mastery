@@ -1,0 +1,174 @@
+'use client';
+
+import React from 'react';
+import Link from 'next/link';
+import { Check, ChevronRight } from 'lucide-react';
+import type { DevEnglishProgress } from '@/types/dev-english';
+import { devItems, devSessions, getDevItem } from '@/data/dev-english';
+import { useDevEnglishProgress } from '@/hooks/useDevEnglishProgress';
+import { useMounted } from '@/hooks/useMounted';
+import {
+  SESSION_STEPS,
+  cardId,
+  dueCardIds,
+  getChatStats,
+  getDictationPercent,
+  getNextSession,
+  splitCardId,
+} from '@/lib/dev-english/progress';
+import { Panel } from './ui';
+
+const ROADMAP = [
+  { weeks: '1–2', title: 'Hỏi và nhờ giúp' },
+  { weeks: '3–4', title: 'Báo việc đã làm, standup trên Slack' },
+  { weeks: '5–6', title: 'Báo tiến độ, bàn giao' },
+  { weeks: '7–8', title: 'Đề xuất, đồng ý, phản đối' },
+  { weeks: '9–10', title: 'Debug qua chat' },
+  { weeks: '11–12', title: 'Làm rõ yêu cầu, hẹn việc' },
+];
+
+const LINK_PRIMARY =
+  'inline-flex min-h-11 items-center justify-center rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500';
+
+function getSummary(progress: DevEnglishProgress): [string, string][] {
+  const records = devSessions.flatMap((session) => progress.sessions[session.id] ?? []);
+  const dictation = records.map(getDictationPercent).filter((value): value is number => value !== null);
+  const chat = getChatStats(records.flatMap((record) => record.chat), devItems);
+  const learned = devItems.filter((item) => progress.cards[cardId(item.id, 'type')]).length;
+
+  const rows: [string, string][] = [];
+  if (learned) rows.push(['Cụm đã học', `${learned}/${devItems.length}`]);
+  if (dictation.length) {
+    rows.push(['Chép chính tả đúng', `${Math.round(dictation.reduce((a, b) => a + b, 0) / dictation.length)}% số từ`]);
+  }
+  if (chat.turns) rows.push(['Lỗi khi chat', `${chat.errorsPer100Words} trên 100 từ`]);
+  return rows;
+}
+
+export function DevEnglishHome() {
+  const mounted = useMounted();
+  const { progress } = useDevEnglishProgress();
+  const next = getNextSession(progress, devSessions);
+  const due = mounted ? dueCardIds(progress).filter((id) => getDevItem(splitCardId(id).itemId)).length : 0;
+  const summary = mounted ? getSummary(progress) : [];
+  const started = next ? progress.sessions[next.id] !== undefined : false;
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-8 px-4 py-8 sm:px-6 sm:py-10">
+      <header className="space-y-3">
+        <h1 className="text-3xl font-bold tracking-tight text-slate-100 sm:text-4xl">Tiếng Anh cho dev</h1>
+        <p className="max-w-2xl text-base leading-relaxed text-slate-300">
+          Nghe dev thật kể chuyện đi làm, học những cụm họ hay dùng, rồi dùng ngay khi chat với đồng nghiệp AI.
+          Mỗi buổi 45 phút, mỗi tuần 5 buổi. Tiến độ ở đây tách riêng khỏi phần TOEIC.
+        </p>
+      </header>
+
+      <Panel className="space-y-4" aria-busy={!mounted}>
+        {next ? (
+          <>
+            <div className="space-y-1">
+              <h2 className="text-xl font-bold text-slate-100">
+                Buổi {next.day}: {next.titleVi}
+              </h2>
+              <p className="text-base leading-relaxed text-slate-400">{next.goalVi}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <Link href={`/dev-english/session/${next.id}`} className={LINK_PRIMARY}>
+                {started ? 'Học tiếp' : 'Bắt đầu'}
+              </Link>
+              {due > 0 && (
+                <Link href="/dev-english/review" className="py-2 text-sm font-medium text-indigo-400 underline">
+                  Chỉ ôn {due} thẻ đến hạn
+                </Link>
+              )}
+            </div>
+          </>
+        ) : (
+          <>
+            <h2 className="text-xl font-bold text-slate-100">Bạn đã học xong tuần này</h2>
+            <p className="text-base leading-relaxed text-slate-400">
+              Các tuần tiếp theo chưa có nội dung. Trong lúc chờ, ôn thẻ đến hạn và nghe lại các đoạn còn khó.
+            </p>
+            <Link href="/dev-english/review" className={LINK_PRIMARY}>
+              {due > 0 ? `Ôn ${due} thẻ đến hạn` : 'Mở phần ôn'}
+            </Link>
+          </>
+        )}
+      </Panel>
+
+      {summary.length > 0 && (
+        <dl className="grid gap-4 sm:grid-cols-3">
+          {summary.map(([label, value]) => (
+            <div key={label} className="border-l-2 border-slate-700 pl-4">
+              <dt className="text-sm text-slate-400">{label}</dt>
+              <dd className="text-xl font-bold text-slate-100">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-4">
+          <h2 className="text-lg font-bold text-slate-100">Tuần 3: Standup trên Slack</h2>
+          <Link href="/dev-english/phrases" className="py-2 text-sm font-medium text-indigo-400 underline">
+            Xem và lật thẻ {devItems.length} cụm từ
+          </Link>
+        </div>
+        <ul className="divide-y divide-slate-800 overflow-hidden rounded-2xl border border-slate-800 bg-slate-900">
+          {devSessions.map((session) => {
+            const record = mounted ? progress.sessions[session.id] : undefined;
+            const done = record?.status === 'done';
+            return (
+              <li key={session.id}>
+                <Link
+                  href={`/dev-english/session/${session.id}`}
+                  className="flex items-center gap-4 px-4 py-4 hover:bg-slate-800/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-500 sm:px-5"
+                >
+                  <span
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
+                      done ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-300'
+                    }`}
+                  >
+                    {done ? <Check className="h-4 w-4" aria-label="Đã xong" /> : session.day}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-base font-semibold text-slate-100">{session.titleVi}</span>
+                    <span className="block text-sm text-slate-400">
+                      {record && !done && record.step > 0
+                        ? `Đang ở bước ${record.step + 1}/${SESSION_STEPS.length}`
+                        : `Nghe ${session.clip.wordsPerMinute} từ/phút, ${
+                            session.chat.mode === 'voice' ? 'chat bằng tin nhắn thoại' : 'chat chữ'
+                          }`}
+                    </span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-slate-500" />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-bold text-slate-100">Lộ trình nghe và chat, 12 tuần</h2>
+        <ol className="space-y-2">
+          {ROADMAP.map(({ weeks, title }) => {
+            const available = weeks === '3–4';
+            return (
+              <li key={weeks} className="flex gap-4 text-base">
+                <span className="w-24 shrink-0 whitespace-nowrap text-slate-400">Tuần {weeks}</span>
+                <span className={available ? 'font-semibold text-slate-100' : 'text-slate-400'}>
+                  {title}
+                  {available && ' (đang có tuần 3)'}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+        <p className="text-sm leading-relaxed text-slate-400">
+          Hiện chỉ có tuần 3 để học thử. Các tuần khác sẽ được thêm sau khi cách học này được chỉnh cho hợp với bạn.
+        </p>
+      </section>
+    </div>
+  );
+}

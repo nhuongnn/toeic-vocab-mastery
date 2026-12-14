@@ -31,6 +31,7 @@ import {
   MessageSquare,
   Bookmark,
   Brain,
+  CodeXml,
 } from 'lucide-react';
 import { allVocabularyWords } from '@/data/vocabulary';
 import { LEVEL_CONFIG } from '@/lib/vocabulary-helpers';
@@ -277,6 +278,7 @@ export function Navbar() {
   };
 
   const isSkillsActive =
+    pathname.startsWith('/dev-english') ||
     pathname.startsWith('/grammar') ||
     pathname.startsWith('/pronunciation') ||
     pathname.startsWith('/reading') ||
@@ -294,6 +296,15 @@ export function Navbar() {
     pathname.startsWith('/ai-chat');
 
   const skillItems = [
+    {
+      href: '/dev-english',
+      label: 'Tiếng Anh cho dev',
+      desc: 'Nghe dev thật nói, học cụm hay dùng & chat với đồng nghiệp AI',
+      icon: CodeXml,
+      color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
+      badge: 'Mới',
+      badgeColor: 'bg-emerald-500/20 border-emerald-500/35 text-emerald-300',
+    },
     {
       href: '/mind-map',
       label: 'Mind Map Từ vựng',

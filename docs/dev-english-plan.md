@@ -1,0 +1,435 @@
+# Dev English: kế hoạch triển khai
+
+Phần học tiếng Anh cho software engineer, tách khỏi phần TOEIC. Trạng thái: **giai đoạn 1 xong, đang chờ học thử một tuần**. Mở ở `/dev-english`.
+
+Ưu tiên hiện tại: **nghe và chat (gõ chữ)**, trên nền từ vựng và ngữ pháp vững. Nói chuyển sang vòng 2.
+
+## 1. Mục tiêu
+
+Lộ trình 24 tuần chia hai vòng. Thời lượng đã chốt: **45 phút/buổi, 5 buổi/tuần**.
+
+### Vòng 1, tuần 1–12: nghe và chat
+
+| Mảng | Đích sau 12 tuần | Cách đo |
+|---|---|---|
+| Nghe | Theo được dev nói ở khoảng 170 từ/phút | % chép đúng trên đoạn chưa từng nghe |
+| Chat | Trao đổi công việc 10–15 lượt mà không cần gợi ý hay dịch | Số lỗi trên 100 từ, số lần phải mở gợi ý |
+| Từ vựng | Khoảng 600 từ và cụm, **nghe ra và gõ được** | Kiểm tra bằng tai và bằng cách gõ |
+| Ngữ pháp | 6 nhóm cấu trúc dùng nhiều nhất khi trao đổi | Lỗi lặp lại trong tin nhắn của chính bạn |
+
+### Vòng 2, tuần 13–24: thêm nói
+
+Dùng lại những gì đã nghe và gõ ở vòng 1, chuyển thành lời nói. Thêm 600 từ và cụm, 6 nhóm cấu trúc còn lại.
+
+Đo ở tuần 0, 6, 12, 18, 24 bằng cùng một dạng bài. Không có điểm TOEIC hay thang band.
+
+## 2. Số liệu làm căn cứ
+
+Tôi đếm thử trên transcript podcast của Changelog (Go Time, JS Party, The Changelog và 3 show khác): **1.244 tập, 13,8 triệu từ** do dev nói với nhau.
+
+### Từ vựng
+
+| Bộ từ | Độ phủ lời nói của dev |
+|---|---|
+| NGSL-Spoken, 721 từ | 86,5% |
+| NGSL, 2.809 từ | 95,0% |
+| 3.162 từ hay gặp nhất trong chính bộ podcast | 98% |
+
+Độ phủ đã tính cả tên riêng (3,5%).
+
+- **Nền chung quan trọng hơn thuật ngữ.** Phần lớn những gì dev nói là từ phổ thông. Nghiên cứu cũng cho rằng 2.000–3.000 họ từ là đủ 95% độ phủ khi nghe hội thoại.
+- Ngoài NGSL, có **1.192 từ** xuất hiện ở ít nhất 5% số tập. App hiện chỉ có 257 từ trong đó.
+- Nhóm đáng học nhất là 506 từ xuất hiện ở ít nhất 10% số tập. App còn thiếu 368.
+- Từ thiếu không chỉ là thuật ngữ: `straightforward`, `tricky`, `tweak`, `downside`, `nuance`, `neat`, `accidentally`, `honestly`.
+
+### Cụm từ
+
+Cụm quyết định độ trôi chảy là cụm nối ý, không phải thuật ngữ:
+
+| Cụm | % số tập | Cụm | % số tập |
+|---|---|---|---|
+| `in terms of` | 79% | `end up` | 63% |
+| `figure out` | 77% | `come up with` | 41% |
+| `I feel like` | 76% | `turns out` | 35% |
+| `make sure` | 73% | `under the hood` | 14% |
+| `or something like that` | 68% | `race condition` | 1% |
+
+### Ngữ pháp, số lần trên 10.000 từ
+
+| Cấu trúc | Tần suất | Cấu trúc | Tần suất |
+|---|---|---|---|
+| Nói giảm: `I think`, `kind of`, `probably` | 113 | Câu tường thuật | 11 |
+| Hiện tại hoàn thành | 50 | `if` + `will / can` | 6 |
+| Mệnh đề quan hệ | 37 | `if` + `would / could` | 4 |
+| `be going to` | 28 | `would / should have` + V3 | 3 |
+| Bị động | 28 | Quá khứ hoàn thành | 2 |
+| Câu hỏi lồng: `I don't know why…` | 17 | `I wish` | 0,5 |
+| Quá khứ tiếp diễn | 17 | | |
+
+Thì hiện tại đơn và quá khứ đơn không đếm được bằng cách này, nhưng chắc chắn là nền tảng nên vẫn học đầu tiên.
+
+Phần Grammar hiện có trong app có 2 bài về đảo ngữ và subjunctive, hợp cho văn viết và thi TOEIC. Lộ trình này bỏ qua hai bài đó.
+
+### Tốc độ nói
+
+Trung vị **174 từ/phút**, phần lớn nằm trong 138–200. App đang để giọng đọc mặc định ở 0.9x, nên luyện nghe bằng giọng máy hiện tại là chưa đủ.
+
+### Dev thật chat thế nào
+
+Đếm trên khoảng 990.000 tin nhắn Discord của cộng đồng Python và Go (bộ DISCO, 2019–2020):
+
+| Đặc điểm | Số liệu | Ý nghĩa cho bài học |
+|---|---|---|
+| Độ dài một tin | Trung vị 6 từ, 75% không quá 11 từ | Luyện câu ngắn, nhanh. Không luyện viết đoạn văn |
+| Gửi nhiều tin liên tiếp | 24% lượt | Cho phép tách ý thành nhiều tin |
+| Viết thường chữ đầu | 57% | Không tính là lỗi |
+| Không có dấu chấm cuối | 82% | Không tính là lỗi |
+
+Những việc hay làm nhất khi chat: đề xuất (`you can`, `maybe`, `I'd`), nói giảm (`I think`, `probably`, `not sure`), xác nhận và cảm ơn (`makes sense`, `got it`, `that works`), nhờ giúp (`how do I`, `is there a way to`), hỏi lại (`what do you mean`, `are you using`).
+
+Viết tắt nên nhận ra: `idk`, `btw`, `tbh`, `nvm`, `imo`, `iirc`, `wdym`, `np`, `thx`.
+
+### Giới hạn của số liệu
+
+- Podcast chủ yếu giọng Mỹ, không phải họp nội bộ. Transcript có thể đã được biên tập, và bộ tải về chưa đủ toàn bộ kho.
+- Discord là cộng đồng mở, suồng sã hơn Slack công ty, có tiếng lóng thô và nhiều câu sai của người không phải bản xứ (`what you mean`, `how i can`). Chỉ dùng để biết cụm nào phổ biến, **không dùng làm câu mẫu**.
+- Ngữ pháp và chức năng câu đếm bằng mẫu tìm kiếm nên chỉ đúng về thứ tự.
+
+## 3. Cách học
+
+### Một buổi: 45 phút
+
+| Phút | Bước | Làm gì |
+|---|---|---|
+| 0–8 | Ôn | Nghe cụm rồi chọn nghĩa; đọc tình huống rồi **gõ** cụm tiếng Anh |
+| 8–23 | Nghe | Một đoạn thật 40–60 giây, theo 5 bước bên dưới |
+| 23–31 | Từ và ngữ pháp | 10 mục mới và 1 cấu trúc, luyện bằng cách gõ |
+| 31–43 | Chat | 8–12 lượt với đồng nghiệp AI, về chính nội dung vừa nghe |
+| 43–45 | Chốt | Gõ lại từ trí nhớ tối đa 3 câu vừa được sửa |
+
+Buổi thứ 5 mỗi tuần không có mục mới: một đoạn nghe khó hơn và một cuộc chat dài 20 phút.
+
+### Nghe: 5 bước cho một đoạn
+
+1. Nghe không có chữ, gõ ý chính bằng một câu.
+2. Chép chính tả 3–4 câu.
+3. Mở transcript, đánh dấu **vì sao** nghe hụt: từ lạ, âm bị nuốt, hay nói quá nhanh.
+4. Nghe lặp từng câu hụt, từ 0.8x lên 1.0x. Nói đuổi theo nếu tiện, không bắt buộc ở vòng 1.
+5. Nghe lại không có chữ. Phải hiểu gần hết mới tính là xong.
+
+Bước 3 quyết định bài sau. Hụt vì từ lạ thì từ đó vào bộ ôn. Hụt vì nuốt âm thì app mở bài tương ứng trong phần Pronunciation đã có.
+
+### Chat: ba chế độ
+
+| Chế độ | Cách chơi | Dùng từ |
+|---|---|---|
+| **Chat thường** | Đồng nghiệp AI nhắn chữ, bạn gõ trả lời | Tuần 1 |
+| **Chat nghe** | AI gửi **tin nhắn thoại**, chữ bị che. Bạn phải nghe rồi mới gõ trả lời được | Tuần 2 |
+| **Kênh nhóm** | Hai đồng nghiệp AI nói chuyện với nhau và với bạn, tin đến dồn dập | Tuần 9 |
+
+Chat nghe là cầu nối giữa hai mục tiêu: mỗi lượt vừa luyện tai vừa luyện phản xạ. Mở chữ ra xem vẫn được, nhưng app ghi lại để biết bạn cần trợ giúp bao nhiêu.
+
+Độ khó tăng dần: tuần 1–4 có nút gợi ý, tuần 5–8 bỏ gợi ý, tuần 9–12 có giới hạn thời gian trả lời.
+
+### Sửa câu khi chat
+
+1. Dưới tin của bạn hiện tối đa **một** chỗ sửa, kèm một dòng giải thích. Câu đúng thì không hiện gì.
+2. Văn phong chat không bị coi là lỗi: viết thường, thiếu dấu chấm, viết tắt, lược chủ ngữ.
+3. AI vẫn trả lời bình thường theo vai, không dừng cuộc chat để giảng bài.
+4. Lỗi lặp lại vào **sổ lỗi cá nhân**. Ba lỗi nhiều nhất quay lại trong bước ôn cho đến khi biến mất ở 3 cuộc chat liên tiếp.
+
+### Chat có giúp nói không?
+
+Có, nhưng không thay được việc nói. Một phân tích tổng hợp cho thấy luyện giao tiếp qua máy tính có tác động tích cực mức vừa lên khả năng nói, nhưng có thể không giúp độ trôi chảy và chính xác. Vì vậy vòng 2 vẫn cần thiết.
+
+### Ngữ pháp
+
+Mỗi cấu trúc đi qua 4 bước, không có bài lý thuyết dài:
+
+1. Nghe 5 câu thật có cấu trúc đó.
+2. Một quy tắc ngắn, kèm lỗi người Việt hay mắc.
+3. 10 câu phản xạ: đọc hoặc nghe tình huống, gõ câu trả lời.
+4. Dùng trong cuộc chat hôm đó.
+
+### Từ vựng: 10 mục mới mỗi buổi
+
+| Nhóm | Vòng 1 | Cả 24 tuần | Nguồn |
+|---|---|---|---|
+| Từ dev hay nói, ngoài NGSL | 250 | 500 | Podcast, từ xuất hiện ở ít nhất 10% số tập |
+| Cụm nối ý và khung câu | 250 | 500 | Podcast và chat, cộng phần chọn thủ công |
+| Lỗ hổng nền NGSL và từ bạn tự thêm | 100 | 200 | Bài kiểm tra tuần 0 và quá trình học |
+
+- Mỗi buổi thứ 5 không có mục mới, nên thực tế là 4 buổi × 10 mục, cộng các mục tự thêm khi nghe hụt.
+- Bài kiểm tra tuần 0 phát từ **bằng âm thanh**. Đọc hiểu được nhưng nghe không ra vẫn tính là chưa biết.
+- Mỗi mục có hai thẻ: nghe ra và gõ được. Vòng 2 thêm thẻ thứ ba: nói được.
+- Khi thẻ đến hạn vượt 60, app tự giảm số mục mới của buổi đó.
+
+## 4. Lộ trình
+
+### Vòng 1: nghe và chat
+
+| Tuần | Tình huống | Ngữ pháp | Bài chốt khối |
+|---|---|---|---|
+| 0 | Bài đầu vào | Không | Chép chính tả, nghe từ, một cuộc chat 10 lượt |
+| 1–2 | Hỏi và nhờ giúp | Đặt câu hỏi, hiện tại đơn và tiếp diễn | Nhờ đồng nghiệp gỡ một lỗi cài đặt |
+| 3–4 | Báo việc đã làm, standup trên Slack | Quá khứ đơn và tiếp diễn | Standup và trả lời câu hỏi của team |
+| 5–6 | Báo tiến độ, bàn giao | Hiện tại hoàn thành | Bàn giao một việc đang dở |
+| 7–8 | Đề xuất, đồng ý, phản đối | Nói giảm, `might`, `could` | Thuyết phục đồng nghiệp đổi cách làm |
+| 9–10 | Debug qua chat | Câu hỏi lồng: `not sure why it…`, `if` + `will / can` | Cùng hai người tìm nguyên nhân sự cố |
+| 11–12 | Làm rõ yêu cầu, hẹn việc | `be going to`, `will`, `if` + `would` | Hỏi PM đến khi đủ rõ, đo lại so với tuần 0 |
+
+### Vòng 2: thêm nói
+
+| Tuần | Tình huống | Ngữ pháp | Bài nói chốt khối |
+|---|---|---|---|
+| 13–14 | Nói lại standup và tiến độ | Ôn các thì | Standup 60 giây không nhìn giấy |
+| 15–16 | Giải thích hệ thống | Mệnh đề quan hệ, bị động | Giải thích kiến trúc trong 3 phút |
+| 17–18 | So sánh giải pháp | So sánh, đối lập | Chọn giữa hai phương án và bảo vệ |
+| 19–20 | Thuật lại cuộc họp | Câu tường thuật | Nghe họp 5 phút, tóm tắt trong 1 phút |
+| 21–22 | Sự cố và postmortem | Quá khứ hoàn thành, `should have` | Kể lại một sự cố |
+| 23–24 | Phỏng vấn | Ôn cả 12 nhóm | Phỏng vấn thử 20 phút |
+
+Bước Chat được thay bằng nói 3 vòng cùng một đề: 90, 60 rồi 45 giây, **sửa lỗi sau vòng đầu**. Nghiên cứu về kỹ thuật 4/3/2 cho thấy nói lặp lại giúp trôi chảy hơn, nhưng chỉ tăng độ chính xác khi có sửa lỗi.
+
+Mạo từ, số nhiều, `-s` và `-ed` không có tuần riêng. Đây là lỗi dai dẳng nên theo dõi suốt lộ trình qua sổ lỗi.
+
+## 5. Nguồn
+
+### Nghe
+
+| Nguồn | Dùng cho | License và cách dùng |
+|---|---|---|
+| Changelog podcasts | Nguồn chính, dev nói tự nhiên | Transcript CC BY-SA 4.0: ghi nguồn, bản phái sinh giữ cùng license. Audio phát từ máy chủ của họ, không tải về lưu lại |
+| Kubernetes SIG meetings | Họp kỹ thuật thật, nhiều giọng | Nhúng YouTube |
+| GitLab Unfiltered | Họp nhóm thật của công ty phần mềm | Nhúng YouTube |
+| AMI Meeting Corpus | Họp nhóm có transcript chi tiết, chủ đề thiết kế sản phẩm | CC BY 4.0 |
+| YouGlish (đã có trong app) | Nghe một cụm qua nhiều giọng | Widget có sẵn |
+
+Đã thử với 2 tập Go Time: máy chủ cho tải từng phần của file và cho phép phát từ trang khác. Gần như tập nào cũng có timestamp, nhưng thưa, cách nhau 1–4 phút, nên cần script căn lại cho từng đoạn 40–60 giây.
+
+### Chat
+
+| Nguồn | Dùng cho | License và cách dùng |
+|---|---|---|
+| DISCO, chat Discord của lập trình viên | Đếm cụm, độ dài tin, việc hay làm khi chat | Ghi là "Other (Open)", không nêu license cụ thể. Chỉ đếm, không chép tin nhắn vào app |
+| Kịch bản tự viết | Tình huống, câu mẫu | Của dự án. Văn phong Slack công ty, duyệt thủ công |
+
+### Từ vựng và ngữ pháp
+
+| Nguồn | Dùng cho | License |
+|---|---|---|
+| NGSL và NGSL-Spoken | Nền từ phổ thông, bài kiểm tra đầu vào | NGSL-Spoken: CC BY-SA 4.0. NGSL: Creative Commons, cần xem bản cụ thể |
+| Transcript Changelog | Chọn từ, cụm và câu mẫu | CC BY-SA 4.0 |
+| PagerDuty Incident Response | Tuần 21–22 | Apache 2.0 |
+| Microsoft Engineering Playbook | Từ vựng quy trình | CC BY 4.0 |
+
+Quy trình: đếm bằng script, AI soạn nháp nghĩa và gợi ý, **người duyệt từng mục** rồi mới đưa vào app. Câu mẫu ưu tiên lấy từ audio thật để học luôn cách phát âm.
+
+## 6. Bài mẫu: tuần 3, buổi 2 "Lỗi chỉ có trên production"
+
+**Nghe.** Đoạn thật 44 giây trong JS Party 270, tốc độ 159 từ/phút. Một dev kể về lỗi animation mất cả tuần mới tìm ra:
+
+> …it was not something that you could test locally. Because it worked every time locally. It was only out in production.
+
+Chép câu trên, nghe lại, rồi gõ ý chính: `It took them a week to fix a bug that only happened in production.`
+
+**Cụm mới:** `it took me a while to`, `only happens in production`, `works fine locally`, `turns out`, `I was trying to`, `ended up …-ing`.
+
+**Ngữ pháp: quá khứ đơn và tiếp diễn.** Việc đang làm dở dùng `was …-ing`. Việc xen vào hoặc đã xong dùng quá khứ đơn.
+
+> I **was testing** the fix when the build **failed**.
+
+**Chat nghe.** Sam gửi tin nhắn thoại: *"Hey, I saw you reopened the animation bug. What happened?"*
+
+| Bạn gõ | App phản hồi |
+|---|---|
+| `it works fine locally but yesterday i deploy and it broke` | Sửa: `i deploy` → `i deployed`. Việc xảy ra hôm qua nên dùng quá khứ |
+| `turns out the config was different on prod` | Không có gì để sửa |
+
+Sam trả lời tiếp như đồng nghiệp bình thường: *"Ah, classic. Did you end up fixing it?"*
+
+**Chốt.** Gõ lại câu đã sửa từ trí nhớ. App báo: 2/6 cụm mới đã dùng, 1 lỗi thì quá khứ, mở chữ 0 lần.
+
+## 7. Thiết kế kỹ thuật
+
+### Trang
+
+| Route | Nội dung |
+|---|---|
+| `/dev-english` | Nút "Học tiếp", bản đồ lộ trình, các chỉ số ở mục 1 |
+| `/dev-english/session/[id]` | Trình chạy buổi học 5 bước |
+| `/dev-english/review` | Ôn bằng tai và bằng cách gõ |
+| `/dev-english/phrases` | Tất cả cụm theo buổi, có nút nghe, lọc theo chưa học, đang học, đã thuộc. Có chế độ lật thẻ để luyện thêm, không lưu và không đổi lịch ôn |
+| `/dev-english/chat` | Chat tự do với đồng nghiệp AI, có sửa câu, ngoài giờ học |
+| `/dev-english/phrasebook` | Tra cụm theo tình huống, có nút copy, dùng ngay khi làm việc |
+
+### Chat
+
+Làm thành phần chat mới, gọn, thay vì sửa phòng chat hiện có (`RoleplayChatRoom.tsx`, 2.260 dòng). Lý do:
+
+- Phòng chat hiện có không sửa từng tin. Trường `feedback` đã khai báo trong `src/types/roleplay.ts` nhưng chưa dùng.
+- Phần tổng kết của nó không phân tích nội dung: chỉ đếm số tin, cộng 15 điểm mỗi tin, và liệt kê từ gợi ý của kịch bản như thể đã dùng.
+- Prompt gắn cứng TOEIC.
+
+Route mới `/api/dev-english/chat` trả về câu trả lời và chỗ sửa trong **một** lượt gọi Gemini:
+
+```ts
+interface ChatTurn {
+  reply: string;
+  correction: null | { fixed: string; why: string; errorType: ErrorType };
+}
+```
+
+Một buổi tốn khoảng 10–12 lượt, trong hạn mức mặc định 50 lượt/ngày. Khi hết lượt hoặc mất mạng, buổi học chuyển sang kịch bản cố định có câu mẫu.
+
+### Âm thanh
+
+| Việc | Giải pháp | Ghi chú |
+|---|---|---|
+| Phát đoạn nghe | Chỉ tải đúng phần byte của đoạn (khoảng 1 MB) rồi phát, có lặp câu và chỉnh tốc độ | Tải từ nguồn gốc, không lưu lại. Không tua trong file đầy đủ, vì Chrome phát lệch 0,2–6,6 giây |
+| Tin nhắn thoại, đọc cụm | `/api/tts` hiện có, đổi giọng theo nhân vật (Mỹ, Anh, Úc) | Endpoint Google Translate không chính thức, có thể ngừng bất ngờ. Dự phòng bằng giọng của trình duyệt |
+| Ghi âm và nhận giọng nói | Whisper trên Cloudflare | Chỉ cần ở vòng 2 |
+
+### Dữ liệu
+
+```ts
+interface DevItem {
+  id: string;                         // "dev:turns-out"
+  text: string;
+  kind: 'word' | 'chunk' | 'frame';
+  meaningVi: string;
+  useWhen: string;
+  soundsLike?: string;                // cách nghe khi nói nhanh
+  clips: ClipRef[];                   // url, start, end, câu đã chỉnh theo audio
+}
+
+interface Session {
+  id: string;
+  week: number;
+  day: 1 | 2 | 3 | 4 | 5;
+  clip: ListeningClip;
+  itemIds: string[];
+  grammar: { pointId: string; drills: { cueVi: string; answers: string[] }[] };
+  chat: {
+    mode: 'text' | 'voice' | 'group';
+    scenario: string;
+    opening: string;
+    targetItemIds: string[];
+    fallbackTurns: { partner: string; sampleReply: string }[];
+  };
+}
+
+interface DevEnglishProgress {
+  version: 1;
+  cards: Record<string, SRSCard>;     // "dev:turns-out#listen", "…#type"
+  sessions: Record<string, { status: 'started' | 'done'; updatedAt: string }>;
+  chats: ChatResult[];                // số lượt, lỗi, cụm đã dùng, số lần mở chữ
+  errors: Record<string, { count: number; cleanStreak: number; lastSeen: string }>;
+  checkpoints: Checkpoint[];
+  updatedAt: string;
+}
+```
+
+### Vì sao tách khỏi phần TOEIC
+
+- `recordReview` cập nhật `estimatedToeicScore` (`src/contexts/ProgressContext.tsx:332`), nên dùng chung thẻ sẽ làm sai điểm TOEIC.
+- `mergeUserProgress` trả về danh sách field cố định (`src/lib/sync.ts:306`), nên field mới thêm vào sẽ mất khi đồng bộ.
+- Từ vựng hiện có là 23 MB mã nguồn và được Navbar import ở client, nên không gộp thêm vào `allVocabularyWords`.
+
+Tiến độ lưu ở key `dev_english_v1`, sau đó đồng bộ qua bảng Supabase riêng `dev_english_progress` có RLS.
+
+### Dùng lại
+
+`calculateSM2`, `useSpeech`, `generateContentGemini`, cơ chế hạn mức AI, khung chép chính tả của `VideoListeningLabView`, bài Pronunciation, widget YouGlish.
+
+## 8. Các giai đoạn
+
+### Giai đoạn 0: thử các rủi ro lớn nhất (xong)
+
+Chạy ngày 14/12/2026. Script căn audio nằm ở `scripts/dev-english/`.
+
+**Căn đoạn nghe: đạt.** Thử 5 đoạn 31–50 giây của 5 người nói, từ 3 podcast. Whisper và Nova-3 đo độc lập, lệch nhau tối đa 0,34 giây (ngưỡng 0,5). Audio tải về máy ở khoảng 350–490 KB/s, trong khi phát chỉ cần khoảng 16 KB/s.
+
+**AI sửa câu chat: đạt.** Gemini flash lite bắt đúng 13/14 câu sai và không sửa oan câu nào trong 14 câu chat tự nhiên. Trung bình 3,4 giây một lượt. Bỏ sót `how to fix this error?`. Mẫu thử nhỏ và do tôi tự soạn.
+
+Những điều đưa vào thiết kế:
+
+- **Lời giải thích của AI đôi khi lủng củng dù câu sửa đúng.** Với lỗi đã biết loại, app hiện lời giải thích soạn sẵn thay vì lời của AI.
+- **Lỗi quen thuộc thì kiểm tra bằng quy tắc trước**, ví dụ câu hỏi bắt đầu bằng `how to`, vì AI có thể bỏ sót.
+- **Transcript podcast đã được biên tập**, chỉ khớp 94–99%. Câu dùng để chép chính tả phải sửa lại theo audio.
+- **Phải đo tốc độ từng đoạn.** 2 trong 5 đoạn vượt 220 từ/phút, quá nhanh cho các tuần đầu.
+- **Nova-3 tốn 473 neuron/phút, gấp 10 lần Whisper.** Chỉ dùng kiểm tra chéo vài đoạn.
+
+**Nhận giọng nói: để dành cho vòng 2.** Với giọng máy, Whisper giữ đúng 7/8 câu sai và không báo oan. Nó không phân biệt được `fix the` và `fixed the`, nhưng phân biệt được `fix it` và `fixed it`, nên bài luyện `-ed` phải đặt trước nguyên âm. Trước khi làm vòng 2, chạy `node scripts/dev-english/speak-check.mjs` bằng giọng thật.
+
+### Giai đoạn 1: một tuần học hoàn chỉnh (xong)
+
+Trọn **tuần 3 (standup trên Slack)**: 5 buổi, 40 cụm, 30 câu ngữ pháp, 5 đoạn nghe từ 129 đến 211 từ/phút, 5 cuộc chat (2 chat thường, 3 chat nghe). Tiến độ lưu trên trình duyệt ở key `dev_english_v1`.
+
+Kết quả kiểm tra ngày 14/12/2026:
+
+| Điều kiện | Kết quả |
+|---|---|
+| Học hết buổi, tải lại không mất tiến độ | Đạt trên Chromium. Buổi 1 và 5 chạy ở cỡ máy tính, buổi 2, 3, 4 ở cỡ điện thoại, chat rút gọn 5–8 tin. Bước nghe và bước ôn được thử riêng, không nằm trong lượt chạy trọn |
+| 28 câu thử trên route thật | Bắt 14/14 lỗi, không sửa oan. Một câu sai do quy tắc cố định bắt, vì lúc đó AI bận |
+| 30 câu mới, chưa dùng khi chỉnh prompt | Bắt 10/10 lỗi, không sửa oan trong 20 câu đúng. 2 lượt AI bận |
+| 83 câu trong hội thoại dài, đã dùng để chỉnh prompt | Bắt 23/25 lỗi, sửa oan 2/58 |
+| Số liệu TOEIC | Không đổi |
+| Âm thanh | Chromium đúng câu 15/16, câu còn lại dài 1,4 giây và máy nhận giọng nói nghe nhầm. Firefox mới thử buổi 2 và 3 |
+
+Chưa kiểm tra: **Safari và iPhone**, vì máy này thiếu thư viện để chạy WebKit.
+
+Những điều học được:
+
+- **AI hay sửa văn phong chat dù đã dặn không sửa**, như thêm chủ ngữ vào `should be done by friday`. Phải lọc bằng code: chỗ sửa nào chỉ thêm từ thường được lược, đổi hoa thường hoặc viết đầy đủ từ viết tắt thì bỏ.
+- **Trong hội thoại dài, AI đôi khi sửa nhầm tin cũ.** Chỗ sửa khác quá nửa so với tin vừa gửi thì bỏ.
+- **Gemini có lúc quá tải.** Bình thường mất 1–4 giây, lúc bận lên tới 17 giây. Quá 20 giây thì chuyển sang kịch bản soạn sẵn.
+- **Khách chỉ có 5 lượt AI một ngày**, không đủ cho một cuộc chat 8–14 tin. Cần đăng nhập để có 50 lượt.
+- **Whisper chạy được ngay trên máy**, không tốn hạn mức Cloudflare. Dùng cách này khi căn audio cho các tuần sau.
+
+**Dừng ở đây để học thử một tuần** rồi mới nhân rộng nội dung. Sau tuần đó cần trả lời:
+
+1. Một buổi thực tế mất bao nhiêu phút?
+2. Tốc độ đoạn nghe quá dễ, vừa hay quá khó?
+3. Chỗ sửa khi chat có đúng và có ích không?
+
+### Giai đoạn 2: đo lường và đồng bộ
+
+Bài đầu vào tuần 0, sổ lỗi, chat tự do, bảng Supabase và hàm merge.
+
+Xong khi: chạy được một lần đo đầy đủ, học trên hai thiết bị không mất dữ liệu.
+
+### Giai đoạn 3: nội dung tuần 1–12
+
+Đưa script đếm cụm vào `scripts/`, duyệt khoảng 600 mục, kênh nhóm, phrasebook.
+
+### Giai đoạn 4: vòng 2, thêm nói
+
+Ghi âm, nhận giọng nói, nói 3 vòng, nội dung tuần 13–24.
+
+### Kiểm thử
+
+Theo kiểu `node:test` có sẵn: merge tiến độ, nhận ra cụm đã dùng kể cả khi chia thì, bỏ qua văn phong chat khi chấm, chấm chính tả, kiểm tra dữ liệu (id trùng, đoạn nghe thiếu nguồn).
+
+Trước khi viết code cần đọc hướng dẫn trong `node_modules/next/dist/docs/` như `AGENTS.md` yêu cầu.
+
+## 9. Rủi ro
+
+| Rủi ro | Cách xử lý |
+|---|---|
+| AI sửa oan hoặc bỏ sót lỗi | Bộ câu thử chạy lại mỗi khi đổi prompt hoặc model. Quy tắc cố định cho lỗi quen thuộc. Nút "Câu của tôi đúng" để bỏ một chỗ sửa |
+| Chờ AI trả lời hơn 3 giây | Hiện "Sam đang nhập…", giống chat thật |
+| Giọng đọc máy của tin nhắn thoại dễ nghe hơn người thật | Chỉ dùng cho chat. Phần nghe chính luôn là audio thật |
+| Đoạn nghe quá khó lúc đầu | Chọn đoạn 140–165 từ/phút cho tuần 1–6, sau đó tăng dần |
+| Link audio gốc bị đổi | Script kiểm tra link định kỳ, mỗi buổi có một đoạn dự phòng |
+| Nội dung chat gửi tới Gemini | Nhắc không dán code hay thông tin mật của công ty |
+| Thẻ ôn dồn lại | Tự giảm mục mới khi có hơn 60 thẻ đến hạn |
+
+## 10. Nguồn tham khảo
+
+- Độ phủ từ vựng khi nghe: [Schmitt và cộng sự, Language Teaching](https://www.cambridge.org/core/journals/language-teaching/article/how-much-vocabulary-is-needed-to-use-english-replication-of-van-zeeland-schmitt-2012-nation-2006-and-cobb-2007/1D217A56A2E0056E67802A6A8360FDDE)
+- Chat và khả năng nói: [Lin 2014, phân tích tổng hợp, ReCALL](https://cambridge.org/core/journals/recall/article/computermediated-communication-cmc-in-l2-oral-proficiency-development-a-metaanalysis/638CE918F42429104E2E582D5AD771B0)
+- Chat của lập trình viên: [DISCO, Zenodo](https://zenodo.org/record/5909202)
+- Kỹ thuật 4/3/2: [Tran và Saito 2021, bản tóm tắt](https://discovery.ucl.ac.uk/10156231/1/OASIS_Summary_Tran_and_Saito_2021.pdf), [bài tổng quan, American English](https://americanenglish.state.gov/files/ae/resource_files/63_3_p02-08.pdf)
+- [Transcript Changelog](https://github.com/thechangelog/transcripts), [NGSL-Spoken](https://www.newgeneralservicelist.com/ngsl-spoken), [AMI Corpus](https://groups.inf.ed.ac.uk/ami/corpus/)
+- [Bảng giá Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/)

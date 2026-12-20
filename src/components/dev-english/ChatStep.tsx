@@ -330,6 +330,14 @@ export function CorrectionNote({
         ))}
       </p>
       <p className="leading-relaxed text-slate-400">{correction.whyVi}</p>
+      {correction.natural && (
+        <p className="leading-relaxed text-slate-400">
+          Dev bản xứ hay viết:{' '}
+          <span className="text-slate-200" lang="en">
+            {correction.natural}
+          </span>
+        </p>
+      )}
       {onDismiss && (
         <button type="button" onClick={onDismiss} className="py-1 text-slate-500 underline">
           Câu của tôi đúng, bỏ chỗ sửa này

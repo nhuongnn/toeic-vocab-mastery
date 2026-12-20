@@ -1,15 +1,26 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
-import { checkDictation, checkTypedItem, itemUsedIn, sameWords, splitExample, toTokens } from '../dev-english/text.ts';
+import {
+  checkDictation,
+  checkTypedItem,
+  itemUsedIn,
+  sameWords,
+  solveDrill,
+  splitExample,
+  splitGaps,
+  toTokens,
+} from '../dev-english/text.ts';
 import { correctByRule, mergeCorrections } from '../dev-english/corrections.ts';
+import { explainMistakes, findMistakeTopics, getErrorType, groupMistakes } from '../dev-english/mistakes.ts';
 import {
   cardId,
   createEmptyProgress,
   dueCardIds,
   getChatStats,
-  getDictationPercent,
   getItemStatus,
+  getListeningScore,
   getNextSession,
+  getOpenSteps,
   introduceItems,
   parseProgress,
   reviewCard,
@@ -19,7 +30,7 @@ import {
 import { getScriptedReply, toAiHistory } from '../dev-english/chat-prompt.ts';
 import { answerCard, startDeck } from '../dev-english/flip-deck.ts';
 import { getByteRange, id3Size } from '../dev-english/clip-audio.ts';
-import { devItems, devSessions, getChatItems, getDevItem } from '../../data/dev-english/index.ts';
+import { devItems, devSessions, getChatItems, getDevItem, mistakeTopics } from '../../data/dev-english/index.ts';
 
 describe('Dev English: comparing text', () => {
   it('treats contractions, missing apostrophes, casing and punctuation as the same words', () => {
@@ -49,6 +60,18 @@ describe('Dev English: comparing text', () => {
       full: "I'll look into it.", before: "I'll ", target: 'look into', after: ' it.',
     });
   });
+
+  it('splits a line around its gaps', () => {
+    assert.deepStrictEqual(splitGaps('[[At least]] a day. Maybe [[a day and a half]].'), {
+      parts: ['', ' a day. Maybe ', '.'], gaps: ['At least', 'a day and a half'], full: 'At least a day. Maybe a day and a half.',
+    });
+    assert.deepStrictEqual(splitGaps('No gaps.'), { parts: ['No gaps.'], gaps: [], full: 'No gaps.' });
+  });
+
+  it('shows a solved drill without the base verbs in brackets', () => {
+    const drill = { sentence: '___ for ___. (I, wait, you)', blanks: [["i'm waiting"], ['you']] };
+    assert.strictEqual(solveDrill(drill), "I'm waiting for you.");
+  });
 });
 
 describe('Dev English: corrections', () => {
@@ -65,6 +88,10 @@ describe('Dev English: corrections', () => {
     ['he dont know', "he doesn't know"],
     ['i am waiting your review', 'i am waiting for your review'],
     ['today i will continue to writing the docs', 'today i will continue writing the docs'],
+    ['I still working on that', 'I am still working on that'],
+    ['we testing it now', 'we are testing it now'],
+    ['I will inform you when every thing ready', 'I will inform you when everything is ready'],
+    ['I wrote a guide, so everyone able to use it', 'I wrote a guide, so everyone is able to use it'],
   ];
   for (const [wrong, right] of cases) {
     it(`fixes "${wrong}"`, () => assert.strictEqual(correctByRule(wrong)?.fixed, right));
@@ -84,6 +111,17 @@ describe('Dev English: corrections', () => {
       'continue to ping the server',
       'continue to staging',
       'i will continue to work on it',
+      'am I missing something?',
+      "why aren't we testing this?",
+      'are we using the new api?',
+      'was I doing it wrong?',
+      'I ping them daily',
+      'I got everything ready',
+      'is everything ready?',
+      'when are you free?',
+      "I'm still working on it",
+      'he is not doing it',
+      'I bring it up when it happens',
     ]) {
       assert.strictEqual(correctByRule(text), null, text);
     }
@@ -144,8 +182,46 @@ describe('Dev English: corrections', () => {
     assert.ok(!merged.whyVi.includes('muddled'));
   });
 
+  it('explains familiar mistakes itself instead of trusting the AI', () => {
+    const why = (wrong, fixed) => mergeCorrections(wrong, { fixed, why: 'phải thêm "s" thành "seemes"', level: 'wrong' }).whyVi;
+    assert.match(why('it seem fine', 'it seems fine'), /"it" là số ít.*"seems"/);
+    assert.match(why('i spended a day on it', 'i spent a day on it'), /"spend" là "spent"/);
+    assert.match(why('i fixed bug', 'i fixed the bug'), /Thiếu "the" trước "bug"/);
+    assert.match(why('the network misconfigured', 'the network was misconfigured'), /Thiếu "was"/);
+    assert.strictEqual(explainMistakes('about 80 percentage of it', 'about 80 percent of it'), null);
+  });
+
+  it('names the mistake by comparing the sentences', () => {
+    for (const [wrong, fixed, topics] of [
+      ['while I was looking at bug, I realized the network misconfigured', 'while I was looking at the bug, I realized the network was misconfigured', ['be', 'article']],
+      ['I manage to find it', 'I managed to find it', ['past']],
+      ['sorry, its broken', "sorry, it's broken", []],
+      ['it slow', "it's slow", ['be']],
+      ['it is slow yesterday', 'it was slow yesterday', []],
+      ['the network was misconfigure', 'the network was misconfigured', []],
+      ['I did about 80 percentage', 'I did about 80 percent', []],
+      ['what time you are free?', 'what time are you free?', []],
+    ]) {
+      assert.deepStrictEqual(findMistakeTopics(wrong, fixed), topics, wrong);
+    }
+    assert.strictEqual(getErrorType('it slow', { fixed: "it's slow", whyVi: '', errorType: 'other' }), 'missing-be');
+    const correction = { fixed: 'I am on it', whyVi: '', errorType: 'other' };
+    const groups = groupMistakes([
+      { id: '1', from: 'me', text: 'I on it', correction },
+      { id: '2', from: 'me', text: 'I on it', correction, dismissed: true },
+      { id: '3', from: 'partner', text: 'I on it' },
+    ]);
+    assert.deepStrictEqual(groups, { be: [{ original: 'I on it', fixed: 'I am on it' }], article: [], past: [] });
+  });
+
+  it('adds the native wording only when it says something new', () => {
+    const merge = (natural) => mergeCorrections('i fixed bug in login page', { fixed: 'i fixed the bug in the login page', natural, level: 'wrong' });
+    assert.strictEqual(merge('fixed the login bug').natural, 'fixed the login bug');
+    for (const same of [null, 42, '', 'I fixed the bug in the login page.', 'x '.repeat(200)]) assert.strictEqual(merge(same).natural, undefined);
+  });
+
   it('falls back to a safe type when the AI invents one', () => {
-    const merged = mergeCorrections('the server is error', { fixed: 'the server has an error', why: 'Vì…', errorType: 'grammar' });
+    const merged = mergeCorrections('i did 80 percentage', { fixed: 'i did 80 percent', why: 'Vì…', errorType: 'grammar' });
     assert.strictEqual(merged.errorType, 'other');
     assert.strictEqual(merged.whyVi, 'Vì…');
     const unmarked = mergeCorrections('what time you are free?', { fixed: 'what time are you free?', why: 'Dung cau truc dao ngu', errorType: 'question' });
@@ -207,6 +283,45 @@ describe('Dev English: progress', () => {
     assert.deepStrictEqual(odd.sessions.s.chat, []);
   });
 
+  it('keeps a session saved by the first version and asks for the new listening part', () => {
+    const [session] = devSessions;
+    const old = {
+      version: 1,
+      cards: {},
+      sessions: {
+        [session.id]: {
+          status: 'done', step: 4, gist: '', relisten: 'little', chat: [], chatEnded: true, retyped: {},
+          dictation: { 1: { input: 'I was', correct: 2, total: 8 } },
+          typedItems: Object.fromEntries(session.itemIds.map((id) => [id, true])),
+          drills: Object.fromEntries(session.grammar.drills.map(({ id }) => [id, true])),
+        },
+      },
+    };
+    const progress = parseProgress(JSON.stringify(old));
+    const record = progress.sessions[session.id];
+    assert.deepStrictEqual(record.listening, {});
+    assert.deepStrictEqual(progress.mistakeDrills, {});
+    assert.deepStrictEqual(getListeningScore(record), { correct: 0, total: 0 });
+    assert.deepStrictEqual(getOpenSteps(session, record), ['listen']);
+    const heard = updateSession(progress, session.id, () => ({
+      listening: { dialogue: { gist: 1, relisten: 'half', gaps: { 1: { typed: ['a', 'b'], correct: 1, total: 2 } } } },
+    }), now);
+    assert.deepStrictEqual(parseProgress(JSON.stringify(heard)), heard);
+    assert.deepStrictEqual(getOpenSteps(session, heard.sessions[session.id]), []);
+    assert.deepStrictEqual(getListeningScore(heard.sessions[session.id]), { correct: 1, total: 2 });
+  });
+
+  it('asks for six phrases a session, not the whole list', () => {
+    const [session] = devSessions;
+    const typed = (count) => ({ ...updateSession(createEmptyProgress(), session.id, () => ({
+      typedItems: Object.fromEntries(session.itemIds.slice(0, count).map((id) => [id, false])),
+      drills: Object.fromEntries(session.grammar.drills.map(({ id }) => [id, false])),
+    }), now).sessions[session.id] });
+    assert.ok(getOpenSteps(session, typed(5)).includes('learn'));
+    assert.ok(!getOpenSteps(session, typed(6)).includes('learn'));
+    assert.deepStrictEqual(getOpenSteps(session, undefined), ['listen', 'learn', 'chat', 'wrap']);
+  });
+
   it('summarises a chat from what was really typed', () => {
     const correction = { fixed: 'I deployed yesterday', whyVi: '', errorType: 'tense' };
     const chat = [
@@ -223,8 +338,8 @@ describe('Dev English: progress', () => {
     assert.deepStrictEqual(stats.usedItemIds.sort(), ['dev:end-up', 'dev:roll-back', 'dev:turns-out']);
   });
 
-  it('has no dictation score before any line is checked', () => {
-    assert.strictEqual(getDictationPercent(undefined), null);
+  it('has no listening score before any line is checked', () => {
+    assert.deepStrictEqual(getListeningScore(undefined), { correct: 0, total: 0 });
   });
 
   it('continues with the first unfinished session', () => {
@@ -285,7 +400,8 @@ describe('Dev English: content', () => {
     assert.ok(unique(devItems.map((item) => item.id)));
     assert.ok(unique(devSessions.map((session) => session.id)));
     assert.ok(unique(devSessions.flatMap((session) => session.itemIds)));
-    assert.ok(unique(devSessions.flatMap((session) => session.grammar.drills.map((drill) => drill.id))));
+    const lessons = [...devSessions.map((session) => session.grammar), ...mistakeTopics];
+    assert.ok(unique(lessons.flatMap((lesson) => lesson.drills.map((drill) => drill.id))));
     // The listening card asks for the meaning, so two items must never share one.
     assert.ok(unique(devItems.map((item) => item.meaningVi)));
   });
@@ -306,10 +422,22 @@ describe('Dev English: content', () => {
       for (const id of session.itemIds) assert.ok(getDevItem(id), id);
       assert.ok(getChatItems(session).length >= 10);
 
-      const { clip } = session;
+      const { clip, dialogue } = session;
+      for (const { gist } of [clip, dialogue]) {
+        assert.strictEqual(new Set(gist.options).size, 3);
+        assert.ok(gist.options[gist.answer]);
+      }
+      const gapLines = dialogue.lines.filter((line) => splitGaps(line.text).gaps.length > 0);
+      assert.ok(gapLines.length >= 4 && gapLines.length <= 6, `${gapLines.length} lines with gaps`);
+      for (const { text, vi } of dialogue.lines) {
+        const { full, gaps } = splitGaps(text);
+        assert.ok(vi && full.split(' ').length <= 12, full);
+        assert.ok(gaps.join(' ').split(' ').length <= 7, full);
+        assert.strictEqual(correctByRule(full), null, full);
+      }
       assert.match(clip.audioUrl, /^https:\/\/cdn\.changelog\.com\/.+\.mp3$/);
-      const dictation = clip.lines.filter((line) => line.dictation);
-      assert.ok(dictation.length >= 3 && dictation.every((line) => !line.unclear));
+      const clipGaps = clip.lines.filter((line) => splitGaps(line.text).gaps.length > 0);
+      assert.ok(clipGaps.length >= 3 && clipGaps.every((line) => !line.unclear));
       clip.lines.forEach((line, index) => {
         assert.ok(line.end > line.start, line.text);
         if (index > 0) assert.ok(line.start > clip.lines[index - 1].start, line.text);
@@ -320,14 +448,29 @@ describe('Dev English: content', () => {
       }
 
       // Scripted mode must be able to run the whole chat, and its sample answers must be clean.
+      assert.strictEqual(session.chat.goalTurns, 6);
       assert.strictEqual(session.chat.scripted.length, session.chat.goalTurns);
       for (const turn of session.chat.scripted) assert.strictEqual(correctByRule(turn.sampleReply), null, turn.sampleReply);
+    });
+
+    it(`${session.id}: the last scripted line says goodbye instead of asking`, () => {
+      assert.ok(!session.chat.scripted.at(-1).partner.includes('?'));
     });
 
     it(`${session.id}: sample answers use this session's phrases`, () => {
       const text = session.chat.scripted.map((turn) => turn.sampleReply).join(' \n ');
       const used = getChatItems(session).filter((item) => itemUsedIn(item, text));
       assert.ok(used.length >= 5, `only ${used.length}: ${used.map((item) => item.id)}`);
+    });
+  }
+
+  for (const topic of mistakeTopics) {
+    it(`mistake lesson "${topic.id}": every sentence can be solved`, () => {
+      assert.strictEqual(topic.drills.length, 10);
+      for (const drill of topic.drills) {
+        assert.strictEqual(drill.sentence.split('___').length - 1, drill.blanks.length, drill.id);
+        assert.strictEqual(correctByRule(solveDrill(drill)), null, drill.id);
+      }
     });
   }
 });

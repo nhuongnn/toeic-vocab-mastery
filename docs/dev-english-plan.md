@@ -101,21 +101,24 @@ Viết tắt nên nhận ra: `idk`, `btw`, `tbh`, `nvm`, `imo`, `iirc`, `wdym`, 
 
 | Phút | Bước | Làm gì |
 |---|---|---|
-| 0–8 | Ôn | Nghe cụm rồi chọn nghĩa; đọc tình huống rồi **gõ** cụm tiếng Anh |
-| 8–23 | Nghe | Một đoạn thật 40–60 giây, theo 5 bước bên dưới |
-| 23–31 | Từ và ngữ pháp | 10 mục mới và 1 cấu trúc, luyện bằng cách gõ |
-| 31–43 | Chat | 8–12 lượt với đồng nghiệp AI, về chính nội dung vừa nghe |
-| 43–45 | Chốt | Gõ lại từ trí nhớ tối đa 3 câu vừa được sửa |
+| 0–8 | Ôn | Tối đa 15 thẻ: nghe cụm rồi chọn nghĩa; đọc tình huống rồi **gõ** cụm tiếng Anh |
+| 8–18 | Nghe | Một hội thoại ngắn, dễ, theo 4 bước bên dưới |
+| 18–29 | Từ và ngữ pháp | 6 mục mới và 1 cấu trúc, luyện bằng cách gõ |
+| 29–42 | Chat | 6 tin với đồng nghiệp AI, cùng chủ đề với đoạn nghe |
+| 42–45 | Chốt | Gõ lại từ trí nhớ tối đa 3 câu vừa được sửa |
 
-Buổi thứ 5 mỗi tuần không có mục mới: một đoạn nghe khó hơn và một cuộc chat dài 20 phút.
+Buổi thứ 5 mỗi tuần không có mục mới.
 
-### Nghe: 5 bước cho một đoạn
+Bảng này đã chỉnh sau tuần học thử (xem giai đoạn 1b). Bản đầu có 10 mục mới, chat 8–14 tin và nghe podcast thật ngay từ đầu.
 
-1. Nghe không có chữ, gõ ý chính bằng một câu.
-2. Chép chính tả 3–4 câu.
-3. Mở transcript, đánh dấu **vì sao** nghe hụt: từ lạ, âm bị nuốt, hay nói quá nhanh.
-4. Nghe lặp từng câu hụt, từ 0.8x lên 1.0x. Nói đuổi theo nếu tiện, không bắt buộc ở vòng 1.
-5. Nghe lại không có chữ. Phải hiểu gần hết mới tính là xong.
+### Nghe: từ dễ tới khó
+
+Bậc 1 là hội thoại 8–9 câu, mỗi câu tối đa 12 từ, giọng máy rõ, bắt đầu ở 0.8x. Bậc 2 là podcast thật cùng chủ đề, chỉ mời khi người học tự thấy hiểu gần hết bậc 1. Cả hai đi qua 4 bước:
+
+1. Nghe không có chữ, chọn một trong ba câu tóm tắt.
+2. Điền vài từ còn thiếu vào 4–6 câu. Chỗ trống hay rơi vào từ nhỏ như `was`, `the`, `is`. Hụt thì đánh dấu **vì sao**: từ lạ, âm bị nuốt, hay nói quá nhanh.
+3. Xem chữ, lặp từng câu hụt.
+4. Nghe lại không có chữ ở 1.0x và tự chấm.
 
 Bước 3 quyết định bài sau. Hụt vì từ lạ thì từ đó vào bộ ôn. Hụt vì nuốt âm thì app mở bài tương ứng trong phần Pronunciation đã có.
 
@@ -151,7 +154,7 @@ Mỗi cấu trúc đi qua 4 bước, không có bài lý thuyết dài:
 3. 10 câu phản xạ: đọc hoặc nghe tình huống, gõ câu trả lời.
 4. Dùng trong cuộc chat hôm đó.
 
-### Từ vựng: 10 mục mới mỗi buổi
+### Từ vựng: 6 mục mới mỗi buổi
 
 | Nhóm | Vòng 1 | Cả 24 tuần | Nguồn |
 |---|---|---|---|
@@ -159,7 +162,7 @@ Mỗi cấu trúc đi qua 4 bước, không có bài lý thuyết dài:
 | Cụm nối ý và khung câu | 250 | 500 | Podcast và chat, cộng phần chọn thủ công |
 | Lỗ hổng nền NGSL và từ bạn tự thêm | 100 | 200 | Bài kiểm tra tuần 0 và quá trình học |
 
-- Mỗi buổi thứ 5 không có mục mới, nên thực tế là 4 buổi × 10 mục, cộng các mục tự thêm khi nghe hụt.
+- Mỗi buổi thứ 5 không có mục mới, nên mỗi tuần có 4 buổi × 6 mục. Số mục trong bảng trên tính theo 10 mục mỗi buổi, nên cần giảm còn khoảng 60% khi soạn nội dung.
 - Bài kiểm tra tuần 0 phát từ **bằng âm thanh**. Đọc hiểu được nhưng nghe không ra vẫn tính là chưa biết.
 - Mỗi mục có hai thẻ: nghe ra và gõ được. Vòng 2 thêm thẻ thứ ba: nói được.
 - Khi thẻ đến hạn vượt 60, app tự giảm số mục mới của buổi đó.
@@ -260,6 +263,7 @@ Sam trả lời tiếp như đồng nghiệp bình thường: *"Ah, classic. Did
 | `/dev-english/session/[id]` | Trình chạy buổi học 5 bước |
 | `/dev-english/review` | Ôn bằng tai và bằng cách gõ |
 | `/dev-english/phrases` | Tất cả cụm theo buổi, có nút nghe, lọc theo chưa học, đang học, đã thuộc. Có chế độ lật thẻ để luyện thêm, không lưu và không đổi lịch ôn |
+| `/dev-english/mistakes` | Ba nhóm lỗi hay gặp, xếp theo số lần mắc khi chat, mỗi nhóm 10 câu luyện |
 | `/dev-english/chat` | Chat tự do với đồng nghiệp AI, có sửa câu, ngoài giờ học |
 | `/dev-english/phrasebook` | Tra cụm theo tình huống, có nút copy, dùng ngay khi làm việc |
 
@@ -393,6 +397,38 @@ Những điều học được:
 2. Tốc độ đoạn nghe quá dễ, vừa hay quá khó?
 3. Chỗ sửa khi chat có đúng và có ích không?
 
+### Giai đoạn 1b: chỉnh theo tuần học thử (xong)
+
+Người học đi hết 5 buổi từ 16 đến 19/12/2026. Số liệu từ file tiến độ:
+
+| Phần | Kết quả | Cách chỉnh |
+|---|---|---|
+| Nghe podcast | Chép đúng 22% ở buổi 1, bỏ trống từ buổi 2. Không lần nào nêu được ý chính | Thêm bậc hội thoại dễ, podcast thành phần không bắt buộc, chép cả câu đổi thành điền từ |
+| Chat | 8 tin ở buổi 1 và 2, còn 4 tin ở các buổi sau. Trung vị 136 giây một tin | Mục tiêu 6 tin |
+| Cụm mới | Gõ đúng ngay 14/30. Khi ôn: nghe ra 10/10, gõ đúng 12/17 | 6 cụm mỗi buổi, học theo lượt 3 cụm |
+| Ôn | Khoảng 30 giây một thẻ | Mỗi lượt 15 thẻ |
+| Lỗi khi chat | 20/28 tin có lỗi, nhiều nhất là thiếu a/the và thiếu am/is/are | Trang `/dev-english/mistakes`, 3 nhóm lỗi, mỗi nhóm 10 câu |
+
+**Vì sao AI bỏ sót lỗi.** Chạy lại đúng 28 tin đó, AI bắt 11/20. Trong 9 lỗi sót có 7 lỗi AI đã nhìn ra nhưng tự gắn nhãn "không bắt buộc" nên bị bộ lọc bỏ đi. Cách sửa:
+
+- Nêu rõ lỗi nào là lỗi thật, và chỉ dùng nhãn "không bắt buộc" cho câu vốn đã đúng.
+- Thêm quy tắc cố định cho lỗi thiếu am/is/are (`I still working`, `when everything ready`).
+- Thêm câu "Dev bản xứ hay viết", tách khỏi câu sửa tối thiểu.
+- Với lỗi quen thuộc, code tự viết lời giải thích bằng cách so hai câu, vì AI có lúc giải thích sai (`seem` thành `seemes`).
+- Đếm lỗi cũng bằng cách so hai câu: AI xếp lỗi thiếu "be" vào nhiều loại khác nhau nên đếm theo nhãn của AI sẽ không thấy.
+
+Kết quả ngày 20/12/2026:
+
+| Bộ câu | Trước: bắt lỗi | Sau: bắt lỗi | Sau: sửa oan |
+|---|---|---|---|
+| 28 tin thật của người học (dùng để chỉnh) | 11/20 | 18/20 | 1/8 |
+| 30 câu mới, soạn trước khi chỉnh | Chưa đo | 15/15 | 0/15 |
+| 83 câu cũ | 23/25 | 25/25 | 1/58 |
+
+Câu "sửa oan" trong 28 tin là `It was pretty much done`, sửa thành `It is`, và chỗ sửa này cũng hợp lý. Câu sửa oan trong bộ 83 câu là sai thật: `no luck` bị sửa thành `on luck`. Sau khi đo hai bộ 30 và 83 câu, prompt còn đổi một câu hướng dẫn cho phần "Dev bản xứ hay viết"; chỉ bộ 28 tin được đo lại sau thay đổi đó. Còn hạn chế: câu sửa đôi khi chỉ chữa một trong hai lỗi, và `I made a few changes to configure` vẫn bị bỏ sót.
+
+Đã chạy trên Chromium (máy tính và điện thoại, sáng và tối) bằng chính file tiến độ của người học; Firefox thử phần nghe hội thoại. Chưa thử Safari và iPhone.
+
 ### Giai đoạn 2: đo lường và đồng bộ
 
 Bài đầu vào tuần 0, sổ lỗi, chat tự do, bảng Supabase và hàm merge.
@@ -419,8 +455,8 @@ Trước khi viết code cần đọc hướng dẫn trong `node_modules/next/di
 |---|---|
 | AI sửa oan hoặc bỏ sót lỗi | Bộ câu thử chạy lại mỗi khi đổi prompt hoặc model. Quy tắc cố định cho lỗi quen thuộc. Nút "Câu của tôi đúng" để bỏ một chỗ sửa |
 | Chờ AI trả lời hơn 3 giây | Hiện "Sam đang nhập…", giống chat thật |
-| Giọng đọc máy của tin nhắn thoại dễ nghe hơn người thật | Chỉ dùng cho chat. Phần nghe chính luôn là audio thật |
-| Đoạn nghe quá khó lúc đầu | Chọn đoạn 140–165 từ/phút cho tuần 1–6, sau đó tăng dần |
+| Giọng đọc máy dễ nghe hơn người thật | Chỉ là bậc đầu. Khi người học hiểu gần hết thì mời nghe podcast thật |
+| Đoạn nghe quá khó lúc đầu | Đã xảy ra ở tuần thử, kể cả đoạn 129 từ/phút. Bắt đầu bằng hội thoại soạn sẵn |
 | Link audio gốc bị đổi | Script kiểm tra link định kỳ, mỗi buổi có một đoạn dự phòng |
 | Nội dung chat gửi tới Gemini | Nhắc không dán code hay thông tin mật của công ty |
 | Thẻ ôn dồn lại | Tự giảm mục mới khi có hơn 60 thẻ đến hạn |

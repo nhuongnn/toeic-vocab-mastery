@@ -18,13 +18,40 @@ export interface DevItem {
   soundsLikeVi?: string;
 }
 
+/** The question after the first listen: what happened? */
+export interface GistQuestion {
+  options: string[];
+  /** Index of the right option. */
+  answer: number;
+}
+
+/** A short conversation read by the app's own voices. It comes before the podcast and is much easier. */
+export interface ListeningDialogue {
+  titleVi: string;
+  speakers: [DialogueSpeaker, DialogueSpeaker];
+  lines: DialogueLine[];
+  gist: GistQuestion;
+}
+
+export interface DialogueSpeaker {
+  name: string;
+  accent: ChatPartner['accent'];
+}
+
+export interface DialogueLine {
+  /** Index into speakers. */
+  speaker: 0 | 1;
+  /** Words the learner types while listening are wrapped in [[ ]]. */
+  text: string;
+  vi: string;
+}
+
 export interface ClipLine {
+  /** Words the learner types are wrapped in [[ ]]. Only in lines that two transcriptions agree on. */
   text: string;
   /** Seconds from the start of the episode. */
   start: number;
   end: number;
-  /** Used for dictation. Only lines that two independent transcriptions agree on. */
-  dictation?: boolean;
   /** The speaker swallows part of this line, so the text may not be exact. */
   unclear?: boolean;
 }
@@ -40,9 +67,7 @@ export interface ListeningClip {
   kbps: number;
   wordsPerMinute: number;
   lines: ClipLine[];
-  /** Model answer for "what was it about?". */
-  gistEn: string;
-  gistVi: string;
+  gist: GistQuestion;
   glossary: { term: string; meaningVi: string }[];
 }
 
@@ -54,6 +79,21 @@ export interface GrammarDrill {
   /** Accepted answers for each blank, in order. */
   blanks: string[][];
   whyVi: string;
+}
+
+/** One rule, a few examples, then sentences to complete. */
+export interface GrammarLesson {
+  titleVi: string;
+  ruleVi: string;
+  examples: { en: string; vi: string }[];
+  drills: GrammarDrill[];
+}
+
+/** Mistakes that keep coming back in the learner's own chats. */
+export type MistakeTopicId = 'be' | 'article' | 'past';
+
+export interface MistakeTopic extends GrammarLesson {
+  id: MistakeTopicId;
 }
 
 export interface ChatPartner {
@@ -84,18 +124,16 @@ export interface DevSession {
   day: number;
   titleVi: string;
   goalVi: string;
+  dialogue: ListeningDialogue;
+  /** Optional challenge after the dialogue. */
   clip: ListeningClip;
   itemIds: string[];
-  grammar: {
-    titleVi: string;
-    ruleVi: string;
-    examples: { en: string; vi: string }[];
-    drills: GrammarDrill[];
-  };
+  grammar: GrammarLesson;
   chat: ChatScenario;
 }
 
 export type ErrorType =
+  | 'missing-be'
   | 'tense'
   | 'question'
   | 'verb-form'
@@ -107,7 +145,10 @@ export type ErrorType =
   | 'other';
 
 export interface Correction {
+  /** The learner's sentence with only the mistakes repaired. */
   fixed: string;
+  /** How a native developer would say it, when that differs from the repaired sentence. */
+  natural?: string;
   whyVi: string;
   errorType: ErrorType;
 }
@@ -127,14 +168,28 @@ export interface DevChatMessage {
 
 export type MissReason = 'new-word' | 'reduced-sound' | 'too-fast';
 
+export type ListeningSource = 'dialogue' | 'podcast';
+
+export interface GapAnswer {
+  typed: string[];
+  correct: number;
+  total: number;
+  reason?: MissReason;
+}
+
+export interface ListeningResult {
+  /** Index of the chosen option, or -1 for "could not tell". */
+  gist?: number;
+  /** Keyed by line index. */
+  gaps: Record<string, GapAnswer>;
+  relisten?: 'most' | 'half' | 'little';
+}
+
 export interface SessionRecord {
   status: 'started' | 'done';
   step: number;
   updatedAt: string;
-  gist?: string;
-  /** Keyed by line index. */
-  dictation: Record<string, { input: string; correct: number; total: number; reason?: MissReason }>;
-  relisten?: 'most' | 'half' | 'little';
+  listening: Partial<Record<ListeningSource, ListeningResult>>;
   typedItems: Record<string, boolean>;
   drills: Record<string, boolean>;
   chat: DevChatMessage[];
@@ -147,6 +202,8 @@ export interface DevEnglishProgress {
   /** Keyed by "<itemId>#listen" or "<itemId>#type". */
   cards: Record<string, SRSCard>;
   sessions: Record<string, SessionRecord>;
+  /** Last answer to each sentence of the mistake lessons. */
+  mistakeDrills: Record<string, boolean>;
   updatedAt: string;
 }
 

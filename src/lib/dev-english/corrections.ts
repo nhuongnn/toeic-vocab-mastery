@@ -1,5 +1,7 @@
 import type { Correction, ErrorType } from '@/types/dev-english';
+import { explainMistakes } from './mistakes';
 import { matchInOrder, sameWords, similarity, toTokens } from './text';
+import { PAST_TO_BASE } from './verbs';
 
 /**
  * Mistakes Vietnamese developers make often enough to check by rule. The AI can miss them
@@ -12,22 +14,27 @@ interface Rule {
   errorType: ErrorType;
 }
 
-const IRREGULAR_PAST: Record<string, string> = {
-  broke: 'break', came: 'come', did: 'do', found: 'find', gave: 'give', got: 'get', knew: 'know', made: 'make',
-  ran: 'run', saw: 'see', sent: 'send', took: 'take', went: 'go', wrote: 'write', built: 'build', thought: 'think',
-};
-
-const REGULAR_PAST: Record<string, string> = {
-  worked: 'work', fixed: 'fix', tested: 'test', deployed: 'deploy', merged: 'merge', failed: 'fail',
-  finished: 'finish', changed: 'change', checked: 'check', happened: 'happen', crashed: 'crash',
-  tried: 'try', noticed: 'notice', realized: 'realize', updated: 'update', pushed: 'push', started: 'start',
-  reviewed: 'review', called: 'call', passed: 'pass', used: 'use', wanted: 'want', needed: 'need',
-};
-
-const PAST_TO_BASE = { ...IRREGULAR_PAST, ...REGULAR_PAST };
 const PAST_FORMS = Object.keys(PAST_TO_BASE).join('|');
 
+const BE: Record<string, string> = { i: 'am', he: 'is', she: 'is', it: 'is', everything: 'is', everyone: 'is', we: 'are', you: 'are', they: 'are' };
+const beFor = (subject: string) => BE[subject.toLowerCase().replace(/^every (thing|one)$/, 'every$1')];
+const MISSING_BE_VI = 'Tiếng Anh cần am/is/are trước V-ing và trước tính từ, dù tiếng Việt không có từ này.';
+
 const RULES: Rule[] = [
+  {
+    // "I still working on it". Skips questions ("am I missing…?") and verbs that end in -ing ("I ping", "they bring").
+    find: /(?<!\b(?:am|are|is|was|were|not|(?:are|is|was|were)n['’]?t)\s+)\b(i|we|they|he|she)( still| also| just| currently| now)? (?!(?:ping|bring|ring|string|during|(?:some|any|no|every)thing)\b)(\w{2,}ing)\b/i,
+    fix: (_all, subject, adverb, verb) => `${subject} ${beFor(subject)}${adverb ?? ''} ${verb}`,
+    whyVi: MISSING_BE_VI,
+    errorType: 'missing-be',
+  },
+  {
+    // "when everything ready", "so everyone able to". Needs the joining word: "got everything ready" is correct.
+    find: /\b(when|once|until|if|because|so|after|before|while) (i|we|you|they|he|she|it|every ?thing|every ?one) (ready|done|broken|able|available|busy|stable)\b/i,
+    fix: (_all, link, subject, state) => `${link} ${subject.replace(/^every (thing|one)$/i, 'every$1')} ${beFor(subject)} ${state}`,
+    whyVi: MISSING_BE_VI,
+    errorType: 'missing-be',
+  },
   {
     find: new RegExp(`\\b(did ?n['’]?t|did not) (${PAST_FORMS})\\b`, 'i'),
     fix: (_all, aux, verb) => `${aux} ${PAST_TO_BASE[verb.toLowerCase()]}`,
@@ -113,7 +120,7 @@ export function correctByRule(message: string): Correction | null {
 const MIN_SIMILARITY = 0.5;
 
 const ERROR_TYPES: ErrorType[] = [
-  'tense', 'question', 'verb-form', 'agreement', 'article', 'preposition', 'word-choice', 'word-order', 'other',
+  'missing-be', 'tense', 'question', 'verb-form', 'agreement', 'article', 'preposition', 'word-choice', 'word-order', 'other',
 ];
 
 /** Pairs of wordings that are both fine in chat. The AI keeps swapping the first for the second. */
@@ -178,15 +185,24 @@ const VIETNAMESE_MARKS = /[àáảãạăằắẳẵặâầấẩẫậđèé�
 
 export interface AiCorrection {
   fixed?: unknown;
+  natural?: unknown;
   why?: unknown;
   errorType?: unknown;
-  /** "optional" marks a suggestion that a native speaker would not need. */
+  /** "optional" marks another wording for a message that was already correct. */
   level?: unknown;
 }
 
+/** The native version is only worth showing when it says something the repaired sentence does not. */
+function readNatural(ai: AiCorrection | null | undefined, fixed: string): string | undefined {
+  const natural = typeof ai?.natural === 'string' ? ai.natural.trim() : '';
+  if (!natural || natural.length > fixed.length * 2 || isOnlyStyle(natural, fixed) || isOnlyStyle(fixed, natural)) return undefined;
+  return natural;
+}
+
 /**
- * Combine the AI's correction with the rules. Rules win on the explanation; the AI's sentence is kept
- * when it already solves the same mistake, since it may fix something else too.
+ * Combine the AI's correction with the rules. The AI's sentence is kept when it already solves the mistake
+ * a rule found, since it may fix something else too. Prepared explanations win over the AI's, which are
+ * sometimes wrong ("seem" becomes "seemes").
  */
 export function mergeCorrections(
   message: string,
@@ -199,17 +215,20 @@ export function mergeCorrections(
 
   if (fromRule) {
     const aiSolvedIt = aiChangedWords && correctByRule(fixed) === null;
-    return aiSolvedIt ? { ...fromRule, fixed } : fromRule;
+    const merged = aiSolvedIt ? { ...fromRule, fixed, natural: readNatural(ai, fixed) } : fromRule;
+    if (merged.errorType !== 'missing-be') return merged;
+    return { ...merged, whyVi: explainMistakes(message, merged.fixed) ?? merged.whyVi };
   }
   if (!aiChangedWords) return null;
   const errorType = ERROR_TYPES.includes(ai?.errorType as ErrorType) ? (ai?.errorType as ErrorType) : 'other';
   const why = typeof ai?.why === 'string' ? ai.why.trim() : '';
   // The AI sometimes drops the Vietnamese marks, which is hard to read. Naming the mistake is clearer.
-  const whyVi = VIETNAMESE_MARKS.test(why) ? why : `${ERROR_TYPE_LABELS[errorType]}.`;
-  return { fixed, whyVi, errorType };
+  const whyVi = explainMistakes(message, fixed) ?? (VIETNAMESE_MARKS.test(why) ? why : `${ERROR_TYPE_LABELS[errorType]}.`);
+  return { fixed, natural: readNatural(ai, fixed), whyVi, errorType };
 }
 
 export const ERROR_TYPE_LABELS: Record<ErrorType, string> = {
+  'missing-be': 'Thiếu am/is/are/was/were',
   tense: 'Thì của động từ',
   question: 'Cách đặt câu hỏi',
   'verb-form': 'Dạng của động từ',

@@ -1,13 +1,22 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ExternalLink, Loader2, Play, Repeat, Square } from 'lucide-react';
-import type { ClipLine, DevSession, MissReason, SessionRecord } from '@/types/dev-english';
-import { checkDictation, countWords } from '@/lib/dev-english/text';
-import { getDictationPercent } from '@/lib/dev-english/progress';
-import { useClipPlayer } from './useClipPlayer';
-import { Choice, Panel, PrimaryButton, SecondaryButton, StepTitle, Verdict, inputClass, typingProps } from './ui';
+import { ExternalLink, Languages, Loader2, Play, Repeat, Square } from 'lucide-react';
+import type {
+  DevSession,
+  GapAnswer,
+  GistQuestion,
+  ListeningResult,
+  ListeningSource,
+  MissReason,
+  SessionRecord,
+} from '@/types/dev-english';
+import { sameWords, splitGaps } from '@/lib/dev-english/text';
+import { BlankSentence } from './BlankSentence';
+import { useClipPlayer, type LinePlayer } from './useClipPlayer';
+import { useDialoguePlayer } from './useDialoguePlayer';
+import { Choice, Panel, PrimaryButton, SecondaryButton, StepTitle, Verdict } from './ui';
 
 interface Props {
   session: DevSession;
@@ -30,49 +39,209 @@ const RATINGS = [
   { id: 'little', label: 'Vẫn còn khó' },
 ] as const;
 
-type Stage = 'first' | 'dictation' | 'transcript' | 'again';
+type Stage = 'first' | 'gaps' | 'transcript' | 'again';
 
 const STAGES: { id: Stage; label: string }[] = [
-  { id: 'first', label: 'Nghe lần đầu' },
-  { id: 'dictation', label: 'Chép chính tả' },
+  { id: 'first', label: 'Nghe ý chính' },
+  { id: 'gaps', label: 'Điền từ' },
   { id: 'transcript', label: 'Xem lại' },
   { id: 'again', label: 'Nghe lại' },
 ];
 
+const NOT_STARTED: ListeningResult = { gaps: {} };
+
+interface Line {
+  /** Words to type are wrapped in [[ ]]. */
+  text: string;
+  speaker?: string;
+  vi?: string;
+  unclear?: boolean;
+}
+
+type SaveResult = (change: (result: ListeningResult) => Partial<ListeningResult>) => void;
+
+/** An easy conversation first. The real podcast on the same topic is an optional challenge after it. */
 export function ListeningStep({ session, record, onChange, onDone }: Props) {
+  const [source, setSource] = useState<ListeningSource>('dialogue');
+  const shared = {
+    session,
+    result: record.listening[source] ?? NOT_STARTED,
+    onSave: ((change) =>
+      onChange((current) => {
+        const saved = current.listening[source] ?? NOT_STARTED;
+        return { listening: { ...current.listening, [source]: { ...saved, ...change(saved) } } };
+      })) as SaveResult,
+    onDone,
+  };
+  if (source === 'podcast') return <PodcastListening {...shared} onBack={() => setSource('dialogue')} />;
+  return <DialogueListening {...shared} onTryPodcast={() => setSource('podcast')} />;
+}
+
+interface SourceProps {
+  session: DevSession;
+  result: ListeningResult;
+  onSave: SaveResult;
+  onDone: () => void;
+}
+
+function DialogueListening({ session, result, onSave, onDone, onTryPodcast }: SourceProps & { onTryPodcast: () => void }) {
+  const { dialogue } = session;
+  const { speakers } = dialogue;
+  const spoken = useMemo(
+    () => ({
+      speakers: dialogue.speakers,
+      lines: dialogue.lines.map(({ speaker, text }) => ({ speaker, text: splitGaps(text).full })),
+    }),
+    [dialogue]
+  );
+  const player = useDialoguePlayer(spoken);
+
+  return (
+    <Exercise
+      title={dialogue.titleVi}
+      note={`Hội thoại ngắn giữa ${speakers[0].name} và ${speakers[1].name}, giọng đọc rõ, bắt đầu ở tốc độ chậm.`}
+      lines={dialogue.lines.map(({ speaker, ...line }) => ({ ...line, speaker: speakers[speaker].name }))}
+      gist={dialogue.gist}
+      player={player}
+      result={result}
+      onSave={onSave}
+      error="Không tải được giọng đọc. Kiểm tra mạng rồi bấm nghe lại."
+      next={
+        <>
+          {result.relisten === 'most' && (
+            <SecondaryButton
+              onClick={() => {
+                player.stop();
+                onTryPodcast();
+              }}
+            >
+              Thử podcast thật (khó, không bắt buộc)
+            </SecondaryButton>
+          )}
+          <PrimaryButton
+            disabled={!result.relisten}
+            onClick={() => {
+              player.stop();
+              onDone();
+            }}
+          >
+            Sang từ vựng
+          </PrimaryButton>
+        </>
+      }
+    />
+  );
+}
+
+function PodcastListening({ session, result, onSave, onDone, onBack }: SourceProps & { onBack: () => void }) {
   const { clip } = session;
   const player = useClipPlayer(clip);
-  const start = clip.lines[0].start;
-  const end = clip.lines[clip.lines.length - 1].end;
-  const targets = clip.lines.flatMap((line, index) => (line.dictation ? [index] : []));
-  const firstOpen = targets.findIndex((index) => !record.dictation[index]);
+  const leave = (go: () => void) => () => {
+    player.stop();
+    go();
+  };
+  return (
+    <Exercise
+      title={clip.titleVi}
+      note={`Thử thách thêm: ${clip.speaker} nói trong ${clip.show}, khoảng ${clip.wordsPerMinute} từ/phút. Nghe ra một phần cũng là tốt.`}
+      lines={clip.lines}
+      gist={clip.gist}
+      player={player}
+      result={result}
+      onSave={onSave}
+      error={
+        <>
+          Không tải được audio. Kiểm tra mạng rồi bấm nghe lại, hoặc{' '}
+          <a className="font-semibold underline" href={clip.episodeUrl} target="_blank" rel="noreferrer">
+            mở tập gốc
+          </a>
+          .
+        </>
+      }
+      transcriptNotes={
+        <dl className="grid gap-x-6 gap-y-2 border-t border-slate-800 pt-4 text-sm sm:grid-cols-2">
+          {clip.glossary.map(({ term, meaningVi }) => (
+            <div key={term}>
+              <dt className="inline font-semibold text-slate-200" lang="en">
+                {term}
+              </dt>
+              <dd className="inline text-slate-400">: {meaningVi}</dd>
+            </div>
+          ))}
+        </dl>
+      }
+      footer={
+        <p className="text-sm leading-relaxed text-slate-500">
+          Nguồn:{' '}
+          <a href={clip.episodeUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline">
+            {clip.show}, Changelog Media <ExternalLink className="h-3 w-3" />
+          </a>
+          . Transcript theo giấy phép{' '}
+          <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer" className="underline">
+            CC BY-SA 4.0
+          </a>
+          , đã trích đoạn và chỉnh lại theo audio.{' '}
+          <button type="button" className="underline" onClick={leave(onBack)}>
+            Quay lại hội thoại
+          </button>
+        </p>
+      }
+      next={<PrimaryButton onClick={leave(onDone)}>Sang từ vựng</PrimaryButton>}
+    />
+  );
+}
 
+interface ExerciseProps {
+  title: string;
+  note: string;
+  lines: Line[];
+  gist: GistQuestion;
+  player: LinePlayer;
+  result: ListeningResult;
+  onSave: SaveResult;
+  error: React.ReactNode;
+  transcriptNotes?: React.ReactNode;
+  footer?: React.ReactNode;
+  /** Buttons that leave the exercise, shown in the last stage. */
+  next: React.ReactNode;
+}
+
+function Exercise({ title, note, lines, gist, player, result, onSave, error, transcriptNotes, footer, next }: ExerciseProps) {
+  const targets = lines.flatMap((line, index) => (splitGaps(line.text).gaps.length > 0 ? [index] : []));
+  const firstOpen = targets.findIndex((index) => !result.gaps[index]);
   const [stage, setStage] = useState<Stage>(() => {
-    if (record.relisten) return 'again';
+    if (result.relisten) return 'again';
     if (firstOpen === -1) return 'transcript';
-    return record.gist === undefined ? 'first' : 'dictation';
+    return result.gist === undefined ? 'first' : 'gaps';
   });
-  const [rate, setRate] = useState(1);
+  const [rate, setRate] = useState(RATES[0]);
   const busy = player.status === 'loading' || player.status === 'playing';
 
-  const goTo = (next: Stage) => {
+  const goTo = (target: Stage) => {
     player.stop();
-    setStage(next);
+    setStage(target);
   };
 
   const rateChoices = (
     <div className="flex flex-wrap items-center gap-2">
       <span className="text-sm text-slate-400">Tốc độ</span>
       {RATES.map((value) => (
-        <Choice key={value} selected={rate === value} onClick={() => setRate(value)}>
+        <Choice
+          key={value}
+          selected={rate === value}
+          onClick={() => {
+            player.stop();
+            setRate(value);
+          }}
+        >
           {value}x
         </Choice>
       ))}
     </div>
   );
 
-  const playAll = (
-    <PrimaryButton onClick={() => (busy ? player.stop() : void player.play(start, end, { rate }))}>
+  const playButton = (label: string, onPlay: () => void) => (
+    <PrimaryButton onClick={() => (busy ? player.stop() : onPlay())}>
       {player.status === 'loading' ? (
         <Loader2 className="h-4 w-4 animate-spin" />
       ) : busy ? (
@@ -80,16 +249,14 @@ export function ListeningStep({ session, record, onChange, onDone }: Props) {
       ) : (
         <Play className="h-4 w-4" />
       )}
-      {player.status === 'loading' ? 'Đang tải' : busy ? 'Dừng' : `Nghe cả đoạn (${Math.round(end - start)} giây)`}
+      {player.status === 'loading' ? 'Đang tải' : busy ? 'Dừng' : label}
     </PrimaryButton>
   );
+  const playAll = playButton('Nghe cả đoạn', () => player.playAll(rate));
 
   return (
     <div className="space-y-5">
-      <StepTitle
-        title={clip.titleVi}
-        note={`${clip.speaker} nói trong ${clip.show}, khoảng ${clip.wordsPerMinute} từ/phút.`}
-      />
+      <StepTitle title={title} note={note} />
 
       <ol className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
         {STAGES.map(({ id, label }, index) => (
@@ -103,37 +270,33 @@ export function ListeningStep({ session, record, onChange, onDone }: Props) {
         ))}
       </ol>
 
-      {player.status === 'error' && (
-        <Verdict ok={false}>
-          Không tải được audio. Kiểm tra mạng rồi bấm nghe lại, hoặc{' '}
-          <a className="font-semibold underline" href={clip.episodeUrl} target="_blank" rel="noreferrer">
-            mở tập gốc
-          </a>
-          .
-        </Verdict>
-      )}
+      {player.status === 'error' && <Verdict ok={false}>{error}</Verdict>}
 
       {stage === 'first' && (
-        <FirstListen
-          session={session}
-          saved={record.gist}
-          controls={playAll}
-          onSave={(gist) => onChange(() => ({ gist }))}
-          onNext={() => goTo('dictation')}
+        <Gist
+          gist={gist}
+          answer={result.gist}
+          controls={
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+              {playAll}
+              {rateChoices}
+            </div>
+          }
+          onAnswer={(answer) => onSave(() => ({ gist: answer }))}
+          onNext={() => goTo('gaps')}
         />
       )}
 
-      {stage === 'dictation' && (
-        <Dictation
-          lines={clip.lines}
+      {stage === 'gaps' && (
+        <Gaps
+          lines={lines}
           targets={targets}
           initial={Math.max(0, firstOpen)}
-          saved={record.dictation}
+          saved={result.gaps}
           rateChoices={rateChoices}
-          status={player.status}
-          onPlay={(line) => (busy ? player.stop() : void player.play(line.start, line.end, { rate }))}
-          onSave={(index, entry) =>
-            onChange((current) => ({ dictation: { ...current.dictation, [index]: { ...current.dictation[index], ...entry } } }))
+          playLine={(index) => playButton('Nghe câu này', () => player.playLine(index, { rate }))}
+          onSave={(index, answer) =>
+            onSave((current) => ({ gaps: { ...current.gaps, [index]: { ...current.gaps[index], ...answer } } }))
           }
           onMove={player.stop}
           onDone={() => goTo('transcript')}
@@ -142,13 +305,13 @@ export function ListeningStep({ session, record, onChange, onDone }: Props) {
 
       {stage === 'transcript' && (
         <Transcript
-          session={session}
-          record={record}
-          time={player.status === 'playing' ? player.time : null}
-          rateChoices={rateChoices}
+          lines={lines}
+          result={result}
+          player={player}
+          rate={rate}
           controls={playAll}
-          onPlay={(line, loop) => void player.play(line.start, line.end, { rate, loop })}
-          onStop={player.stop}
+          rateChoices={rateChoices}
+          notes={transcriptNotes}
           onNext={() => {
             setRate(1);
             goTo('again');
@@ -161,132 +324,102 @@ export function ListeningStep({ session, record, onChange, onDone }: Props) {
           <p className="text-sm leading-relaxed text-slate-300">
             Nghe lại cả đoạn, không nhìn chữ. Lần này bạn hiểu được bao nhiêu?
           </p>
-          {playAll}
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+            {playAll}
+            {rateChoices}
+          </div>
           <div className="flex flex-wrap gap-2">
             {RATINGS.map(({ id, label }) => (
-              <Choice key={id} selected={record.relisten === id} onClick={() => onChange(() => ({ relisten: id }))}>
+              <Choice key={id} selected={result.relisten === id} onClick={() => onSave(() => ({ relisten: id }))}>
                 {label}
               </Choice>
             ))}
           </div>
-          {record.relisten === 'little' && (
+          {result.relisten && result.relisten !== 'most' && (
             <p className="text-sm leading-relaxed text-slate-400">
-              Không sao. Quay lại bước Xem lại, lặp từng câu ở 0.8x rồi tăng dần, hoặc học tiếp và nghe lại đoạn này ngày mai.
+              Không sao. Nghe lại ở 0.8x, hoặc mở lại chữ và lặp từng câu. Ngày mai nghe lại đoạn này sẽ thấy dễ hơn.
             </p>
           )}
           <div className="flex flex-wrap gap-3">
-            <SecondaryButton onClick={() => goTo('transcript')}>Xem lại transcript</SecondaryButton>
-            <PrimaryButton
-              disabled={!record.relisten}
-              onClick={() => {
-                player.stop();
-                onDone();
-              }}
-            >
-              Sang từ vựng
-            </PrimaryButton>
+            <SecondaryButton onClick={() => goTo('transcript')}>Xem lại chữ</SecondaryButton>
+            {next}
           </div>
         </Panel>
       )}
+
+      {footer}
     </div>
   );
 }
 
-function FirstListen({
-  session,
-  saved,
+function Gist({
+  gist,
+  answer,
   controls,
-  onSave,
+  onAnswer,
   onNext,
 }: {
-  session: DevSession;
-  saved: string | undefined;
+  gist: GistQuestion;
+  answer: number | undefined;
   controls: React.ReactNode;
-  onSave: (gist: string) => void;
+  onAnswer: (answer: number) => void;
   onNext: () => void;
 }) {
-  const [text, setText] = useState(saved ?? '');
-  const answered = saved !== undefined;
   return (
     <Panel className="space-y-5">
       <p className="text-sm leading-relaxed text-slate-300">
         Nghe một hoặc hai lần. Chưa cần hiểu hết, chỉ cần nắm chuyện gì đã xảy ra.
       </p>
       {controls}
-      <form
-        className="space-y-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          onSave(text.trim());
-        }}
-      >
-        <label className="block space-y-2">
-          <span className="text-sm font-medium text-slate-200">Ý chính, gõ một câu tiếng Anh</span>
-          <textarea
-            {...typingProps}
-            className={inputClass}
-            rows={2}
-            value={text}
-            readOnly={answered}
-            onChange={(event) => setText(event.target.value)}
-          />
-        </label>
-        {!answered && (
-          <div className="flex flex-wrap gap-3">
-            <PrimaryButton type="submit" disabled={countWords([text]) < 3}>
-              So với câu gợi ý
-            </PrimaryButton>
-            <SecondaryButton onClick={() => onSave('')}>Chưa nghe ra</SecondaryButton>
+      <div className="space-y-2">
+        <p className="text-base font-medium text-slate-200">Chuyện gì đã xảy ra?</p>
+        {answer === undefined ? (
+          <div className="flex flex-col items-stretch gap-2">
+            {gist.options.map((option, index) => (
+              <Choice key={option} selected={false} onClick={() => onAnswer(index)}>
+                {option}
+              </Choice>
+            ))}
+            <Choice selected={false} onClick={() => onAnswer(-1)}>
+              Chưa nghe ra
+            </Choice>
           </div>
+        ) : (
+          <Verdict ok={answer === gist.answer}>
+            <p className="font-medium">{answer === gist.answer ? 'Đúng rồi.' : 'Chuyện đã xảy ra là:'}</p>
+            <p className="mt-1">{gist.options[gist.answer]}</p>
+          </Verdict>
         )}
-      </form>
-      {answered && (
-        <>
-          <div className="space-y-1 rounded-xl border border-slate-800 bg-slate-950 p-4">
-            <p className="text-base text-slate-100" lang="en">
-              {session.clip.gistEn}
-            </p>
-            <p className="text-sm text-slate-400">{session.clip.gistVi}</p>
-          </div>
-          <PrimaryButton onClick={onNext}>Sang chép chính tả</PrimaryButton>
-        </>
-      )}
+      </div>
+      {answer !== undefined && <PrimaryButton onClick={onNext}>Sang điền từ</PrimaryButton>}
     </Panel>
   );
 }
 
-function Dictation({
+function Gaps({
   lines,
   targets,
   initial,
   saved,
   rateChoices,
-  status,
-  onPlay,
+  playLine,
   onSave,
   onMove,
   onDone,
 }: {
-  lines: ClipLine[];
+  lines: Line[];
   targets: number[];
   initial: number;
-  saved: SessionRecord['dictation'];
+  saved: ListeningResult['gaps'];
   rateChoices: React.ReactNode;
-  status: string;
-  onPlay: (line: ClipLine) => void;
-  onSave: (index: number, entry: Partial<SessionRecord['dictation'][string]>) => void;
+  playLine: (index: number) => React.ReactNode;
+  onSave: (index: number, answer: Partial<GapAnswer>) => void;
   onMove: () => void;
   onDone: () => void;
 }) {
   const [position, setPosition] = useState(initial);
-  const [text, setText] = useState('');
   const index = targets[position];
-  const line = lines[index];
-  const entry = saved[index];
-  const result = entry ? checkDictation(line.text, entry.input) : null;
-  const missed = result ? result.total - result.correct : 0;
   const isLast = position === targets.length - 1;
-
   return (
     <Panel className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -295,170 +428,196 @@ function Dictation({
         </p>
         {rateChoices}
       </div>
-      <PrimaryButton onClick={() => onPlay(line)}>
-        {status === 'loading' ? (
-          <Loader2 className="h-4 w-4 animate-spin" />
-        ) : status === 'playing' ? (
-          <Square className="h-4 w-4" />
-        ) : (
-          <Play className="h-4 w-4" />
-        )}
-        {status === 'loading' ? 'Đang tải' : status === 'playing' ? 'Dừng' : 'Nghe câu này'}
-      </PrimaryButton>
+      {playLine(index)}
+      <GapLine
+        key={index}
+        line={lines[index]}
+        answer={saved[index]}
+        onSave={(answer) => onSave(index, answer)}
+        nextLabel={isLast ? 'Xem cả đoạn' : 'Câu tiếp'}
+        onNext={() => {
+          onMove();
+          if (isLast) onDone();
+          else setPosition(position + 1);
+        }}
+      />
+    </Panel>
+  );
+}
 
-      {!result && (
-        <form
-          className="space-y-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const checked = checkDictation(line.text, text);
-            onSave(index, { input: text.trim(), correct: checked.correct, total: checked.total });
-          }}
-        >
-          <label className="block space-y-2">
-            <span className="text-sm text-slate-400">Gõ lại câu vừa nghe. Không cần viết hoa hay dấu câu.</span>
-            <input
-              {...typingProps}
-              key={index}
-              autoFocus
-              className={inputClass}
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-            />
-          </label>
+function GapLine({
+  line,
+  answer,
+  onSave,
+  nextLabel,
+  onNext,
+}: {
+  line: Line;
+  answer: GapAnswer | undefined;
+  onSave: (answer: Partial<GapAnswer>) => void;
+  nextLabel: string;
+  onNext: () => void;
+}) {
+  const { parts, gaps, full } = splitGaps(line.text);
+  const [values, setValues] = useState(() => gaps.map((_, at) => answer?.typed[at] ?? ''));
+  const [hinted, setHinted] = useState(false);
+  const results = answer ? gaps.map((gap, at) => sameWords(gap, answer.typed[at] ?? '')) : null;
+  const allRight = results?.every(Boolean) ?? false;
+
+  const submit = () => {
+    const correct = gaps.filter((gap, at) => sameWords(gap, values[at])).length;
+    onSave({ typed: values.map((value) => value.trim()), correct, total: gaps.length });
+  };
+
+  return (
+    <div className="space-y-4">
+      <form
+        className="space-y-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          submit();
+        }}
+      >
+        {line.speaker && <p className="text-sm font-semibold text-slate-300">{line.speaker}</p>}
+        <BlankSentence
+          parts={parts}
+          values={values}
+          onChange={setValues}
+          results={results}
+          widths={gaps.map((gap) => Math.max(9, gap.length + 5))}
+          hints={hinted ? gaps.map((gap) => gap.split(' ').map((word) => `${word[0]}…`).join(' ')) : undefined}
+        />
+        {!answer && (
           <div className="flex flex-wrap gap-3">
-            <PrimaryButton type="submit" disabled={!text.trim()}>
+            <PrimaryButton type="submit" disabled={values.some((value) => !value.trim())}>
               Kiểm tra
             </PrimaryButton>
-            <SecondaryButton type="submit">Xem đáp án</SecondaryButton>
+            <SecondaryButton disabled={hinted} onClick={() => setHinted(true)}>
+              Gợi ý chữ đầu
+            </SecondaryButton>
+            <SecondaryButton onClick={submit}>Xem đáp án</SecondaryButton>
           </div>
-        </form>
-      )}
+        )}
+      </form>
 
-      {result && (
-        <div className="space-y-4">
-          <Verdict ok={missed === 0}>
+      {answer && (
+        <>
+          <Verdict ok={allRight}>
             <p className="text-lg leading-relaxed" lang="en">
-              {result.words.map((word, at) => (
-                <React.Fragment key={at}>
-                  {at > 0 && ' '}
-                  {word.ok ? word.text : <mark className="bg-transparent font-bold text-inherit underline decoration-rose-500 decoration-2 underline-offset-4">{word.text}</mark>}
-                </React.Fragment>
-              ))}
+              {full}
             </p>
-            {entry.input && (
-              <p className="mt-2 text-sm text-slate-400">
-                Bạn gõ: <span lang="en">{entry.input}</span>
-              </p>
-            )}
-            <p className="mt-2 font-medium">
-              {missed === 0 ? 'Đúng hết.' : `Đúng ${result.correct}/${result.total} từ. Nghe lại và chú ý từ gạch chân.`}
-            </p>
+            {line.vi && <p className="text-slate-400">{line.vi}</p>}
           </Verdict>
-          {missed > 0 && (
+          {!allRight && (
             <div className="space-y-2">
               <p className="text-sm text-slate-300">Vì sao bạn hụt chỗ đó?</p>
               <div className="flex flex-wrap gap-2">
                 {REASONS.map(({ id, label }) => (
-                  <Choice key={id} selected={entry.reason === id} onClick={() => onSave(index, { reason: id })}>
+                  <Choice key={id} selected={answer.reason === id} onClick={() => onSave({ reason: id })}>
                     {label}
                   </Choice>
                 ))}
               </div>
             </div>
           )}
-          <PrimaryButton
-            onClick={() => {
-              onMove();
-              if (isLast) {
-                onDone();
-                return;
-              }
-              setText('');
-              setPosition(position + 1);
-            }}
-          >
-            {isLast ? 'Xem transcript' : 'Câu tiếp'}
-          </PrimaryButton>
-        </div>
+          <PrimaryButton onClick={onNext}>{nextLabel}</PrimaryButton>
+        </>
       )}
-    </Panel>
+    </div>
   );
 }
 
 function Transcript({
-  session,
-  record,
-  time,
-  rateChoices,
+  lines,
+  result,
+  player,
+  rate,
   controls,
-  onPlay,
-  onStop,
+  rateChoices,
+  notes,
   onNext,
 }: {
-  session: DevSession;
-  record: SessionRecord;
-  time: number | null;
-  rateChoices: React.ReactNode;
+  lines: Line[];
+  result: ListeningResult;
+  player: LinePlayer;
+  rate: number;
   controls: React.ReactNode;
-  onPlay: (line: ClipLine, loop: boolean) => void;
-  onStop: () => void;
+  rateChoices: React.ReactNode;
+  notes: React.ReactNode;
   onNext: () => void;
 }) {
-  const { clip } = session;
   const [loop, setLoop] = useState(false);
-  const percent = getDictationPercent(record);
-  const reasons = Object.values(record.dictation).map((entry) => entry.reason);
-  const reduced = reasons.filter((reason) => reason === 'reduced-sound').length;
-  const activeIndex = time === null ? -1 : clip.lines.findLastIndex((line) => time >= line.start);
+  const [translated, setTranslated] = useState(false);
+  const answers = Object.values(result.gaps);
+  const correct = answers.reduce((sum, answer) => sum + answer.correct, 0);
+  const total = answers.reduce((sum, answer) => sum + answer.total, 0);
+  const reduced = answers.filter((answer) => answer.reason === 'reduced-sound').length;
 
   return (
     <Panel className="space-y-5">
       <p className="text-sm leading-relaxed text-slate-300">
-        {percent !== null && `Bạn chép đúng ${percent}% số từ. `}
-        Bấm vào từng câu để nghe lại, nhất là câu bạn hụt. Bôi đen một từ để tra nghĩa.
+        {total > 0 && `Bạn điền đúng ${correct}/${total} chỗ. `}
+        Bấm vào từng câu để nghe lại, nhất là chỗ gạch chân. Bôi đen một từ để tra nghĩa.
       </p>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         {controls}
         {rateChoices}
-        <Choice
-          selected={loop}
-          onClick={() => {
-            onStop();
-            setLoop(!loop);
-          }}
-        >
-          <span className="inline-flex items-center gap-2">
-            <Repeat className="h-4 w-4" /> Lặp câu
-          </span>
-        </Choice>
+        <div className="flex flex-wrap gap-2">
+          <Choice
+            selected={loop}
+            onClick={() => {
+              player.stop();
+              setLoop(!loop);
+            }}
+          >
+            <span className="inline-flex items-center gap-2">
+              <Repeat className="h-4 w-4" /> Lặp câu
+            </span>
+          </Choice>
+          {lines.some((line) => line.vi) && (
+            <Choice selected={translated} onClick={() => setTranslated(!translated)}>
+              <span className="inline-flex items-center gap-2">
+                <Languages className="h-4 w-4" /> Bản dịch
+              </span>
+            </Choice>
+          )}
+        </div>
       </div>
 
       <ol className="space-y-1">
-        {clip.lines.map((line, index) => {
-          const entry = record.dictation[index];
-          const missed = entry ? entry.total - entry.correct : 0;
+        {lines.map((line, index) => {
+          const { parts, gaps } = splitGaps(line.text);
+          const typed = result.gaps[index]?.typed;
           return (
-            <li key={line.start} className="flex items-start gap-2">
+            <li key={index} className="flex items-start gap-2">
               <button
                 type="button"
                 aria-label={`Nghe câu ${index + 1}`}
-                onClick={() => onPlay(line, loop)}
+                onClick={() => player.playLine(index, { rate, loop })}
                 className="mt-1 shrink-0 rounded-lg p-2.5 text-indigo-400 hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-indigo-500"
               >
                 <Play className="h-4 w-4" />
               </button>
-              <div
-                className={`flex-1 rounded-lg px-3 py-2 ${activeIndex === index ? 'bg-indigo-500/15' : ''}`}
-              >
+              <div className={`flex-1 rounded-lg px-3 py-2 ${player.activeLine === index ? 'bg-indigo-500/15' : ''}`}>
                 <p className="text-base leading-relaxed text-slate-100" lang="en">
-                  {line.text}
+                  {line.speaker && <span className="font-semibold text-slate-400">{line.speaker}: </span>}
+                  {parts.map((part, at) => (
+                    <React.Fragment key={at}>
+                      {part}
+                      {gaps[at] !== undefined &&
+                        (typed && !sameWords(gaps[at], typed[at] ?? '') ? (
+                          <mark className="bg-transparent font-bold text-inherit underline decoration-rose-500 decoration-2 underline-offset-4">
+                            {gaps[at]}
+                          </mark>
+                        ) : (
+                          gaps[at]
+                        ))}
+                    </React.Fragment>
+                  ))}
                 </p>
-                {(missed > 0 || line.unclear) && (
-                  <p className="text-sm text-slate-400">
-                    {missed > 0 && `Bạn hụt ${missed} từ ở câu này. `}
-                    {line.unclear && 'Người nói nuốt tiếng ở câu này, chữ có thể chưa khớp hẳn.'}
-                  </p>
+                {translated && line.vi && <p className="text-sm text-slate-400">{line.vi}</p>}
+                {line.unclear && (
+                  <p className="text-sm text-slate-400">Người nói nuốt tiếng ở câu này, chữ có thể chưa khớp hẳn.</p>
                 )}
               </div>
             </li>
@@ -466,16 +625,7 @@ function Transcript({
         })}
       </ol>
 
-      <dl className="grid gap-x-6 gap-y-2 border-t border-slate-800 pt-4 text-sm sm:grid-cols-2">
-        {clip.glossary.map(({ term, meaningVi }) => (
-          <div key={term}>
-            <dt className="inline font-semibold text-slate-200" lang="en">
-              {term}
-            </dt>
-            <dd className="inline text-slate-400">: {meaningVi}</dd>
-          </div>
-        ))}
-      </dl>
+      {notes}
 
       {reduced > 0 && (
         <p className="text-sm leading-relaxed text-slate-300">
@@ -488,18 +638,6 @@ function Transcript({
       )}
 
       <PrimaryButton onClick={onNext}>Nghe lại không có chữ</PrimaryButton>
-
-      <p className="text-sm leading-relaxed text-slate-500">
-        Nguồn:{' '}
-        <a href={clip.episodeUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline">
-          {clip.show}, Changelog Media <ExternalLink className="h-3 w-3" />
-        </a>
-        . Transcript theo giấy phép{' '}
-        <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer" className="underline">
-          CC BY-SA 4.0
-        </a>
-        , đã trích đoạn và chỉnh lại theo audio.
-      </p>
     </Panel>
   );
 }

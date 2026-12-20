@@ -1,4 +1,4 @@
-import type { DevItem } from '@/types/dev-english';
+import type { DevItem, GrammarDrill } from '@/types/dev-english';
 
 /** Sounds people make while thinking. Missing them in a dictation is not a mistake. */
 const FILLERS = new Set(['um', 'uh', 'like']);
@@ -104,6 +104,26 @@ export function splitExample(example: string): { full: string; before: string; t
   if (!match) return { full: example, before: '', target: example, after: '' };
   const [, before, target, after] = match;
   return { full: `${before}${target}${after}`, before, target, after };
+}
+
+/** "I [[was working on]] it." → the text around the gaps, the missing words and the whole sentence. */
+export function splitGaps(text: string): { parts: string[]; gaps: string[]; full: string } {
+  const pieces = text.split(/\[\[(.+?)\]\]/);
+  return {
+    parts: pieces.filter((_, at) => at % 2 === 0),
+    gaps: pieces.filter((_, at) => at % 2 === 1),
+    full: pieces.join(''),
+  };
+}
+
+/** The finished sentence, without the base verbs shown in brackets at the end. */
+export function solveDrill(drill: GrammarDrill): string {
+  return drill.sentence
+    .split('___')
+    .map((part, at) => part + (drill.blanks[at]?.[0] ?? ''))
+    .join('')
+    .replace(/\s*\([^)]*\)\s*$/, '')
+    .replace(/^./, (first) => first.toUpperCase());
 }
 
 export function checkTypedItem(item: DevItem, typed: string): boolean {

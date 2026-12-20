@@ -4,9 +4,19 @@ import { loadClip } from '@/lib/dev-english/clip-audio';
 
 export type ClipPlayerStatus = 'idle' | 'loading' | 'playing' | 'error';
 
-interface PlayOptions {
+export interface PlayOptions {
   rate?: number;
   loop?: boolean;
+}
+
+/** What the listening exercises need, whether the sound is a podcast or a conversation read aloud. */
+export interface LinePlayer {
+  status: ClipPlayerStatus;
+  /** Line being heard now. */
+  activeLine: number | null;
+  playAll: (rate: number) => void;
+  playLine: (index: number, options?: PlayOptions) => void;
+  stop: () => void;
 }
 
 function seek(audio: HTMLAudioElement, seconds: number) {
@@ -22,8 +32,8 @@ function setRate(audio: HTMLAudioElement, rate: number) {
   audio.playbackRate = rate;
 }
 
-/** Plays parts of a listening clip. Times are in seconds from the start of the episode. */
-export function useClipPlayer(clip: ListeningClip) {
+/** Plays parts of a podcast clip. Times are in seconds from the start of the episode. */
+export function useClipPlayer(clip: ListeningClip): LinePlayer {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   /** Identifies the latest play() call; anything older must stop acting. */
   const turnRef = useRef<symbol | null>(null);
@@ -94,5 +104,12 @@ export function useClipPlayer(clip: ListeningClip) {
     return stop;
   }, [clip, stop]);
 
-  return { play, stop, status, time };
+  const { lines } = clip;
+  return {
+    status,
+    activeLine: status === 'playing' ? lines.findLastIndex((line) => time >= line.start) : null,
+    stop,
+    playAll: (rate) => void play(lines[0].start, lines[lines.length - 1].end, { rate }),
+    playLine: (index, options) => void play(lines[index].start, lines[index].end, options),
+  };
 }

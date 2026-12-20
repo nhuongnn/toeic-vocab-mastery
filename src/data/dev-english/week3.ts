@@ -1,4 +1,4 @@
-import type { ChatPartner, DevSession, GrammarDrill } from '@/types/dev-english';
+import type { ChatPartner, DevSession } from '@/types/dev-english';
 import {
   forgotTheTaskClip,
   grayBackgroundClip,
@@ -6,19 +6,18 @@ import {
   installerClip,
   worksLocallyClip,
 } from './clips';
+import {
+  pluginStoryDialogue,
+  productionBugDialogue,
+  reviewDialogue,
+  sharedToolDialogue,
+  yesterdayDialogue,
+} from './dialogues';
+import { drills } from './drills';
 
 const SAM: ChatPartner = { name: 'Sam', roleVi: 'Senior dev cùng team, người Mỹ', accent: 'en-US' };
 const EMMA: ChatPartner = { name: 'Emma', roleVi: 'Tech lead, người Anh', accent: 'en-GB' };
 const LIAM: ChatPartner = { name: 'Liam', roleVi: 'Dev team khác, người Úc', accent: 'en-AU' };
-
-function drills(
-  prefix: string,
-  rows: [cueVi: string, sentence: string, blanks: string[][], whyVi: string][]
-): GrammarDrill[] {
-  return rows.map(([cueVi, sentence, blanks, whyVi], index) => ({
-    id: `${prefix}-${index + 1}`, cueVi, sentence, blanks, whyVi,
-  }));
-}
 
 export const week3Sessions: DevSession[] = [
   {
@@ -27,6 +26,7 @@ export const week3Sessions: DevSession[] = [
     day: 1,
     titleVi: 'Hôm qua tôi đã làm gì',
     goalVi: 'Kể một việc hôm qua: đang làm gì, gặp khó gì, rốt cuộc xử lý ra sao.',
+    dialogue: yesterdayDialogue,
     clip: installerClip,
     itemIds: [
       'dev:was-working-on', 'dev:spent-most-of', 'dev:turns-out', 'dev:end-up', 'dev:struggle-with',
@@ -51,17 +51,15 @@ export const week3Sessions: DevSession[] = [
     chat: {
       mode: 'text',
       partner: SAM,
-      briefVi: 'Bạn đóng vai người trong đoạn vừa nghe. Hôm qua bạn làm trình cài đặt cho Windows, gặp nhiều khó khăn. Kể cho Sam nghe bạn đã làm gì và giờ tới đâu. Nếu thích, bạn có thể kể việc thật của mình.',
+      briefVi: 'Hôm qua bạn làm trình cài đặt cho Windows, gặp nhiều khó khăn. Kể cho Sam nghe bạn đã làm gì và giờ tới đâu. Nếu thích, bạn có thể kể việc thật của mình.',
       briefForAi: 'Async standup on Slack. Yesterday the teammate was building a Windows installer for your Go tool and struggled with it, then wrote a small helper program to do the hard part. They may also describe their own real work instead; follow their lead. Ask about what they did, what was hard, how they solved it and what is left.',
-      goalTurns: 8,
+      goalTurns: 6,
       scripted: [
         { partner: 'Morning! How did yesterday go? Last I heard you were on the Windows installer.', sampleReply: 'morning! I spent most of yesterday on it, it was kind of painful' },
         { partner: 'Oh no, what was the hardest part?', sampleReply: "I'm not familiar with Windows, so I was struggling with the installer system" },
         { partner: 'Makes sense. So what did you do in the end?', sampleReply: 'I ended up writing a small Go program that does the hard work' },
         { partner: 'Nice idea! Is it working now?', sampleReply: 'yep, I finally got it working late yesterday' },
-        { partner: 'Great. Anything left to do?', sampleReply: 'just need to wrap up the docs' },
-        { partner: 'Cool. Anything blocking you?', sampleReply: 'nope, all good' },
-        { partner: 'Awesome. Want me to review it when it is ready?', sampleReply: 'that would be great, I will send you the PR this afternoon' },
+        { partner: 'Great. Anything left to do today?', sampleReply: 'just need to wrap up the docs' },
         { partner: 'Sounds good, talk later!', sampleReply: 'thanks Sam!' },
       ],
     },
@@ -72,6 +70,7 @@ export const week3Sessions: DevSession[] = [
     day: 2,
     titleVi: 'Lỗi chỉ có trên production',
     goalVi: 'Mô tả một lỗi khó: xảy ra ở đâu, không xảy ra ở đâu, mất bao lâu.',
+    dialogue: productionBugDialogue,
     clip: worksLocallyClip,
     itemIds: [
       'dev:took-me-a-while', 'dev:works-locally', 'dev:only-happens-in', 'dev:reproduce', 'dev:the-specifics',
@@ -98,16 +97,14 @@ export const week3Sessions: DevSession[] = [
       partner: SAM,
       briefVi: 'Sam gửi tin nhắn thoại, bạn nghe rồi gõ trả lời. Bạn vừa mở lại lỗi animation: chạy bình thường trên máy, chỉ hỏng trên production. Hãy giải thích tình hình.',
       briefForAi: 'The teammate reopened an animation bug. It works fine on their machine but is broken in production, and it has taken them days. You want to understand it and help. Ask when it started, whether they can reproduce it, what they tried, and whether to roll back.',
-      goalTurns: 8,
+      goalTurns: 6,
       scripted: [
         { partner: 'Hey, I saw you reopened the animation bug. What happened?', sampleReply: 'it works fine locally, but it only happens in production' },
-        { partner: 'Ah, classic. When did it start?', sampleReply: 'I think it started after the last release' },
-        { partner: 'Can you reproduce it on staging?', sampleReply: "no, I can't reproduce it there" },
+        { partner: 'Ah, classic. Can you reproduce it on staging?', sampleReply: "no, I can't reproduce it there" },
         { partner: 'Hmm. What have you tried so far?', sampleReply: 'I looked into the logs and cleared the cache, but that did not help' },
         { partner: 'Should we roll back while you look into it?', sampleReply: 'good idea, let me roll back first' },
         { partner: 'Okay. Do you need a hand with anything?', sampleReply: 'can you check the build config? it took me a while to read it' },
-        { partner: 'Sure. Let me know if you find anything new.', sampleReply: 'will do, I will track it down today' },
-        { partner: 'Thanks for staying on it!', sampleReply: 'no problem, thanks for the help' },
+        { partner: 'Sure. Thanks for staying on it!', sampleReply: 'no problem, I will track it down today' },
       ],
     },
   },
@@ -117,6 +114,7 @@ export const week3Sessions: DevSession[] = [
     day: 3,
     titleVi: 'Kể lại quá trình gỡ lỗi',
     goalVi: 'Kể theo thứ tự: triệu chứng, đã thử gì, nhận ra điều gì, nguyên nhân gốc.',
+    dialogue: pluginStoryDialogue,
     clip: hostNetworkingClip,
     itemIds: [
       'dev:figure-out', 'dev:realized-that', 'dev:getting-called', 'dev:at-least', 'dev:day-and-a-half',
@@ -143,18 +141,14 @@ export const week3Sessions: DevSession[] = [
       partner: EMMA,
       briefVi: 'Emma, tech lead, hỏi vì sao việc này mất tới một ngày rưỡi. Bạn kể: plugin không được gọi, bạn khoanh vùng dần, rồi nhận ra mình dùng sai chế độ mạng.',
       briefForAi: 'You are a supportive British tech lead. The teammate lost a day and a half because their plugin was not getting called; the cause was a wrong network setting. Ask them to walk you through it: symptoms, what they tried, how they narrowed it down, the root cause, and how to avoid it next time.',
-      goalTurns: 10,
+      goalTurns: 6,
       scripted: [
         { partner: 'Hi! I saw the plugin ticket finally moved. Can you walk me through what happened?', sampleReply: "sure. my plugin wasn't getting called and I couldn't figure out why" },
         { partner: 'Right. How long were you stuck on it?', sampleReply: 'at least a day, maybe a day and a half' },
-        { partner: 'Ouch. What did you try first?', sampleReply: 'I checked the logs and added more logging' },
-        { partner: 'And how did you narrow it down?', sampleReply: 'I narrowed it down to the network settings, the plugin itself was fine' },
+        { partner: 'Ouch. And how did you narrow it down?', sampleReply: 'I checked the logs, then I narrowed it down to the network settings' },
         { partner: 'So what was the root cause?', sampleReply: 'then I realized I was using host networking. the cluster was misconfigured' },
-        { partner: 'Ah, I see. Is everything working now?', sampleReply: 'yes, it works after I changed the setting' },
-        { partner: 'Brilliant. How can we stop others from losing time on this?', sampleReply: "I'll add a note to the docs so nobody wastes time on it" },
-        { partner: 'That would be lovely. Anything you need from me?', sampleReply: 'can you review the docs PR later?' },
-        { partner: 'Of course. Next time, do ping me if you are stuck for more than half a day.', sampleReply: 'will do, thanks' },
-        { partner: 'Good work on this one!', sampleReply: 'thanks Emma!' },
+        { partner: 'Ah, I see. How can we stop others from losing time on this?', sampleReply: "I'll add a note to the docs so nobody wastes time on it" },
+        { partner: 'Brilliant. Good work on this one!', sampleReply: 'thanks Emma!' },
       ],
     },
   },
@@ -164,6 +158,7 @@ export const week3Sessions: DevSession[] = [
     day: 4,
     titleVi: 'Cập nhật ngắn trong ngày',
     goalVi: 'Báo việc đang tới đâu, vì sao chậm, khi nào xong.',
+    dialogue: sharedToolDialogue,
     clip: forgotTheTaskClip,
     itemIds: [
       'dev:pull-down', 'dev:make-changes', 'dev:see-if-it-works', 'dev:having-an-issue-with', 'dev:get-back-to',
@@ -190,16 +185,14 @@ export const week3Sessions: DevSession[] = [
       partner: LIAM,
       briefVi: 'Liam ở team khác đang chờ bạn sửa một công cụ dùng chung, và gửi tin nhắn thoại để hỏi thăm. Bạn bị cuốn sang việc khác nên chưa xong. Hãy cập nhật tình hình và hẹn thời gian.',
       briefForAi: 'You are a friendly Australian developer from another team, waiting for a fix in a shared internal tool. The teammate got sidetracked and is not finished. Ask for an update, when it will be done, offer to test their branch, and agree on a time. Be relaxed about the delay.',
-      goalTurns: 8,
+      goalTurns: 6,
       scripted: [
         { partner: 'Hey, just checking in. Any news on the shared tool?', sampleReply: 'sorry, I got sidetracked by a production issue' },
         { partner: 'No worries at all. Where are you at with it?', sampleReply: "I'm still working on it, but it's pretty much done" },
         { partner: 'Nice. What is left?', sampleReply: 'I need to make a few changes and see if it works' },
         { partner: 'When do you reckon it will be ready?', sampleReply: 'it should be done by Friday' },
         { partner: 'That works for us. Do you want me to test your branch?', sampleReply: 'yes please, can you pull down my branch and try it?' },
-        { partner: 'Sure. Is there anything I should look out for?', sampleReply: "I'm having an issue with the config file, so check that part" },
-        { partner: 'Got it. Could you let me know if the date changes?', sampleReply: "of course, I'll get back to you tomorrow" },
-        { partner: 'Cheers, mate!', sampleReply: 'thanks for waiting!' },
+        { partner: 'Will do. Cheers, mate!', sampleReply: 'thanks for waiting!' },
       ],
     },
   },
@@ -208,7 +201,8 @@ export const week3Sessions: DevSession[] = [
     week: 3,
     day: 5,
     titleVi: 'Tổng hợp: trả lời đồng đội về PR của bạn',
-    goalVi: 'Không có mục mới. Nghe một đoạn nhanh hơn và chat dài hơn, dùng lại các cụm trong tuần.',
+    goalVi: 'Không có cụm mới. Nghe, ôn ngữ pháp và chat bằng các cụm đã học trong tuần.',
+    dialogue: reviewDialogue,
     clip: grayBackgroundClip,
     itemIds: [],
     grammar: {
@@ -229,24 +223,16 @@ export const week3Sessions: DevSession[] = [
     chat: {
       mode: 'voice',
       partner: SAM,
-      briefVi: 'Sam xem PR của bạn và thấy một thay đổi lạ mà bạn không hề biết. Trả lời các câu hỏi, giải thích chuyện gì đã xảy ra, rồi báo luôn việc hôm nay. Đây là cuộc chat dài nhất tuần.',
+      briefVi: 'Sam xem PR của bạn và thấy một thay đổi lạ mà bạn không hề biết. Trả lời các câu hỏi, giải thích chuyện gì đã xảy ra, rồi báo luôn việc hôm nay.',
       briefForAi: 'You are reviewing the teammate\'s PR and noticed a light gray background they did not mean to add; they could not see it on their monitor. Start with that, then move on to their other work this week, blockers and plans for today. Keep it friendly. Use natural past-tense questions.',
-      goalTurns: 14,
+      goalTurns: 6,
       scripted: [
         { partner: 'Hey, quick question about your PR. Why did you add this gray background?', sampleReply: "wait, I didn't. which file is it in?" },
         { partner: 'It is in the card component. Can you see it on your side?', sampleReply: "no, I can't see it on my monitor" },
-        { partner: 'Ha, it is pretty subtle. Do you know how it got in there?', sampleReply: 'I was trying to debug the layout, so I probably forgot to remove it' },
-        { partner: 'Makes sense. Can you take it out?', sampleReply: "sure, I'll make the change now" },
-        { partner: 'Thanks! How is the rest of the PR going?', sampleReply: "it's pretty much done, I just need to wrap up the tests" },
-        { partner: 'Did the tests pass locally?', sampleReply: 'they work fine locally but one of them fails on CI' },
-        { partner: 'Interesting. What does the error say?', sampleReply: "it says timeout, I'm still looking into it" },
-        { partner: 'Does it fail every time?', sampleReply: 'no, only sometimes, so it took me a while to notice' },
-        { partner: 'Sounds like a flaky test. How long have you spent on it?', sampleReply: 'I spent at least two hours on it this morning' },
-        { partner: 'Do not waste too much time on it. Want a hand?', sampleReply: 'yes please, I could not figure out the root cause' },
-        { partner: 'I can look after lunch. What else is on your plate today?', sampleReply: "I'm stuck on the auth ticket, I need to talk to Emma" },
-        { partner: 'Okay. When do you think the PR will be ready?', sampleReply: 'it should be done by the end of the day' },
-        { partner: 'Great, I will approve it once CI is green.', sampleReply: "thanks, I'll ping you when it's ready" },
-        { partner: 'Perfect. Have a good one!', sampleReply: 'you too, thanks for the review!' },
+        { partner: 'Ha, it is pretty subtle. Can you take it out?', sampleReply: 'sure, I was trying to debug the layout and forgot to remove it' },
+        { partner: 'Thanks! How is the rest of the PR going?', sampleReply: "it's pretty much done, but one test fails on CI. I'm still looking into it" },
+        { partner: 'Do you need a hand with that?', sampleReply: "yes please, I spent an hour on it and I couldn't figure out the root cause" },
+        { partner: 'Okay, I will take a look after lunch. Talk soon!', sampleReply: 'thanks, it should be done by the end of the day' },
       ],
     },
   },

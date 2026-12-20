@@ -3,9 +3,15 @@ import type { ChatScenario, DevChatMessage, DevItem } from '@/types/dev-english'
 export const MAX_MESSAGE_LENGTH = 500;
 const HISTORY_FOR_AI = 14;
 
-const CORRECTION_RULES = `correction: only when the teammate's LAST message has a real grammar or wording mistake that a native developer would not make in chat. Then "fixed" is the whole message with the smallest change that makes it correct, "why" is one clear Vietnamese sentence of at most 20 words, spelled correctly with full diacritics, "errorType" is one of: tense, question, verb-form, agreement, article, preposition, word-choice, word-order, other, and "level" is "wrong" or "optional".
-level: "optional" when a native developer could have typed exactly this message in chat, or when the tense, the article or singular/plural could be right in some situation. "wrong" only when every native speaker would call it a mistake.
-Informal chat style is NOT a mistake: lowercase, missing final punctuation, missing apostrophes, abbreviations (idk, tbh, lgtm, wdym, thx), shortened words (kinda, gonna, pls), words left out at the start of a clause ("looks good", "should be done today", "server is back up", "no idea, works for me", "need a hand?"), and "it turns out" or "turns out" in a story about the past. Return null for those. Both "can you" and "could you" are polite enough. Never correct technical content, names or opinions. When unsure, return null.`;
+const CORRECTION_RULES = `correction: check the teammate's LAST message like a fair language coach. They want to hear about every real mistake, and never about chat style.
+Real mistakes: a missing am/is/are/was/were; a missing a/an/the before a singular countable noun in the middle of a sentence; a wrong verb form, ending or tense; singular/plural; a wrong or missing preposition; a wrong word, or a verb where a noun is needed; a sentence that a native developer would have to read twice.
+Not mistakes: lowercase, missing punctuation or apostrophes, abbreviations (idk, tbh, lgtm, wdym, thx), shortened words (kinda, gonna, pls), words left out at the start of a clause ("looks good", "should be done today", "server is back up", "no idea, works for me", "need a hand?"), "it turns out" in a story about the past, "can you" instead of "could you", and nouns that take no article: "in production", "on staging", "waiting for review", product names. Never correct technical content, names or opinions.
+Return null when there is no real mistake. Otherwise return:
+"fixed": the whole message with every real mistake repaired and all other words kept.
+"natural": the same message as a native developer in the teammate's place would type it: same speaker, same facts, nothing added, free to reword. Null when "fixed" already sounds natural.
+"why": one clear Vietnamese sentence of at most 20 words about the most important mistake, spelled correctly with full diacritics.
+"errorType": one of missing-be, tense, question, verb-form, agreement, article, preposition, word-choice, word-order, other.
+"level": "wrong" when the message breaks a grammar rule or uses a wrong word. "optional" when the message was already correct and you only prefer another wording or tense.`;
 
 function persona(scenario: ChatScenario): string {
   const { partner } = scenario;
@@ -24,7 +30,7 @@ function replyRules(scenario: ChatScenario, turn: number): string {
 /** One call returns both the coworker's answer and at most one correction. */
 export function buildChatPrompt(scenario: ChatScenario, items: DevItem[], turn: number, message: string): string {
   return `${persona(scenario)}
-Return JSON {"reply": string, "correction": null | {"fixed": string, "why": string, "errorType": string, "level": "wrong" | "optional"}}.
+Return JSON {"reply": string, "correction": null | {"fixed": string, "natural": string | null, "why": string, "errorType": string, "level": "wrong" | "optional"}}.
 reply: ${replyRules(scenario, turn)} When it fits, create a natural chance for them to use one of these phrases, without naming it: ${items.map((item) => item.text).join('; ')}.
 ${CORRECTION_RULES}
 The only message to check is this one, never an earlier one: ${JSON.stringify(message)}

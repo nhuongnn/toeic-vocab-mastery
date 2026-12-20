@@ -5,15 +5,21 @@ import type {
   DevItem,
   DevSession,
   ErrorType,
+  ListeningResult,
   SessionRecord,
 } from '@/types/dev-english';
 import type { SRSCard } from '@/types/progress';
 import { calculateSM2, createNewCard, isCardDue } from '@/lib/srs';
+import { getErrorType } from './mistakes';
 import { countWords, itemUsedIn } from './text';
 
 export const DEV_ENGLISH_STORAGE_KEY = 'dev_english_v1';
 export const SESSION_STEPS = ['review', 'listen', 'learn', 'chat', 'wrap'] as const;
-export const MAX_REVIEW_IN_SESSION = 20;
+export type SessionStep = (typeof SESSION_STEPS)[number];
+/** One card took about 30 seconds in the trial week, so this is 7 to 8 minutes. */
+export const REVIEW_BATCH = 15;
+/** A session may list more phrases; the rest are offered as extra. */
+export const NEW_ITEMS_PER_SESSION = 6;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HISTORY_LIMIT = 20;
 
@@ -29,7 +35,7 @@ export function splitCardId(id: string): { itemId: string; skill: CardSkill } {
 }
 
 export function createEmptyProgress(): DevEnglishProgress {
-  return { version: 1, cards: {}, sessions: {}, updatedAt: new Date(0).toISOString() };
+  return { version: 1, cards: {}, sessions: {}, mistakeDrills: {}, updatedAt: new Date(0).toISOString() };
 }
 
 export function createSessionRecord(now: Date): SessionRecord {
@@ -37,7 +43,7 @@ export function createSessionRecord(now: Date): SessionRecord {
     status: 'started',
     step: 0,
     updatedAt: now.toISOString(),
-    dictation: {},
+    listening: {},
     typedItems: {},
     drills: {},
     chat: [],
@@ -47,6 +53,18 @@ export function createSessionRecord(now: Date): SessionRecord {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function readListening(value: unknown): SessionRecord['listening'] {
+  const listening: SessionRecord['listening'] = {};
+  if (!isRecord(value)) return listening;
+  for (const source of ['dialogue', 'podcast'] as const) {
+    const result = value[source];
+    if (isRecord(result)) {
+      listening[source] = { ...(result as Partial<ListeningResult>), gaps: isRecord(result.gaps) ? (result.gaps as ListeningResult['gaps']) : {} };
+    }
+  }
+  return listening;
 }
 
 /** Read saved progress. Anything unreadable is dropped instead of breaking the page. */
@@ -77,14 +95,25 @@ export function parseProgress(raw: string | null): DevEnglishProgress {
       ...(saved as Partial<SessionRecord>),
       status: saved.status === 'done' ? 'done' : 'started',
       step: Math.min(Math.max(0, step), SESSION_STEPS.length - 1),
-      dictation: isRecord(saved.dictation) ? (saved.dictation as SessionRecord['dictation']) : {},
+      listening: readListening(saved.listening),
       typedItems: isRecord(saved.typedItems) ? (saved.typedItems as SessionRecord['typedItems']) : {},
       drills: isRecord(saved.drills) ? (saved.drills as SessionRecord['drills']) : {},
       retyped: isRecord(saved.retyped) ? (saved.retyped as SessionRecord['retyped']) : {},
       chat: Array.isArray(saved.chat) ? (saved.chat as DevChatMessage[]) : [],
     };
   }
-  return { version: 1, cards, sessions, updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : empty.updatedAt };
+  const mistakeDrills = Object.fromEntries(
+    Object.entries(isRecord(data.mistakeDrills) ? data.mistakeDrills : {}).filter(
+      (entry): entry is [string, boolean] => typeof entry[1] === 'boolean'
+    )
+  );
+  return {
+    version: 1,
+    cards,
+    sessions,
+    mistakeDrills,
+    updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : empty.updatedAt,
+  };
 }
 
 export function updateSession(
@@ -182,8 +211,10 @@ export function getChatStats(chat: DevChatMessage[], items: DevItem[]): ChatStat
   const words = countWords(mine.map((message) => message.text));
   const times = mine.flatMap((message) => (message.replySeconds === undefined ? [] : [message.replySeconds]));
   const counts = new Map<ErrorType, number>();
-  for (const { correction } of corrected) {
-    if (correction) counts.set(correction.errorType, (counts.get(correction.errorType) ?? 0) + 1);
+  for (const { correction, text } of corrected) {
+    if (!correction) continue;
+    const type = getErrorType(text, correction);
+    counts.set(type, (counts.get(type) ?? 0) + 1);
   }
   return {
     turns: mine.length,
@@ -198,11 +229,26 @@ export function getChatStats(chat: DevChatMessage[], items: DevItem[]): ChatStat
   };
 }
 
-export function getDictationPercent(record: SessionRecord | undefined): number | null {
-  const rows = Object.values(record?.dictation ?? {});
-  const total = rows.reduce((sum, row) => sum + row.total, 0);
-  if (!total) return null;
-  return Math.round((rows.reduce((sum, row) => sum + row.correct, 0) / total) * 100);
+/** Gaps filled correctly while listening to the conversation. The podcast is a bonus and is not counted. */
+export function getListeningScore(record: SessionRecord | undefined): { correct: number; total: number } {
+  const rows = Object.values(record?.listening.dialogue?.gaps ?? {});
+  return {
+    correct: rows.reduce((sum, row) => sum + row.correct, 0),
+    total: rows.reduce((sum, row) => sum + row.total, 0),
+  };
+}
+
+/** Steps with real work that are not finished yet. Reviews depend on the day, so they never count as open. */
+export function getOpenSteps(session: DevSession, record: SessionRecord | undefined): SessionStep[] {
+  const open: SessionStep[] = [];
+  if (record?.listening.dialogue?.relisten === undefined) open.push('listen');
+  const learned =
+    session.itemIds.slice(0, NEW_ITEMS_PER_SESSION).every((id) => record?.typedItems[id] !== undefined) &&
+    session.grammar.drills.every((drill) => record?.drills[drill.id] !== undefined);
+  if (!learned) open.push('learn');
+  if (!record?.chatEnded) open.push('chat');
+  if (record?.status !== 'done') open.push('wrap');
+  return open;
 }
 
 export function getNextSession(progress: DevEnglishProgress, sessions: DevSession[]): DevSession | null {

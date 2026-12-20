@@ -5,7 +5,7 @@ import Link from 'next/link';
 import type { DevSession, SessionRecord } from '@/types/dev-english';
 import { devItems, getChatItems } from '@/data/dev-english';
 import { ERROR_TYPE_LABELS } from '@/lib/dev-english/corrections';
-import { getChatStats, getDictationPercent } from '@/lib/dev-english/progress';
+import { getChatStats, getListeningScore } from '@/lib/dev-english/progress';
 import { sameWords } from '@/lib/dev-english/text';
 import { Panel, PrimaryButton, SecondaryButton, StepTitle, Verdict, inputClass, typingProps } from './ui';
 
@@ -26,7 +26,7 @@ export function WrapStep({ session, record, nextSession, onRetyped, onFinish, on
   const usedNew = items.filter((item) => stats.usedItemIds.includes(item.id));
   const toRetype = stats.corrections.slice(0, MAX_RETYPE);
   const [index, setIndex] = useState(() => toRetype.filter((_, at) => record.retyped[at] !== undefined).length);
-  const dictation = getDictationPercent(record);
+  const listening = getListeningScore(record);
   const done = record.status === 'done';
 
   if (!done && index < toRetype.length) {
@@ -49,7 +49,7 @@ export function WrapStep({ session, record, nextSession, onRetyped, onFinish, on
   }
 
   const rows: [string, string][] = [];
-  if (dictation !== null) rows.push(['Chép chính tả', `đúng ${dictation}% số từ`]);
+  if (listening.total) rows.push(['Điền từ khi nghe', `đúng ${listening.correct}/${listening.total} chỗ`]);
   const drills = Object.values(record.drills);
   if (drills.length) rows.push(['Ngữ pháp', `đúng ${drills.filter(Boolean).length}/${drills.length} câu`]);
   if (stats.turns) {

@@ -3,6 +3,7 @@ import { getDevItem } from './items';
 import { week3Sessions } from './week3';
 
 export { devItems, getDevItem } from './items';
+export { mistakeTopics } from './mistakes';
 
 export const devSessions: DevSession[] = [...week3Sessions];
 

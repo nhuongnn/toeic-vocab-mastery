@@ -8,16 +8,18 @@ import { devSessions, getDevItem, getDevSession } from '@/data/dev-english';
 import { useDevEnglishProgress, type UpdateDevEnglish } from '@/hooks/useDevEnglishProgress';
 import { useMounted } from '@/hooks/useMounted';
 import {
-  MAX_REVIEW_IN_SESSION,
+  REVIEW_BATCH,
   SESSION_STEPS,
   cardId,
   createSessionRecord,
   dueCardIds,
   getNextSession,
+  getOpenSteps,
   introduceItems,
   reviewCard,
   splitCardId,
   updateSession,
+  type SessionStep,
 } from '@/lib/dev-english/progress';
 import { ChatStep } from './ChatStep';
 import { LearnStep } from './LearnStep';
@@ -26,12 +28,12 @@ import { ReviewCards } from './ReviewCards';
 import { WrapStep } from './WrapStep';
 import { Panel, PrimaryButton, StepTitle } from './ui';
 
-const STEP_LABELS: Record<(typeof SESSION_STEPS)[number], { label: string; minutes: number }> = {
+export const STEP_LABELS: Record<SessionStep, { label: string; minutes: number }> = {
   review: { label: 'Ôn', minutes: 8 },
-  listen: { label: 'Nghe', minutes: 15 },
-  learn: { label: 'Từ và ngữ pháp', minutes: 8 },
-  chat: { label: 'Chat', minutes: 12 },
-  wrap: { label: 'Chốt', minutes: 2 },
+  listen: { label: 'Nghe', minutes: 10 },
+  learn: { label: 'Từ và ngữ pháp', minutes: 11 },
+  chat: { label: 'Chat', minutes: 13 },
+  wrap: { label: 'Chốt', minutes: 3 },
 };
 
 export function SessionPlayer({ sessionId }: { sessionId: string }) {
@@ -55,13 +57,8 @@ function Player({ sessionId }: { sessionId: string }) {
     change(() => ({ step: next }));
     window.scrollTo({ top: 0 });
   };
-  const finished: Record<(typeof SESSION_STEPS)[number], boolean> = {
-    review: record.step > 0,
-    listen: record.relisten !== undefined,
-    learn: session.grammar.drills.every((drill) => record.drills[drill.id] !== undefined),
-    chat: Boolean(record.chatEnded),
-    wrap: record.status === 'done',
-  };
+  const open = getOpenSteps(session, record);
+  const isFinished = (id: SessionStep) => (id === 'review' ? record.step > 0 : !open.includes(id));
   const next = () => goTo(Math.min(record.step + 1, SESSION_STEPS.length - 1));
 
   return (
@@ -86,7 +83,7 @@ function Player({ sessionId }: { sessionId: string }) {
               className={`min-w-fit flex-1 border-t-4 px-1 pt-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-indigo-500 ${
                 index === record.step
                   ? 'border-indigo-500 font-semibold text-slate-100'
-                  : finished[id]
+                  : isFinished(id)
                     ? 'border-emerald-500 text-slate-300'
                     : 'border-slate-700 text-slate-500'
               }`}
@@ -157,7 +154,7 @@ function ReviewStep({
   const [cardIds] = useState(() =>
     dueCardIds(progress)
       .filter((id) => getDevItem(splitCardId(id).itemId))
-      .slice(0, MAX_REVIEW_IN_SESSION)
+      .slice(0, REVIEW_BATCH)
   );
 
   if (cardIds.length === 0) {

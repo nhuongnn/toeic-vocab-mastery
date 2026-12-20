@@ -7,9 +7,9 @@ import { ArrowLeft } from 'lucide-react';
 import { getDevItem } from '@/data/dev-english';
 import { useDevEnglishProgress } from '@/hooks/useDevEnglishProgress';
 import { useMounted } from '@/hooks/useMounted';
-import { dueCardIds, reviewCard, splitCardId } from '@/lib/dev-english/progress';
+import { REVIEW_BATCH, dueCardIds, reviewCard, splitCardId } from '@/lib/dev-english/progress';
 import { ReviewCards } from './ReviewCards';
-import { Panel } from './ui';
+import { Panel, PrimaryButton, SecondaryButton } from './ui';
 
 export function DevReview() {
   const mounted = useMounted();
@@ -30,19 +30,24 @@ function DueCards() {
   const router = useRouter();
   const { progress, update } = useDevEnglishProgress();
   const findDue = () => dueCardIds(progress).filter((id) => getDevItem(splitCardId(id).itemId));
-  const [cardIds, setCardIds] = useState(findDue);
+  const [cardIds, setCardIds] = useState(() => findDue().slice(0, REVIEW_BATCH));
 
   if (cardIds.length === 0) {
     const due = findDue();
     return (
       <Panel className="space-y-4">
         <p className="text-base leading-relaxed text-slate-200">
-          {due.length > 0 ? `Có ${due.length} thẻ mới đến hạn.` : 'Hôm nay không có thẻ nào đến hạn.'}
+          {due.length > 0
+            ? `Còn ${due.length} thẻ đến hạn. Bạn có thể ôn tiếp, hoặc nghỉ và để ngày mai ôn nốt.`
+            : 'Hôm nay không còn thẻ nào đến hạn.'}
         </p>
         {due.length > 0 && (
-          <button type="button" className="text-sm font-medium text-indigo-400 underline" onClick={() => setCardIds(due)}>
-            Ôn ngay
-          </button>
+          <div className="flex flex-wrap gap-3">
+            <PrimaryButton onClick={() => setCardIds(due.slice(0, REVIEW_BATCH))}>
+              Ôn tiếp {Math.min(due.length, REVIEW_BATCH)} thẻ
+            </PrimaryButton>
+            <SecondaryButton onClick={() => router.push('/dev-english')}>Để ngày mai</SecondaryButton>
+          </div>
         )}
         {due.length === 0 && (
           <Link href="/dev-english/phrases" className="inline-block py-1 text-sm font-medium text-indigo-400 underline">
@@ -52,6 +57,7 @@ function DueCards() {
       </Panel>
     );
   }
+  const left = findDue().filter((id) => !cardIds.includes(id)).length;
   return (
     <ReviewCards
       cardIds={cardIds}
@@ -59,9 +65,9 @@ function DueCards() {
       onDone={() => {
         // This page stays mounted after leaving, so clear the finished list for the next visit.
         setCardIds([]);
-        router.push('/dev-english');
+        if (left === 0) router.push('/dev-english');
       }}
-      doneLabel="Về trang chính"
+      doneLabel={left === 0 ? 'Về trang chính' : 'Xong lượt này'}
     />
   );
 }

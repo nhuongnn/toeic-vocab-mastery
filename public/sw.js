@@ -1,8 +1,12 @@
 // Unified Service Worker: Caching + Offline Support + Web Push Notifications
-const CACHE_VERSION = 'v1.1.0';
+const CACHE_VERSION = 'v1.1.1';
 const STATIC_CACHE = `toeic-static-${CACHE_VERSION}`;
 const DYNAMIC_CACHE = `toeic-dynamic-${CACHE_VERSION}`;
 const DATA_CACHE = `toeic-data-${CACHE_VERSION}`;
+
+// The dev server reuses chunk URLs when their content changes, so cache-first
+// would keep serving old code. Push notifications still work on localhost.
+const IS_LOCAL = ['localhost', '127.0.0.1'].includes(self.location.hostname);
 
 // Pre-cache essential app shell URLs
 const PRECACHE_URLS = [
@@ -97,6 +101,8 @@ async function networkFirst(request) {
 }
 
 self.addEventListener('fetch', (event) => {
+  if (IS_LOCAL) return;
+
   const url = new URL(event.request.url);
 
   // Skip non-GET requests and internal schemes (chrome-extension, etc.)

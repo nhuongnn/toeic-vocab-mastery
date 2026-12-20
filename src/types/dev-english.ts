@@ -125,8 +125,8 @@ export interface DevSession {
   titleVi: string;
   goalVi: string;
   dialogue: ListeningDialogue;
-  /** Optional challenge after the dialogue. */
-  clip: ListeningClip;
+  /** Optional challenge after the dialogue. Left out when no real recording is slow enough. */
+  clip?: ListeningClip;
   itemIds: string[];
   grammar: GrammarLesson;
   chat: ChatScenario;

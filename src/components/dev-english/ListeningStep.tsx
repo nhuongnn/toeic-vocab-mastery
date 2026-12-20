@@ -7,12 +7,23 @@ import type {
   DevSession,
   GapAnswer,
   GistQuestion,
+  ListeningClip,
   ListeningResult,
   ListeningSource,
   MissReason,
   SessionRecord,
 } from '@/types/dev-english';
-import { sameWords, splitGaps } from '@/lib/dev-english/text';
+import {
+  checkGap,
+  checkLine,
+  getGapHint,
+  getLostWords,
+  getSoundTip,
+  isSwallowed,
+  scoreLines,
+  type GapCheck,
+} from '@/lib/dev-english/gaps';
+import { splitGaps } from '@/lib/dev-english/text';
 import { BlankSentence } from './BlankSentence';
 import { useClipPlayer, type LinePlayer } from './useClipPlayer';
 import { useDialoguePlayer } from './useDialoguePlayer';
@@ -79,7 +90,7 @@ export function ListeningStep({ session, record, onChange, onDone }: Props) {
       })) as SaveResult,
     onDone,
   };
-  if (source === 'podcast') return <PodcastListening {...shared} onBack={() => setSource('dialogue')} />;
+  if (source === 'podcast' && session.clip) return <PodcastListening {...shared} clip={session.clip} onBack={() => setSource('dialogue')} />;
   return <DialogueListening {...shared} onTryPodcast={() => setSource('podcast')} />;
 }
 
@@ -114,7 +125,7 @@ function DialogueListening({ session, result, onSave, onDone, onTryPodcast }: So
       error="Không tải được giọng đọc. Kiểm tra mạng rồi bấm nghe lại."
       next={
         <>
-          {result.relisten === 'most' && (
+          {result.relisten === 'most' && session.clip && (
             <SecondaryButton
               onClick={() => {
                 player.stop();
@@ -139,8 +150,13 @@ function DialogueListening({ session, result, onSave, onDone, onTryPodcast }: So
   );
 }
 
-function PodcastListening({ session, result, onSave, onDone, onBack }: SourceProps & { onBack: () => void }) {
-  const { clip } = session;
+function PodcastListening({
+  clip,
+  result,
+  onSave,
+  onDone,
+  onBack,
+}: SourceProps & { clip: ListeningClip; onBack: () => void }) {
   const player = useClipPlayer(clip);
   const leave = (go: () => void) => () => {
     player.stop();
@@ -497,22 +513,24 @@ function GapLine({
   nextLabel: string;
   onNext: () => void;
 }) {
-  const { parts, gaps, full } = splitGaps(line.text);
+  const { parts, gaps } = splitGaps(line.text);
   const [values, setValues] = useState(() => gaps.map((_, at) => answer?.typed[at] ?? ''));
   const [hinted, setHinted] = useState(false);
-  const results = answer ? gaps.map((gap, at) => sameWords(gap, answer.typed[at] ?? '')) : null;
-  const allRight = results?.every(Boolean) ?? false;
+  const checked = answer ? checkLine(line.text, answer) : null;
+  const allRight = checked?.every(({ ok }) => ok) ?? false;
 
   /** Set only when the first try missed something. */
-  const [firstTry, setFirstTry] = useState<{ correct: number; values: string[] } | null>(null);
+  const [firstTry, setFirstTry] = useState<{ checks: GapCheck[]; values: string[] } | null>(null);
 
-  const correct = gaps.filter((gap, at) => sameWords(gap, values[at])).length;
+  const checks = gaps.map((gap, at) => checkGap(gap, values[at]));
   const save = () =>
     onSave({
       typed: values.map((value) => value.trim()),
-      correct,
+      correct: checks.filter(({ ok }) => ok).length,
       total: gaps.length,
       slow: slowed || firstTry !== null,
+      // Looking at the answer without trying says nothing about why it was hard.
+      ...(values.every((value) => value.trim()) && isSwallowed(checks) && { reason: 'reduced-sound' as const }),
     });
 
   return (
@@ -521,8 +539,8 @@ function GapLine({
         className="space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
-          if (correct === gaps.length || firstTry !== null) save();
-          else setFirstTry({ correct, values });
+          if (checks.every(({ ok }) => ok) || firstTry !== null) save();
+          else setFirstTry({ checks, values });
         }}
       >
         {line.speaker && <p className="text-sm font-semibold text-slate-300">{line.speaker}</p>}
@@ -530,7 +548,7 @@ function GapLine({
           parts={parts}
           values={values}
           onChange={setValues}
-          results={results}
+          results={checked?.map(({ ok }) => ok) ?? null}
           widths={gaps.map((gap) => Math.max(9, gap.length + 5))}
           hints={hinted ? gaps.map((gap) => gap.split(' ').map((word) => `${word[0]}…`).join(' ')) : undefined}
         />
@@ -547,20 +565,21 @@ function GapLine({
         )}
         {!answer && firstTry !== null && (
           <SlowHint onPlaySlow={onPlaySlow}>
-            {gaps.length > 1 ? `Đúng ${firstTry.correct}/${gaps.length} chỗ.` : 'Chưa đúng.'} Nghe chậm lại rồi sửa.
+            {getGapHint(firstTry.checks)} Nghe lại rồi sửa.
           </SlowHint>
         )}
       </form>
 
-      {answer && (
+      {checked && answer && (
         <>
           <Verdict ok={allRight}>
             <p className="text-lg leading-relaxed" lang="en">
-              {full}
+              <CheckedLine parts={parts} gaps={gaps} checks={checked} />
             </p>
             {line.vi && <p className="text-slate-400">{line.vi}</p>}
+            <WordNotes checks={checked} />
           </Verdict>
-          {!allRight && (
+          {!allRight && !isSwallowed(checked) && (
             <div className="space-y-2">
               <p className="text-sm text-slate-300">Vì sao bạn hụt chỗ đó?</p>
               <div className="flex flex-wrap gap-2">
@@ -576,6 +595,56 @@ function GapLine({
         </>
       )}
     </div>
+  );
+}
+
+/** The sentence with the words that were not heard underlined. */
+function CheckedLine({ parts, gaps, checks }: { parts: string[]; gaps: string[]; checks: GapCheck[] | null }) {
+  return parts.map((part, at) => (
+    <React.Fragment key={at}>
+      {part}
+      {checks?.[at]
+        ? checks[at].words.map(({ text, status }, index) => (
+            <React.Fragment key={index}>
+              {index > 0 && ' '}
+              {status === 'missed' || status === 'ending' ? (
+                <mark className="bg-transparent font-bold text-inherit underline decoration-rose-500 decoration-2 underline-offset-4">
+                  {text}
+                </mark>
+              ) : (
+                text
+              )}
+            </React.Fragment>
+          ))
+        : gaps[at]}
+    </React.Fragment>
+  ));
+}
+
+/** How to spell what was heard, and why the missing words were hard to hear. */
+function WordNotes({ checks }: { checks: GapCheck[] }) {
+  const slips = checks.flatMap(({ words }) => words.flatMap((word) => (word.status === 'spelling' ? [word] : [])));
+  const tips = new Map(
+    getLostWords(checks).flatMap((word) => {
+      const tip = getSoundTip(word);
+      return tip ? [[word.text.toLowerCase(), tip] as const] : [];
+    })
+  );
+  if (slips.length === 0 && tips.size === 0) return null;
+  return (
+    <ul className="mt-3 space-y-1 border-t border-slate-700/60 pt-3">
+      {slips.map(({ text, typed }) => (
+        <li key={text}>
+          Bạn nghe đúng, chỉ sai chính tả: <strong lang="en">{text}</strong>, không phải{' '}
+          <span lang="en">{typed}</span>.
+        </li>
+      ))}
+      {[...tips].map(([text, tip]) => (
+        <li key={text}>
+          <strong lang="en">{text}</strong>: {tip}.
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -600,16 +669,13 @@ function Transcript({
 }) {
   const [loop, setLoop] = useState(false);
   const [translated, setTranslated] = useState(false);
-  const answers = Object.values(result.gaps);
-  const correct = answers.reduce((sum, answer) => sum + answer.correct, 0);
-  const total = answers.reduce((sum, answer) => sum + answer.total, 0);
-  const slow = answers.filter((answer) => answer.slow && answer.correct === answer.total).length;
-  const reduced = answers.filter((answer) => answer.reason === 'reduced-sound').length;
+  const { correct, total, slowLines } = scoreLines(lines, result.gaps);
+  const reduced = Object.values(result.gaps).filter((answer) => answer.reason === 'reduced-sound').length;
 
   return (
     <Panel className="space-y-5">
       <p className="text-sm leading-relaxed text-slate-300">
-        {total > 0 && `Bạn điền đúng ${correct}/${total} chỗ${slow > 0 ? `, có ${slow} câu phải nghe chậm mới ra` : ''}. `}
+        {total > 0 && `Bạn điền đúng ${correct}/${total} chỗ${slowLines > 0 ? `, có ${slowLines} câu phải nghe chậm mới ra` : ''}. `}
         Bấm vào từng câu để nghe lại, nhất là chỗ gạch chân. Bôi đen một từ để tra nghĩa.
       </p>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
@@ -640,7 +706,7 @@ function Transcript({
       <ol className="space-y-1">
         {lines.map((line, index) => {
           const { parts, gaps } = splitGaps(line.text);
-          const typed = result.gaps[index]?.typed;
+          const answer = result.gaps[index];
           return (
             <li key={index} className="flex items-start gap-2">
               <button
@@ -654,19 +720,7 @@ function Transcript({
               <div className={`flex-1 rounded-lg px-3 py-2 ${player.activeLine === index ? 'bg-indigo-500/15' : ''}`}>
                 <p className="text-base leading-relaxed text-slate-100" lang="en">
                   {line.speaker && <span className="font-semibold text-slate-400">{line.speaker}: </span>}
-                  {parts.map((part, at) => (
-                    <React.Fragment key={at}>
-                      {part}
-                      {gaps[at] !== undefined &&
-                        (typed && !sameWords(gaps[at], typed[at] ?? '') ? (
-                          <mark className="bg-transparent font-bold text-inherit underline decoration-rose-500 decoration-2 underline-offset-4">
-                            {gaps[at]}
-                          </mark>
-                        ) : (
-                          gaps[at]
-                        ))}
-                    </React.Fragment>
-                  ))}
+                  <CheckedLine parts={parts} gaps={gaps} checks={answer ? checkLine(line.text, answer) : null} />
                 </p>
                 {translated && line.vi && <p className="text-sm text-slate-400">{line.vi}</p>}
                 {line.unclear && (

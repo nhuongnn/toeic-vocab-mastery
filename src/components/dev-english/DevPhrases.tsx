@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Check } from 'lucide-react';
 import type { DevItem } from '@/types/dev-english';
-import { devItems, devSessions, getDevItem } from '@/data/dev-english';
+import { devItems, devSessions, getDevItem, getSessionLabel } from '@/data/dev-english';
 import { useDevEnglishProgress } from '@/hooks/useDevEnglishProgress';
 import { useMounted } from '@/hooks/useMounted';
 import { useSpeech } from '@/hooks/useSpeech';
@@ -100,12 +100,12 @@ export function DevPhrases() {
         <section key={session.id} className="space-y-3">
           <div className="flex items-center justify-between gap-4">
             <h2 className="text-lg font-bold text-slate-100">
-              Buổi {session.day}: {session.titleVi}
+              {getSessionLabel(session)}: {session.titleVi}
             </h2>
             <SecondaryButton
               className="shrink-0"
               disabled={!mounted}
-              aria-label={`Lật thẻ ${items.length} cụm của buổi ${session.day}`}
+              aria-label={`Lật thẻ ${items.length} cụm của ${getSessionLabel(session).toLowerCase()}`}
               onClick={() => practise(items)}
             >
               Lật thẻ

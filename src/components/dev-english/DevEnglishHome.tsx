@@ -4,7 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { Check, ChevronRight } from 'lucide-react';
 import type { DevEnglishProgress } from '@/types/dev-english';
-import { devItems, devSessions, getDevItem, mistakeTopics } from '@/data/dev-english';
+import { devItems, devSessions, devWeeks, getDevItem, getSessionLabel, mistakeTopics } from '@/data/dev-english';
 import { useDevEnglishProgress } from '@/hooks/useDevEnglishProgress';
 import { useMounted } from '@/hooks/useMounted';
 import {
@@ -36,7 +36,7 @@ const LINK_PRIMARY =
 
 function getSummary(progress: DevEnglishProgress): [string, string][] {
   const records = devSessions.flatMap((session) => progress.sessions[session.id] ?? []);
-  const listening = records.map(getListeningScore);
+  const listening = devSessions.map((session) => getListeningScore(session, progress.sessions[session.id]));
   const heard = listening.reduce((sum, { correct }) => sum + correct, 0);
   const gaps = listening.reduce((sum, { total }) => sum + total, 0);
   const chat = getChatStats(records.flatMap((record) => record.chat), devItems);
@@ -55,6 +55,8 @@ export function DevEnglishHome() {
   const next = getNextSession(progress, devSessions);
   const due = mounted ? dueCardIds(progress).filter((id) => getDevItem(splitCardId(id).itemId)).length : 0;
   const summary = mounted ? getSummary(progress) : [];
+  // The week being studied comes first.
+  const weeks = [...devWeeks].sort((a, b) => Number(b.week === next?.week) - Number(a.week === next?.week));
   const started = next ? progress.sessions[next.id] !== undefined : false;
   // Steps skipped in a finished session, or added to it later.
   const openSteps = devSessions.flatMap((session) => {
@@ -62,6 +64,8 @@ export function DevEnglishHome() {
     return record?.status === 'done' ? getOpenSteps(session, record).map((step) => ({ session, step })) : [];
   });
   const [todo] = openSteps;
+  const openStep = ({ session, step }: (typeof openSteps)[number]) =>
+    update((current) => updateSession(current, session.id, () => ({ step: SESSION_STEPS.indexOf(step) })));
   const mistakes = mounted ? groupMistakes(Object.values(progress.sessions).flatMap((record) => record.chat)) : null;
   const mistakeCounts = mistakeTopics
     .map(({ id, titleVi }) => ({ id, titleVi, count: mistakes?.[id].length ?? 0 }))
@@ -83,7 +87,7 @@ export function DevEnglishHome() {
           <>
             <div className="space-y-1">
               <h2 className="text-xl font-bold text-slate-100">
-                Buổi {next.day}: {next.titleVi}
+                {getSessionLabel(next)}: {next.titleVi}
               </h2>
               <p className="text-base leading-relaxed text-slate-400">{next.goalVi}</p>
             </div>
@@ -97,25 +101,35 @@ export function DevEnglishHome() {
                 </Link>
               )}
             </div>
+            {todo && (
+              <p className="text-sm text-slate-400">
+                Còn {openSteps.length} phần chưa làm ở các buổi trước.{' '}
+                <Link
+                  href={`/dev-english/session/${todo.session.id}`}
+                  onClick={() => openStep(todo)}
+                  className="font-medium text-indigo-400 underline"
+                >
+                  {getSessionLabel(todo.session)}: {STEP_LABELS[todo.step].label}
+                </Link>
+              </p>
+            )}
           </>
         ) : todo ? (
           <>
             <div className="space-y-1">
               <h2 className="text-xl font-bold text-slate-100">Còn {openSteps.length} phần chưa làm</h2>
               <p className="text-base leading-relaxed text-slate-400">
-                Bạn đã đi hết 5 buổi, nhưng còn vài phần bỏ qua hoặc mới được làm lại, như phần nghe. Mỗi ngày làm một
+                Bạn đã đi hết các buổi, nhưng còn vài phần bỏ qua hoặc mới được làm lại, như phần nghe. Mỗi ngày làm một
                 phần là đủ.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <Link
                 href={`/dev-english/session/${todo.session.id}`}
-                onClick={() =>
-                  update((current) => updateSession(current, todo.session.id, () => ({ step: SESSION_STEPS.indexOf(todo.step) })))
-                }
+                onClick={() => openStep(todo)}
                 className={LINK_PRIMARY}
               >
-                Buổi {todo.session.day}: {STEP_LABELS[todo.step].label}
+                {getSessionLabel(todo.session)}: {STEP_LABELS[todo.step].label}
               </Link>
               {due > 0 && (
                 <Link href="/dev-english/review" className="py-2 text-sm font-medium text-indigo-400 underline">
@@ -126,7 +140,7 @@ export function DevEnglishHome() {
           </>
         ) : (
           <>
-            <h2 className="text-xl font-bold text-slate-100">Bạn đã học xong tuần này</h2>
+            <h2 className="text-xl font-bold text-slate-100">Bạn đã học xong các tuần hiện có</h2>
             <p className="text-base leading-relaxed text-slate-400">
               Các tuần tiếp theo chưa có nội dung. Trong lúc chờ, ôn thẻ đến hạn và luyện các lỗi hay gặp.
             </p>
@@ -170,48 +184,53 @@ export function DevEnglishHome() {
         )}
       </section>
 
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-x-4">
-          <h2 className="text-lg font-bold text-slate-100">Tuần 3: Standup trên Slack</h2>
-          <Link href="/dev-english/phrases" className="py-2 text-sm font-medium text-indigo-400 underline">
-            Xem và lật thẻ {devItems.length} cụm từ
-          </Link>
-        </div>
-        <ul className="divide-y divide-slate-800 overflow-hidden rounded-2xl border border-slate-800 bg-slate-900">
-          {devSessions.map((session) => {
-            const record = mounted ? progress.sessions[session.id] : undefined;
-            const done = record?.status === 'done';
-            const open = done ? getOpenSteps(session, record) : [];
-            return (
-              <li key={session.id}>
-                <Link
-                  href={`/dev-english/session/${session.id}`}
-                  className="flex items-center gap-4 px-4 py-4 hover:bg-slate-800/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-500 sm:px-5"
-                >
-                  <span
-                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
-                      done && open.length === 0 ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-300'
-                    }`}
-                  >
-                    {done && open.length === 0 ? <Check className="h-4 w-4" aria-label="Đã xong" /> : session.day}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-base font-semibold text-slate-100">{session.titleVi}</span>
-                    <span className="block text-sm text-slate-400">
-                      {record && !done && record.step > 0
-                        ? `Đang ở bước ${record.step + 1}/${SESSION_STEPS.length}`
-                        : open.length > 0
-                          ? `Còn thiếu: ${open.map((step) => STEP_LABELS[step].label).join(', ')}`
-                          : `Nghe hội thoại ngắn, ${session.chat.mode === 'voice' ? 'chat bằng tin nhắn thoại' : 'chat chữ'}`}
-                    </span>
-                  </span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-slate-500" />
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+      <Link href="/dev-english/phrases" className="inline-block py-2 text-sm font-medium text-indigo-400 underline">
+        Xem và lật thẻ {devItems.length} cụm từ
+      </Link>
+
+      {weeks.map(({ week, titleVi }) => (
+        <section key={week} className="space-y-3">
+          <h2 className="text-lg font-bold text-slate-100">
+            Tuần {week}: {titleVi}
+          </h2>
+          <ul className="divide-y divide-slate-800 overflow-hidden rounded-2xl border border-slate-800 bg-slate-900">
+            {devSessions
+              .filter((session) => session.week === week)
+              .map((session) => {
+                const record = mounted ? progress.sessions[session.id] : undefined;
+                const done = record?.status === 'done';
+                const open = done ? getOpenSteps(session, record) : [];
+                return (
+                  <li key={session.id}>
+                    <Link
+                      href={`/dev-english/session/${session.id}`}
+                      className="flex items-center gap-4 px-4 py-4 hover:bg-slate-800/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-500 sm:px-5"
+                    >
+                      <span
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
+                          done && open.length === 0 ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-300'
+                        }`}
+                      >
+                        {done && open.length === 0 ? <Check className="h-4 w-4" aria-label="Đã xong" /> : session.day}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-base font-semibold text-slate-100">{session.titleVi}</span>
+                        <span className="block text-sm text-slate-400">
+                          {record && !done && record.step > 0
+                            ? `Đang ở bước ${record.step + 1}/${SESSION_STEPS.length}`
+                            : open.length > 0
+                              ? `Còn thiếu: ${open.map((step) => STEP_LABELS[step].label).join(', ')}`
+                              : `Nghe hội thoại ngắn, ${session.chat.mode === 'voice' ? 'chat bằng tin nhắn thoại' : 'chat chữ'}`}
+                        </span>
+                      </span>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-slate-500" />
+                    </Link>
+                  </li>
+                );
+              })}
+          </ul>
+        </section>
+      ))}
 
       <section className="space-y-3">
         <h2 className="text-lg font-bold text-slate-100">Lộ trình nghe và chat, 12 tuần</h2>
@@ -223,14 +242,14 @@ export function DevEnglishHome() {
                 <span className="w-24 shrink-0 whitespace-nowrap text-slate-400">Tuần {weeks}</span>
                 <span className={available ? 'font-semibold text-slate-100' : 'text-slate-400'}>
                   {title}
-                  {available && ' (đang có tuần 3)'}
+                  {available && ' (đã có cả hai tuần)'}
                 </span>
               </li>
             );
           })}
         </ol>
         <p className="text-sm leading-relaxed text-slate-400">
-          Hiện chỉ có tuần 3 để học thử. Các tuần khác sẽ được thêm sau khi cách học này được chỉnh cho hợp với bạn.
+          Hiện có tuần 3 và tuần 4. Các tuần sau được soạn dần, dựa trên kết quả học của bạn.
         </p>
       </section>
     </div>

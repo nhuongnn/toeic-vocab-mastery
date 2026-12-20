@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import type { DevSession, SessionRecord } from '@/types/dev-english';
-import { devItems, getChatItems } from '@/data/dev-english';
+import { devItems, getChatItems, getSessionLabel } from '@/data/dev-english';
 import { ERROR_TYPE_LABELS } from '@/lib/dev-english/corrections';
 import { getChatStats, getListeningScore } from '@/lib/dev-english/progress';
 import { sameWords } from '@/lib/dev-english/text';
@@ -26,7 +26,7 @@ export function WrapStep({ session, record, nextSession, onRetyped, onFinish, on
   const usedNew = items.filter((item) => stats.usedItemIds.includes(item.id));
   const toRetype = stats.corrections.slice(0, MAX_RETYPE);
   const [index, setIndex] = useState(() => toRetype.filter((_, at) => record.retyped[at] !== undefined).length);
-  const listening = getListeningScore(record);
+  const listening = getListeningScore(session, record);
   const done = record.status === 'done';
 
   if (!done && index < toRetype.length) {
@@ -99,7 +99,7 @@ export function WrapStep({ session, record, nextSession, onRetyped, onFinish, on
                 href={`/dev-english/session/${nextSession.id}`}
                 className="inline-flex min-h-11 items-center rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500"
               >
-                Buổi {nextSession.day}: {nextSession.titleVi}
+                {getSessionLabel(nextSession)}: {nextSession.titleVi}
               </Link>
             )}
             <Link

@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
 import { SessionPlayer } from '@/components/dev-english/SessionPlayer';
-import { devSessions, getDevSession } from '@/data/dev-english';
+import { devSessions, getDevSession, getSessionLabel } from '@/data/dev-english';
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -14,7 +14,7 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const session = getDevSession((await params).id);
-  return { title: session ? `Buổi ${session.day}: ${session.titleVi} • Tiếng Anh cho dev` : 'Không tìm thấy buổi học' };
+  return { title: session ? `${getSessionLabel(session)}: ${session.titleVi} • Tiếng Anh cho dev` : 'Không tìm thấy buổi học' };
 }
 
 async function SessionContent({ params }: Props) {

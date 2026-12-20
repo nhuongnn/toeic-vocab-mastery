@@ -1,10 +1,11 @@
 import type { DevItem } from '@/types/dev-english';
+import { week4Items } from './week4-items';
 
 /**
  * Week 3: telling teammates what you did. Phrases were chosen from counts over 1,244 developer podcast
  * episodes and 990,000 developer chat messages, or heard in this week's clips. Sentences are our own.
  */
-export const devItems: DevItem[] = [
+const week3Items: DevItem[] = [
   // Day 1: what you did yesterday
   {
     id: 'dev:was-working-on', text: "I was working on…", meaningVi: 'lúc đó tôi đang làm…',
@@ -262,6 +263,8 @@ export const devItems: DevItem[] = [
     match: "\\bshould be (done|ready|finished|up|live) (by|in|today|tomorrow|soon)\\b", alsoAccept: ['should be done by'],
   },
 ];
+
+export const devItems: DevItem[] = [...week3Items, ...week4Items];
 
 const byId = new Map(devItems.map((item) => [item.id, item]));
 

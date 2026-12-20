@@ -10,6 +10,7 @@ import type {
 } from '@/types/dev-english';
 import type { SRSCard } from '@/types/progress';
 import { calculateSM2, createNewCard, isCardDue } from '@/lib/srs';
+import { scoreLines } from './gaps';
 import { getErrorType } from './mistakes';
 import { countWords, itemUsedIn } from './text';
 
@@ -230,12 +231,12 @@ export function getChatStats(chat: DevChatMessage[], items: DevItem[]): ChatStat
 }
 
 /** Gaps filled correctly while listening to the conversation. The podcast is a bonus and is not counted. */
-export function getListeningScore(record: SessionRecord | undefined): { correct: number; total: number } {
-  const rows = Object.values(record?.listening.dialogue?.gaps ?? {});
-  return {
-    correct: rows.reduce((sum, row) => sum + row.correct, 0),
-    total: rows.reduce((sum, row) => sum + row.total, 0),
-  };
+export function getListeningScore(
+  session: DevSession,
+  record: SessionRecord | undefined
+): { correct: number; total: number } {
+  const { correct, total } = scoreLines(session.dialogue.lines, record?.listening.dialogue?.gaps);
+  return { correct, total };
 }
 
 /** Steps with real work that are not finished yet. Reviews depend on the day, so they never count as open. */

@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import type { DevEnglishProgress, SessionRecord } from '@/types/dev-english';
-import { devSessions, getDevItem, getDevSession } from '@/data/dev-english';
+import { devSessions, getDevItem, getDevSession, getSessionLabel } from '@/data/dev-english';
 import { useDevEnglishProgress, type UpdateDevEnglish } from '@/hooks/useDevEnglishProgress';
 import { useMounted } from '@/hooks/useMounted';
 import {
@@ -69,7 +69,7 @@ function Player({ sessionId }: { sessionId: string }) {
         </Link>
         <div className="space-y-1">
           <h1 className="text-2xl font-bold text-slate-100 sm:text-3xl">
-            Buổi {session.day}: {session.titleVi}
+            {getSessionLabel(session)}: {session.titleVi}
           </h1>
           <p className="text-base leading-relaxed text-slate-400">{session.goalVi}</p>
         </div>

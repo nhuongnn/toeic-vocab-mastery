@@ -113,10 +113,10 @@ Bảng này đã chỉnh sau tuần học thử (xem giai đoạn 1b). Bản đ�
 
 ### Nghe: từ dễ tới khó
 
-Bậc 1 là hội thoại 8–9 câu, mỗi câu tối đa 12 từ, giọng máy rõ, nghe ở 1x và nghỉ 1 giây giữa các câu. Bậc 2 là podcast thật cùng chủ đề, chỉ mời khi người học tự thấy hiểu gần hết bậc 1. Cả hai đi qua 4 bước:
+Bậc 1 là hội thoại 8–9 câu ở tuần 3 và 12 câu từ tuần 4, mỗi câu tối đa 12 từ, giọng máy rõ, nghe ở 1x và nghỉ 1 giây giữa các câu. Bậc 2 là podcast thật cùng chủ đề, chỉ mời khi người học tự thấy hiểu gần hết bậc 1. Cả hai đi qua 4 bước:
 
 1. Nghe không có chữ, chọn một trong ba câu tóm tắt. Chọn sai thì nghe lại ở 0.8x và chọn lần nữa.
-2. Điền vài từ còn thiếu vào 4–6 câu. Chỗ trống hay rơi vào từ nhỏ như `was`, `the`, `is`. Sai lần đầu thì nghe chậm câu đó rồi sửa. Vẫn hụt thì đánh dấu **vì sao**: từ lạ, âm bị nuốt, hay nói quá nhanh.
+2. Điền vài từ còn thiếu vào 4–6 câu. Chỗ trống hay rơi vào từ nhỏ như `was`, `the`, `is`. Sai lần đầu thì app báo thiếu mấy từ ngắn hay sai âm cuối, rồi người học nghe lại và sửa. Vẫn hụt thì app gạch chân đúng từ bị mất và giải thích âm đó bị đọc lướt ra sao. Chỉ khi hụt một từ khác thì mới hỏi **vì sao**: từ lạ, âm bị nuốt, hay nói quá nhanh. Sai chính tả nhẹ vẫn tính là nghe đúng.
 3. Xem chữ, lặp từng câu hụt.
 4. Nghe lại không có chữ ở 1x, nhịp nghỉ như thật, và tự chấm.
 
@@ -430,6 +430,24 @@ Kết quả ngày 20/12/2026:
 Câu "sửa oan" trong 28 tin là `It was pretty much done`, sửa thành `It is`, và chỗ sửa này cũng hợp lý. Câu sửa oan trong bộ 83 câu là sai thật: `no luck` bị sửa thành `on luck`. Sau khi đo hai bộ 30 và 83 câu, prompt còn đổi một câu hướng dẫn cho phần "Dev bản xứ hay viết"; chỉ bộ 28 tin được đo lại sau thay đổi đó. Còn hạn chế: câu sửa đôi khi chỉ chữa một trong hai lỗi, và `I made a few changes to configure` vẫn bị bỏ sót.
 
 Đã chạy trên Chromium (máy tính và điện thoại, sáng và tối) bằng chính file tiến độ của người học; Firefox thử phần nghe hội thoại. Chưa thử Safari và iPhone.
+
+### Giai đoạn 1c: sửa phần điền từ, thêm tuần 4 (xong)
+
+Người học làm lại phần nghe của tuần 3 ngày 20/12/2026, lần này nghe ở 1x trước:
+
+| Phần | Kết quả | Cách chỉnh |
+|---|---|---|
+| Ý chính | Đúng 5/5 ngay lần đầu ở 1x | Hội thoại tuần 4 dài 12 câu, vẫn ở 1x |
+| Điền từ | Đúng 14/24 | 2 chỗ chỉ sai chính tả (`familier`, `issus`), nay tính là đúng: 16/24 |
+| Chỗ hụt | 7/10 là rơi từ nhỏ hoặc âm cuối: `the`, `of`, `is`, `'s`, `-ed` | Chỗ trống tuần 4 nhắm vào các từ này, và app giải thích từng từ bị mất |
+| Nghe chậm lại | Chỉ cứu được 2/11 câu | Không dựa vào tốc độ chậm, thêm gợi ý "thiếu 1 từ ngắn bị đọc lướt" |
+| Ôn | 45 thẻ quá hạn | Chưa chỉnh |
+
+**Chấm điền từ** (`src/lib/dev-english/gaps.ts`): so từng từ, mỗi từ là nghe đúng, sai chính tả, sai âm cuối hoặc hụt. Lỗi chính tả chỉ được bỏ qua với từ từ 5 chữ cái, lệch 1 chữ, và không phải một từ có thật khác (`words` cho `works` vẫn là sai). Đổi đuôi ngữ pháp (`finish` cho `finished`) luôn là sai. Điểm được tính lại từ chữ đã gõ, nên kết quả cũ cũng theo luật mới. Khi thêm chỗ trống mới, cần bổ sung danh sách từ dễ nhầm trong file này.
+
+**Tuần 4:** 5 buổi, 24 cụm mới chọn theo số tập podcast có dùng (đếm trên 1.461 tập), 30 câu ngữ pháp. Chủ đề: standup buổi sáng, nhờ gỡ chỗ kẹt, kể sự cố, trả lời góp ý PR, trước giờ ra bản mới. Ngữ pháp nhắm vào lỗi thật khi chat: am/is/are, a/an/the, quá khứ bất quy tắc, was/were.
+
+**Podcast tuần 4 chỉ có 3 đoạn** (buổi 1, 4, 5; 121–160 từ/phút). Với buổi 2 và 3, các đoạn đúng chủ đề mà tôi đo đều trên 200 từ/phút, nên để trống thay vì ghép một đoạn quá nhanh. Khác với mục tiêu ban đầu là mỗi buổi một đoạn.
 
 ### Giai đoạn 2: đo lường và đồng bộ
 

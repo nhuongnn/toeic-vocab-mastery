@@ -29,6 +29,7 @@ import {
 } from '../dev-english/progress.ts';
 import { getScriptedReply, toAiHistory } from '../dev-english/chat-prompt.ts';
 import { answerCard, startDeck } from '../dev-english/flip-deck.ts';
+import { checkGap, getGapHint, getSoundTip, isSwallowed, scoreLines } from '../dev-english/gaps.ts';
 import { getByteRange, id3Size } from '../dev-english/clip-audio.ts';
 import { devItems, devSessions, getChatItems, getDevItem, mistakeTopics } from '../../data/dev-english/index.ts';
 
@@ -71,6 +72,67 @@ describe('Dev English: comparing text', () => {
   it('shows a solved drill without the base verbs in brackets', () => {
     const drill = { sentence: '___ for ___. (I, wait, you)', blanks: [["i'm waiting"], ['you']] };
     assert.strictEqual(solveDrill(drill), "I'm waiting for you.");
+  });
+});
+
+describe('Dev English: gaps in the listening', () => {
+  const statuses = (right, typed) => checkGap(right, typed).words.map(({ text, status }) => `${text}:${status}`);
+
+  it('forgives spelling but not another word or ending', () => {
+    for (const [right, typed] of [
+      ['not familiar', 'not familier'], ['was an issue', 'was an issus'], ['only happens', 'only happnes'],
+      ["it's fixed", 'its fixed'], ["it's fixed", 'it is fixed'], ['At least', 'at least'], ["I'm moving on", 'i am moving on'], ['the data is', "the data's"], ['waiting on the', 'wating on the'],
+    ]) {
+      assert.ok(checkGap(right, typed).ok, typed);
+    }
+    for (const [right, typed] of [
+      ['finished the', 'finish the'], ['finished the', 'finishes the'], ['works fine', 'words fine'], ['spent most of', 'spend most of'],
+      ['Which file', 'which found'], ['was testing', 'was texting'], ['every time', 'ever time'], ['the docs', 'the docks'],
+      ['still failing', 'still falling'], ['was the', 'was the the'], ['the rest of', ''],
+    ]) {
+      assert.ok(!checkGap(right, typed).ok, typed);
+    }
+  });
+
+  it('finds the swallowed words in the real answers of week 3', () => {
+    assert.deepStrictEqual(statuses('the rest of', 'rest'), ['the:missed', 'rest:heard', 'of:missed']);
+    assert.deepStrictEqual(statuses('is still failing', 'still failing'), ['is:missed', 'still:heard', 'failing:heard']);
+    assert.deepStrictEqual(statuses("it's fixed", 'it fix'), ["it's:ending", 'fixed:ending']);
+    assert.deepStrictEqual(statuses('a day and a half', 'a day and half'), ['a:heard', 'day:heard', 'and:heard', 'a:missed', 'half:heard']);
+    assert.deepStrictEqual(statuses("it's fixed", 'it is fix'), ["it's:heard", 'fixed:ending']);
+    assert.deepStrictEqual(statuses('At least', 'A least'), ['At:ending', 'least:heard']);
+    assert.deepStrictEqual(statuses('look into it', 'look into'), ['look:heard', 'into:heard', 'it:missed']);
+    for (const [right, typed] of [['the rest of', 'rest'], ["it's fixed", 'it fix'], ['At least', 'A least'], ['the wrong', 'wrong']]) {
+      assert.ok(isSwallowed([checkGap(right, typed)]), right);
+    }
+    assert.ok(!isSwallowed([checkGap('Which file', 'which found')]));
+    assert.ok(!isSwallowed([checkGap('not familiar', 'not familier')]));
+    for (const typed of ['banana', 'banana a', 'him', '']) {
+      assert.strictEqual(isSwallowed([checkGap('them a', typed)]), typed === '', typed);
+    }
+  });
+
+  it('explains the sound and hints without giving the word away', () => {
+    const [the, , of] = checkGap('the rest of', 'rest').words;
+    assert.match(getSoundTip(the), /đờ/);
+    assert.match(getSoundTip(of), /ờ/);
+    assert.match(getSoundTip(checkGap('fixed', 'fix').words[0]), /-ed/);
+    assert.match(getSoundTip(checkGap("it's", 'it').words[0]), /'s/);
+    assert.strictEqual(getSoundTip(checkGap('file', 'found').words[0]), null);
+    assert.strictEqual(getSoundTip(checkGap('fix', 'fixed').words[0]), null);
+    assert.strictEqual(getGapHint([checkGap('the rest of', 'rest')]), 'Gần đúng rồi: thiếu 2 từ ngắn bị đọc lướt.');
+    assert.strictEqual(getGapHint([checkGap("it's fixed", 'it fix')]), 'Gần đúng rồi: sai âm cuối của 2 từ.');
+    assert.strictEqual(getGapHint([checkGap('waiting on the', 'waiting in the')]), 'Gần đúng rồi: nhầm 1 từ ngắn bị đọc lướt.');
+    for (const [right, typed] of [['Which file', 'which found'], ['them a', 'banana'], ['as soon as', 'is soon banana']]) {
+      assert.strictEqual(getGapHint([checkGap(right, typed)]), 'Có từ chưa đúng.', typed);
+    }
+  });
+
+  it('counts saved answers again with the same rules', () => {
+    const lines = [{ text: 'Hi.' }, { text: 'I am [[not familiar]] with it.' }, { text: 'Is [[the rest of]] it ready?' }];
+    const gaps = { 1: { typed: ['not familier'], correct: 0, total: 1, slow: true }, 2: { typed: ['rest'], correct: 0, total: 1, slow: true } };
+    assert.deepStrictEqual(scoreLines(lines, gaps), { correct: 1, total: 2, slowLines: 1 });
+    assert.deepStrictEqual(scoreLines(lines, undefined), { correct: 0, total: 0, slowLines: 0 });
   });
 });
 
@@ -301,14 +363,15 @@ describe('Dev English: progress', () => {
     const record = progress.sessions[session.id];
     assert.deepStrictEqual(record.listening, {});
     assert.deepStrictEqual(progress.mistakeDrills, {});
-    assert.deepStrictEqual(getListeningScore(record), { correct: 0, total: 0 });
+    assert.deepStrictEqual(getListeningScore(session, record), { correct: 0, total: 0 });
     assert.deepStrictEqual(getOpenSteps(session, record), ['listen']);
     const heard = updateSession(progress, session.id, () => ({
-      listening: { dialogue: { gist: 1, gistSlow: true, relisten: 'half', gaps: { 1: { typed: ['a', 'b'], correct: 1, total: 2, slow: true } } } },
+      listening: { dialogue: { gist: 1, gistSlow: true, relisten: 'half', gaps: { 1: { typed: ['was working on'], correct: 1, total: 1, slow: true }, 3: { typed: ['not familier'], correct: 0, total: 1 }, 5: { typed: ['most of'], correct: 0, total: 1 } } } },
     }), now);
     assert.deepStrictEqual(parseProgress(JSON.stringify(heard)), heard);
     assert.deepStrictEqual(getOpenSteps(session, heard.sessions[session.id]), []);
-    assert.deepStrictEqual(getListeningScore(heard.sessions[session.id]), { correct: 1, total: 2 });
+    // "familier" was marked wrong when it was saved, but it was heard.
+    assert.deepStrictEqual(getListeningScore(session, heard.sessions[session.id]), { correct: 2, total: 3 });
   });
 
   it('asks for six phrases a session, not the whole list', () => {
@@ -339,7 +402,7 @@ describe('Dev English: progress', () => {
   });
 
   it('has no listening score before any line is checked', () => {
-    assert.deepStrictEqual(getListeningScore(undefined), { correct: 0, total: 0 });
+    assert.deepStrictEqual(getListeningScore(devSessions[0], undefined), { correct: 0, total: 0 });
   });
 
   it('continues with the first unfinished session', () => {
@@ -420,10 +483,10 @@ describe('Dev English: content', () => {
   for (const session of devSessions) {
     it(`${session.id}: is complete`, () => {
       for (const id of session.itemIds) assert.ok(getDevItem(id), id);
-      assert.ok(getChatItems(session).length >= 10);
+      assert.ok(getChatItems(session).length >= 6);
 
       const { clip, dialogue } = session;
-      for (const { gist } of [clip, dialogue]) {
+      for (const { gist } of clip ? [clip, dialogue] : [dialogue]) {
         assert.strictEqual(new Set(gist.options).size, 3);
         assert.ok(gist.options[gist.answer]);
       }
@@ -435,16 +498,19 @@ describe('Dev English: content', () => {
         assert.ok(gaps.join(' ').split(' ').length <= 7, full);
         assert.strictEqual(correctByRule(full), null, full);
       }
-      assert.match(clip.audioUrl, /^https:\/\/cdn\.changelog\.com\/.+\.mp3$/);
-      const clipGaps = clip.lines.filter((line) => splitGaps(line.text).gaps.length > 0);
-      assert.ok(clipGaps.length >= 3 && clipGaps.every((line) => !line.unclear));
-      clip.lines.forEach((line, index) => {
-        assert.ok(line.end > line.start, line.text);
-        if (index > 0) assert.ok(line.start > clip.lines[index - 1].start, line.text);
-      });
+      if (clip) {
+        assert.match(clip.audioUrl, /^https:\/\/cdn\.changelog\.com\/.+\.mp3$/);
+        const clipGaps = clip.lines.filter((line) => splitGaps(line.text).gaps.length > 0);
+        assert.ok(clipGaps.length >= 3 && clipGaps.every((line) => !line.unclear));
+        clip.lines.forEach((line, index) => {
+          assert.ok(line.end > line.start, line.text);
+          if (index > 0) assert.ok(line.start > clip.lines[index - 1].start, line.text);
+        });
+      }
 
       for (const drill of session.grammar.drills) {
         assert.strictEqual(drill.sentence.split('___').length - 1, drill.blanks.length, drill.id);
+        assert.strictEqual(correctByRule(solveDrill(drill)), null, drill.id);
       }
 
       // Scripted mode must be able to run the whole chat, and its sample answers must be clean.

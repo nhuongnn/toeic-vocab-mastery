@@ -10,7 +10,8 @@ import type {
 } from '@/types/dev-english';
 import type { SRSCard } from '@/types/progress';
 import { calculateSM2, createNewCard, isCardDue } from '@/lib/srs';
-import { scoreLines } from './gaps';
+import { countErrors } from './corrections';
+import { scoreLines, type LineScore } from './gaps';
 import { getErrorType } from './mistakes';
 import { countWords, itemUsedIn } from './text';
 
@@ -21,18 +22,22 @@ export type SessionStep = (typeof SESSION_STEPS)[number];
 export const REVIEW_BATCH = 15;
 /** A session may list more phrases; the rest are offered as extra. */
 export const NEW_ITEMS_PER_SESSION = 6;
+/** Two rounds of review. Above this, new phrases wait, or old ones come back weeks late and are forgotten. */
+export const MAX_DUE_FOR_NEW = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HISTORY_LIMIT = 20;
 
-export type CardSkill = 'listen' | 'type';
+const CARD_SUFFIX = '#type';
+/** Phrases used to have a second card, which was too easy to say anything and doubled the reviews. */
+const OLD_LISTEN_SUFFIX = '#listen';
 
-export function cardId(itemId: string, skill: CardSkill): string {
-  return `${itemId}#${skill}`;
+/** One card per phrase: type it from its meaning, then hear the sentence. */
+export function cardId(itemId: string): string {
+  return `${itemId}${CARD_SUFFIX}`;
 }
 
-export function splitCardId(id: string): { itemId: string; skill: CardSkill } {
-  const at = id.lastIndexOf('#');
-  return { itemId: id.slice(0, at), skill: id.slice(at + 1) as CardSkill };
+export function getCardItemId(id: string): string {
+  return id.slice(0, id.lastIndexOf('#'));
 }
 
 export function createEmptyProgress(): DevEnglishProgress {
@@ -82,6 +87,7 @@ export function parseProgress(raw: string | null): DevEnglishProgress {
 
   const cards: DevEnglishProgress['cards'] = {};
   for (const [id, card] of Object.entries(isRecord(data.cards) ? data.cards : {})) {
+    if (id.endsWith(OLD_LISTEN_SUFFIX)) continue;
     if (isRecord(card) && typeof card.nextReview === 'string' && typeof card.interval === 'number') {
       cards[id] = { ...createNewCard(id), ...(card as Partial<SRSCard>), wordId: id };
     }
@@ -117,6 +123,12 @@ export function parseProgress(raw: string | null): DevEnglishProgress {
   };
 }
 
+/** Progress from a backup file, or null when the file holds none. */
+export function parseBackup(raw: string): DevEnglishProgress | null {
+  const progress = parseProgress(raw);
+  return Object.keys(progress.cards).length + Object.keys(progress.sessions).length > 0 ? progress : null;
+}
+
 export function updateSession(
   progress: DevEnglishProgress,
   sessionId: string,
@@ -131,14 +143,22 @@ export function updateSession(
   };
 }
 
-/** Grade one card. quality follows SM-2: 4 = recalled, 1 = not recalled. */
+const START_EASE = createNewCard('').easinessFactor;
+
+/**
+ * Grade one card. quality follows SM-2: 1 = not recalled, 4 = recalled, which leaves the ease as it is.
+ * After a miss each recall counts as 5, so the ease climbs back to where it started. With 4 alone it
+ * could only fall, and a card missed once would come back too often forever.
+ */
 export function reviewCard(
   progress: DevEnglishProgress,
   id: string,
   correct: boolean,
   now: Date = new Date()
 ): DevEnglishProgress {
-  const next = calculateSM2(progress.cards[id] ?? createNewCard(id), correct ? 4 : 1);
+  const card = progress.cards[id] ?? createNewCard(id);
+  const recalled = card.easinessFactor < START_EASE ? 5 : 4;
+  const next = calculateSM2(card, correct ? recalled : 1);
   return {
     ...progress,
     cards: { ...progress.cards, [id]: { ...next, history: (next.history ?? []).slice(-HISTORY_LIMIT) } },
@@ -147,26 +167,22 @@ export function reviewCard(
 }
 
 /**
- * Put newly met items into the review queue for tomorrow. Cards that already exist are left alone.
- * Learning counts as the first repetition, so a card remembered tomorrow rests for 6 days. Otherwise
- * every card would return two days in a row and the third session would open with 40 reviews.
+ * Put a newly met phrase into the review queue for tomorrow. A card that already exists is left alone.
+ * Typing it right counts as the first repetition, so remembering it tomorrow earns a 6-day rest.
+ * A phrase missed a minute after reading it was not forgotten, only not learned yet: it has to be
+ * recalled two days in a row first, and its ease stays untouched.
  */
-export function introduceItems(
+export function introduceItem(
   progress: DevEnglishProgress,
-  itemIds: string[],
+  itemId: string,
+  correct: boolean,
   now: Date = new Date()
 ): DevEnglishProgress {
-  const cards = { ...progress.cards };
-  for (const itemId of itemIds) {
-    for (const skill of ['listen', 'type'] as const) {
-      const id = cardId(itemId, skill);
-      if (!cards[id]) {
-        const nextReview = new Date(now.getTime() + DAY_MS).toISOString();
-        cards[id] = { ...createNewCard(id), repetitions: 1, interval: 1, nextReview };
-      }
-    }
-  }
-  return { ...progress, cards, updatedAt: now.toISOString() };
+  const id = cardId(itemId);
+  if (progress.cards[id]) return progress;
+  const nextReview = new Date(now.getTime() + DAY_MS).toISOString();
+  const card: SRSCard = { ...createNewCard(id), repetitions: correct ? 1 : 0, interval: 1, nextReview };
+  return { ...progress, cards: { ...progress.cards, [id]: card }, updatedAt: now.toISOString() };
 }
 
 /**
@@ -187,22 +203,24 @@ export type ItemStatus = 'new' | 'learning' | 'known';
 /** Learned, recalled a day later, then recalled again after 6 more days. */
 const KNOWN_REPETITIONS = 3;
 
-/** Known means both hearing it and typing it have lasted. One forgotten card brings it back to learning. */
+/** Known means it has lasted. Forgetting it once brings it back to learning. */
 export function getItemStatus(progress: DevEnglishProgress, itemId: string): ItemStatus {
-  const cards = (['listen', 'type'] as const).map((skill) => progress.cards[cardId(itemId, skill)]);
-  if (cards.every((card) => card === undefined)) return 'new';
-  return cards.every((card) => card !== undefined && card.repetitions >= KNOWN_REPETITIONS) ? 'known' : 'learning';
+  const card = progress.cards[cardId(itemId)];
+  if (!card) return 'new';
+  return card.repetitions >= KNOWN_REPETITIONS ? 'known' : 'learning';
 }
 
 export interface ChatStats {
   turns: number;
   words: number;
+  /** Places that had to be repaired. One message can hold several. */
   errors: number;
   errorsPer100Words: number;
   averageReplySeconds: number | null;
   reveals: number;
   usedItemIds: string[];
   corrections: { original: string; correction: Correction }[];
+  /** Number of messages whose main mistake is of this type. */
   errorTypes: { type: ErrorType; count: number }[];
 }
 
@@ -212,16 +230,18 @@ export function getChatStats(chat: DevChatMessage[], items: DevItem[]): ChatStat
   const words = countWords(mine.map((message) => message.text));
   const times = mine.flatMap((message) => (message.replySeconds === undefined ? [] : [message.replySeconds]));
   const counts = new Map<ErrorType, number>();
+  let errors = 0;
   for (const { correction, text } of corrected) {
     if (!correction) continue;
+    errors += countErrors(text, correction.fixed);
     const type = getErrorType(text, correction);
     counts.set(type, (counts.get(type) ?? 0) + 1);
   }
   return {
     turns: mine.length,
     words,
-    errors: corrected.length,
-    errorsPer100Words: words ? Math.round((corrected.length / words) * 1000) / 10 : 0,
+    errors,
+    errorsPer100Words: words ? Math.round((errors / words) * 1000) / 10 : 0,
     averageReplySeconds: times.length ? Math.round(times.reduce((a, b) => a + b, 0) / times.length) : null,
     reveals: chat.filter((message) => message.from === 'partner' && message.revealed).length,
     usedItemIds: items.filter((item) => mine.some((message) => itemUsedIn(item, message.text))).map((item) => item.id),
@@ -234,9 +254,8 @@ export function getChatStats(chat: DevChatMessage[], items: DevItem[]): ChatStat
 export function getListeningScore(
   session: DevSession,
   record: SessionRecord | undefined
-): { correct: number; total: number } {
-  const { correct, total } = scoreLines(session.dialogue.lines, record?.listening.dialogue?.gaps);
-  return { correct, total };
+): LineScore {
+  return scoreLines(session.dialogue.lines, record?.listening.dialogue?.gaps);
 }
 
 /** Steps with real work that are not finished yet. Reviews depend on the day, so they never count as open. */

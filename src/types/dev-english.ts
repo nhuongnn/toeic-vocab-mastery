@@ -160,7 +160,7 @@ export interface DevChatMessage {
   correction?: Correction | null;
   /** The learner marked the correction as wrong. */
   dismissed?: boolean;
-  /** Voice mode: the learner opened the text of this message. */
+  /** The learner read this message in a voice chat instead of only hearing it. */
   revealed?: boolean;
   /** Seconds the learner took to answer. */
   replySeconds?: number;
@@ -176,6 +176,8 @@ export interface GapAnswer {
   total: number;
   /** Answered only after hearing the line slowed down. */
   slow?: boolean;
+  /** The first letters were shown before answering. */
+  hinted?: boolean;
   reason?: MissReason;
 }
 
@@ -203,7 +205,7 @@ export interface SessionRecord {
 
 export interface DevEnglishProgress {
   version: 1;
-  /** Keyed by "<itemId>#listen" or "<itemId>#type". */
+  /** Keyed by "<itemId>#type". */
   cards: Record<string, SRSCard>;
   sessions: Record<string, SessionRecord>;
   /** Last answer to each sentence of the mistake lessons. */

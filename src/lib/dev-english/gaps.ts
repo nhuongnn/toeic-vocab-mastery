@@ -17,31 +17,34 @@ export interface GapCheck {
   extra: string[];
 }
 
-/** Short words that almost disappear in natural speech, with how they come out. */
+/**
+ * Short words that almost disappear in natural speech, with how they come out. Written in IPA, because
+ * Vietnamese letters teach other sounds: "đờ" is not /ðə/.
+ */
 const WEAK_WORDS: Record<string, string> = {
-  a: 'chỉ còn một tiếng "ờ" rất ngắn, dính vào từ đứng trước',
-  an: 'đọc thành "ờn" và nối liền sang từ sau',
-  the: 'đọc lướt thành "đờ", không nhấn',
-  of: 'chỉ còn "ờv" hoặc "ờ"',
-  to: 'đọc lướt thành "tờ"',
-  at: 'đọc thành "ợt", âm t gần như mất',
+  a: 'chỉ còn một âm /ə/, dính vào từ đứng trước',
+  an: 'đọc là /ən/ và nối liền sang từ sau',
+  the: 'đọc lướt là /ðə/, đầu lưỡi chạm nhẹ răng trên, không phải âm "đ"',
+  of: 'chỉ còn /əv/ hoặc /ə/',
+  to: 'đọc lướt là /tə/',
+  at: 'đọc là /ət/, âm t gần như mất',
   in: 'đọc rất nhẹ, dính vào từ đứng trước',
   on: 'đọc rất nhẹ, dính vào từ đứng trước',
-  for: 'đọc lướt thành "fờ"',
-  from: 'đọc lướt thành "frờm"',
+  for: 'đọc lướt là /fər/',
+  from: 'đọc lướt là /frəm/',
   with: 'đọc rất nhẹ, nối sang từ sau',
-  and: 'thường chỉ còn "ờn"',
-  as: 'đọc lướt thành "ợz"',
-  it: 'đọc thành "ịt", dính vào từ đứng trước, âm t gần như mất',
-  is: 'thường chỉ còn âm "z" hoặc "s" dính vào từ đứng trước',
-  are: 'đọc lướt thành "ờ"',
-  was: 'đọc lướt thành "wờz"',
-  were: 'đọc lướt thành "wờ"',
-  them: 'đọc lướt thành "đờm"',
-  that: 'đọc lướt thành "đợt"',
-  some: 'đọc lướt thành "sờm"',
+  and: 'thường chỉ còn /ən/',
+  as: 'đọc lướt là /əz/',
+  it: 'đọc là /ɪt/ rất ngắn, dính vào từ đứng trước, âm t gần như mất',
+  is: 'thường chỉ còn âm /z/ hoặc /s/ dính vào từ đứng trước',
+  are: 'đọc lướt là /ər/',
+  was: 'đọc lướt là /wəz/',
+  were: 'đọc lướt là /wər/',
+  them: 'đọc lướt là /ðəm/, có khi chỉ còn /əm/',
+  that: 'đọc lướt là /ðət/',
+  some: 'đọc lướt là /səm/',
   me: 'đọc rất ngắn, dính vào từ đứng trước',
-  you: 'đọc lướt thành "yờ"',
+  you: 'đọc lướt là /jə/',
 };
 
 const ENDING_TIPS: [RegExp, string][] = [
@@ -206,19 +209,26 @@ export function checkLine(text: string, answer: Pick<GapAnswer, 'typed'>): GapCh
   return splitGaps(text).gaps.map((gap, at) => checkGap(gap, answer.typed[at] ?? ''));
 }
 
+export interface LineScore {
+  correct: number;
+  total: number;
+  /** Lines that came out right only after hearing them again slowly or seeing the first letters. */
+  helpedLines: number;
+}
+
 /** Counted from what was typed, so answers saved before spelling slips were forgiven count the same way. */
 export function scoreLines(
   lines: { text: string }[],
   gaps: ListeningResult['gaps'] | undefined
-): { correct: number; total: number; slowLines: number } {
-  const score = { correct: 0, total: 0, slowLines: 0 };
+): LineScore {
+  const score: LineScore = { correct: 0, total: 0, helpedLines: 0 };
   lines.forEach(({ text }, index) => {
     const answer = gaps?.[index];
     if (!answer) return;
     const checks = checkLine(text, answer);
     score.correct += checks.filter(({ ok }) => ok).length;
     score.total += checks.length;
-    if (answer.slow && checks.every(({ ok }) => ok)) score.slowLines += 1;
+    if ((answer.slow || answer.hinted) && checks.every(({ ok }) => ok)) score.helpedLines += 1;
   });
   return score;
 }

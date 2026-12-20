@@ -28,6 +28,12 @@ function createMessage(from: DevChatMessage['from'], text: string, extra: Partia
   return { id: crypto.randomUUID(), from, text, ...extra };
 }
 
+/** Mark the coworker's latest message as read, not only heard. */
+function openLast(chat: DevChatMessage[]): DevChatMessage[] {
+  const last = chat.findLastIndex((message) => message.from === 'partner');
+  return chat.map((message, at) => (at === last ? { ...message, revealed: true } : message));
+}
+
 export function ChatStep({ session, record, onChange, onDone }: Props) {
   const { chat } = session;
   const { partner } = chat;
@@ -110,7 +116,8 @@ export function ChatStep({ session, record, onChange, onDone }: Props) {
     const message = createMessage('me', body, {
       replySeconds: seconds !== null && seconds <= MAX_REPLY_SECONDS ? seconds : undefined,
     });
-    onChange((current) => ({ chat: [...current.chat, message] }));
+    const wasRead = chat.mode === 'voice' && mode === 'text';
+    onChange((current) => ({ chat: [...(wasRead ? openLast(current.chat) : current.chat), message] }));
     setText('');
     void askForReply([...messages, message]);
   };
@@ -118,12 +125,20 @@ export function ChatStep({ session, record, onChange, onDone }: Props) {
   const updateMessage = (id: string, change: Partial<DevChatMessage>) =>
     onChange((current) => ({ chat: current.chat.map((message) => (message.id === id ? { ...message, ...change } : message)) }));
 
+  const switchMode = (next: typeof mode) => {
+    if (next === mode) return;
+    setMode(next);
+    // Whichever way the switch goes, the message waiting for an answer is on screen as text at some point.
+    const waitingForMe = messages[messages.length - 1]?.from === 'partner';
+    if (chat.mode === 'voice' && waitingForMe) onChange((current) => ({ chat: openLast(current.chat) }));
+  };
+
   const modeChoice = (
     <div className="flex flex-wrap gap-2">
-      <Choice selected={mode === 'voice'} onClick={() => setMode('voice')}>
+      <Choice selected={mode === 'voice'} onClick={() => switchMode('voice')}>
         Nghe tin nhắn thoại
       </Choice>
-      <Choice selected={mode === 'text'} onClick={() => setMode('text')}>
+      <Choice selected={mode === 'text'} onClick={() => switchMode('text')}>
         Đọc chữ
       </Choice>
     </div>

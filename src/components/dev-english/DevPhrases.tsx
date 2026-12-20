@@ -63,7 +63,7 @@ export function DevPhrases() {
         <div className="space-y-2">
           <h1 className="text-2xl font-bold text-slate-100 sm:text-3xl">Tất cả cụm từ</h1>
           <p className="text-base leading-relaxed text-slate-400">
-            Một cụm được tính là đã thuộc khi bạn nhớ đúng cả thẻ nghe lẫn thẻ gõ, sau 1 ngày rồi sau 6 ngày.
+            Một cụm được tính là đã thuộc khi bạn gõ đúng sau 1 ngày, rồi lại đúng sau 6 ngày nữa.
           </p>
         </div>
       </header>

@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import type { DevItem, DevSession, SessionRecord } from '@/types/dev-english';
 import { getDevItem } from '@/data/dev-english';
 import { useSpeech } from '@/hooks/useSpeech';
-import { NEW_ITEMS_PER_SESSION } from '@/lib/dev-english/progress';
+import { MAX_DUE_FOR_NEW, NEW_ITEMS_PER_SESSION } from '@/lib/dev-english/progress';
 import { DrillSet } from './DrillSet';
 import { GapPrompt } from './GapPrompt';
 import { PhraseCard } from './PhraseCard';
@@ -15,19 +16,45 @@ const BATCH_SIZE = 3;
 interface Props {
   session: DevSession;
   record: SessionRecord;
+  /** Cards waiting for review. Too many of them put new phrases on hold. */
+  due: number;
   onItemTyped: (itemId: string, correct: boolean) => void;
   onDrillAnswered: (drillId: string, correct: boolean) => void;
   onDone: () => void;
 }
 
-export function LearnStep({ session, record, onItemTyped, onDrillAnswered, onDone }: Props) {
+export function LearnStep({ session, record, due, onItemTyped, onDrillAnswered, onDone }: Props) {
   const all = session.itemIds.map(getDevItem).filter((item): item is DevItem => item !== undefined);
   const isOpen = (item: DevItem) => record.typedItems[item.id] === undefined;
   const [extra, setExtra] = useState(false);
   const items = extra ? all : all.slice(0, NEW_ITEMS_PER_SESSION);
   const [part, setPart] = useState<'items' | 'grammar'>(() => (items.some(isOpen) ? 'items' : 'grammar'));
-  const left = all.filter(isOpen).length;
+  const isPaused = due > MAX_DUE_FOR_NEW;
+  // The session's own phrases come first; the extra ones are offered once those are done.
+  const ownLeft = items.filter(isOpen).length;
+  const left = ownLeft || all.filter(isOpen).length;
 
+  if (part === 'items' && isPaused) {
+    return (
+      <div className="space-y-5">
+        <StepTitle title="Hôm nay chưa học cụm mới" />
+        <Panel className="space-y-4">
+          <p className="text-base leading-relaxed text-slate-200">
+            Bạn còn {due} thẻ đến hạn. Học thêm lúc này thì thẻ càng dồn, cụm cũ tới lượt ôn quá trễ và dễ quên.
+          </p>
+          <p className="text-sm leading-relaxed text-slate-400">
+            Khi còn {MAX_DUE_FOR_NEW} thẻ trở xuống, {left} cụm của buổi này sẽ mở lại. Bạn vẫn học ngữ pháp và chat như thường.
+          </p>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+            <PrimaryButton onClick={() => setPart('grammar')}>Sang ngữ pháp</PrimaryButton>
+            <Link href="/dev-english/review" className="py-2 text-sm font-medium text-indigo-400 underline">
+              Ôn thêm ngay bây giờ
+            </Link>
+          </div>
+        </Panel>
+      </div>
+    );
+  }
   if (part === 'items') {
     return (
       <Items
@@ -41,14 +68,14 @@ export function LearnStep({ session, record, onItemTyped, onDrillAnswered, onDon
   }
   return (
     <DrillSet lesson={session.grammar} answered={record.drills} onAnswer={onDrillAnswered}>
-      {left > 0 && (
+      {left > 0 && !isPaused && (
         <SecondaryButton
           onClick={() => {
-            setExtra(true);
+            if (ownLeft === 0) setExtra(true);
             setPart('items');
           }}
         >
-          Học thêm {left} cụm
+          {ownLeft > 0 ? `Học ${left} cụm mới` : `Học thêm ${left} cụm`}
         </SecondaryButton>
       )}
       <PrimaryButton onClick={onDone}>Sang chat</PrimaryButton>

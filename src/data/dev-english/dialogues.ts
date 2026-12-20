@@ -86,14 +86,14 @@ export const sharedToolDialogue: ListeningDialogue = {
     { speaker: 0, text: 'No worries. What happened?', vi: 'Không sao. Có chuyện gì vậy?' },
     { speaker: 1, text: 'There [[was an issue]] in production.', vi: 'Có một sự cố trên production.' },
     { speaker: 0, text: 'When will the tool [[be ready]]?', vi: 'Khi nào công cụ xong?' },
-    { speaker: 1, text: 'It [[should be done]] by Friday.', vi: 'Dự kiến xong trước thứ Sáu.' },
+    { speaker: 1, text: 'It [[should be done]] by Friday.', vi: 'Dự kiến muộn nhất thứ Sáu là xong.' },
     { speaker: 0, text: 'Great. Can I test it before that?', vi: 'Tốt quá. Tôi thử trước được không?' },
     { speaker: 1, text: 'Sure. Pull down my branch and [[see if it]] works.', vi: 'Được. Kéo nhánh của tôi về rồi xem có chạy không.' },
   ],
   gist: {
     options: [
       'Công cụ đã xong, Liam có thể dùng ngay hôm nay.',
-      'Công cụ chậm vì một sự cố, dự kiến xong trước thứ Sáu.',
+      'Công cụ chậm vì một sự cố, dự kiến muộn nhất thứ Sáu là xong.',
       'Liam sẽ làm nốt công cụ thay cho Sam.',
     ],
     answer: 1,

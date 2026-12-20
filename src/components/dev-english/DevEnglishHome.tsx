@@ -8,17 +8,19 @@ import { devItems, devSessions, devWeeks, getDevItem, getSessionLabel, mistakeTo
 import { useDevEnglishProgress } from '@/hooks/useDevEnglishProgress';
 import { useMounted } from '@/hooks/useMounted';
 import {
+  MAX_DUE_FOR_NEW,
   SESSION_STEPS,
   cardId,
   dueCardIds,
+  getCardItemId,
   getChatStats,
   getListeningScore,
   getNextSession,
   getOpenSteps,
-  splitCardId,
   updateSession,
 } from '@/lib/dev-english/progress';
 import { groupMistakes } from '@/lib/dev-english/mistakes';
+import { Backup } from './Backup';
 import { STEP_LABELS } from './SessionPlayer';
 import { Panel } from './ui';
 
@@ -40,7 +42,7 @@ function getSummary(progress: DevEnglishProgress): [string, string][] {
   const heard = listening.reduce((sum, { correct }) => sum + correct, 0);
   const gaps = listening.reduce((sum, { total }) => sum + total, 0);
   const chat = getChatStats(records.flatMap((record) => record.chat), devItems);
-  const learned = devItems.filter((item) => progress.cards[cardId(item.id, 'type')]).length;
+  const learned = devItems.filter((item) => progress.cards[cardId(item.id)]).length;
 
   const rows: [string, string][] = [];
   if (learned) rows.push(['Cụm đã học', `${learned}/${devItems.length}`]);
@@ -53,7 +55,7 @@ export function DevEnglishHome() {
   const mounted = useMounted();
   const { progress, update } = useDevEnglishProgress();
   const next = getNextSession(progress, devSessions);
-  const due = mounted ? dueCardIds(progress).filter((id) => getDevItem(splitCardId(id).itemId)).length : 0;
+  const due = mounted ? dueCardIds(progress).filter((id) => getDevItem(getCardItemId(id))).length : 0;
   const summary = mounted ? getSummary(progress) : [];
   // The week being studied comes first.
   const weeks = [...devWeeks].sort((a, b) => Number(b.week === next?.week) - Number(a.week === next?.week));
@@ -101,6 +103,11 @@ export function DevEnglishHome() {
                 </Link>
               )}
             </div>
+            {due > MAX_DUE_FOR_NEW && (
+              <p className="text-sm leading-relaxed text-slate-400">
+                Thẻ ôn đang dồn lại, nên cụm mới tạm dừng cho tới khi còn {MAX_DUE_FOR_NEW} thẻ trở xuống. Các phần khác vẫn học bình thường.
+              </p>
+            )}
             {todo && (
               <p className="text-sm text-slate-400">
                 Còn {openSteps.length} phần chưa làm ở các buổi trước.{' '}
@@ -252,6 +259,8 @@ export function DevEnglishHome() {
           Hiện có tuần 3 và tuần 4. Các tuần sau được soạn dần, dựa trên kết quả học của bạn.
         </p>
       </section>
+
+      {mounted && <Backup />}
     </div>
   );
 }

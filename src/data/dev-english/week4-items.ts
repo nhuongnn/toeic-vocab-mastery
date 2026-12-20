@@ -23,7 +23,7 @@ export const week4Items: DevItem[] = [
     useWhenVi: 'Việc trước đã xong, báo việc tiếp theo.',
     example: "Today I'm [[moving on to]] the search page.", exampleVi: 'Hôm nay tôi chuyển sang trang tìm kiếm.',
     match: "\\bmov(e|es|ed|ing) on ?to\\b",
-    soundsLikeVi: '"On to" đọc liền thành một từ, chữ "to" chỉ còn "tờ".',
+    soundsLikeVi: '"On to" đọc liền thành một từ, chữ "to" chỉ còn /tə/.',
   },
   {
     id: 'dev:so-far', text: 'so far', meaningVi: 'tính đến giờ',
@@ -43,7 +43,7 @@ export const week4Items: DevItem[] = [
     useWhenVi: 'Hứa làm ngay sau một việc khác. Phía sau dùng hiện tại, không dùng will.',
     example: "I'll merge it [[as soon as]] CI is green.", exampleVi: 'Tôi sẽ merge ngay khi CI xanh.',
     match: "\\bas soon as\\b",
-    soundsLikeVi: 'Hai chữ "as" chỉ còn "ợz", nhấn ở "soon".',
+    soundsLikeVi: 'Hai chữ "as" chỉ còn /əz/, nhấn ở "soon".',
   },
 
   // Day 2: asking another team to unblock you
@@ -84,7 +84,7 @@ export const week4Items: DevItem[] = [
     useWhenVi: 'Số lượng nhỏ, không cần chính xác. Danh từ theo sau ở số nhiều.',
     example: "I have [[a couple of]] questions about the API.", exampleVi: 'Tôi có vài câu hỏi về API.',
     match: "\\ba couple( of| more)?\\b",
-    soundsLikeVi: 'Chữ "of" chỉ còn "ờ", nghe như "a cúp-lờ".',
+    soundsLikeVi: 'Chữ "of" chỉ còn /ə/, dính liền sau "couple".',
   },
 
   // Day 3: telling the story of an incident
@@ -124,7 +124,7 @@ export const week4Items: DevItem[] = [
     id: 'dev:up-and-running', text: 'up and running', meaningVi: 'đã chạy lại bình thường',
     useWhenVi: 'Báo hệ thống đã ổn sau sự cố, hoặc đã cài đặt xong.',
     example: "Everything is [[up and running]] again.", exampleVi: 'Mọi thứ đã chạy lại bình thường.',
-    match: "\\bup and running\\b", soundsLikeVi: '"And" chỉ còn "ờn": "up-ờn-running".',
+    match: "\\bup and running\\b", soundsLikeVi: '"And" chỉ còn /ən/, dính liền sau "up".',
   },
 
   // Day 4: answering review comments
@@ -145,7 +145,7 @@ export const week4Items: DevItem[] = [
     id: 'dev:get-rid-of', text: 'get rid of', meaningVi: 'bỏ hẳn đi',
     useWhenVi: 'Xóa code cũ, bước thừa, thư viện không còn dùng.',
     example: "Let's [[get rid of]] the old endpoint.", exampleVi: 'Mình bỏ hẳn endpoint cũ đi.',
-    match: "\\bg(et|ets|ot|etting) rid of\\b", soundsLikeVi: 'Ba chữ đọc liền, "of" chỉ còn "ờv".',
+    match: "\\bg(et|ets|ot|etting) rid of\\b", soundsLikeVi: 'Ba chữ đọc liền, "of" chỉ còn /əv/.',
   },
   {
     id: 'dev:makes-sense', text: 'that makes sense', meaningVi: 'nghe hợp lý đấy',
@@ -163,6 +163,6 @@ export const week4Items: DevItem[] = [
     id: 'dev:instead-of', text: 'instead of', meaningVi: 'thay vì',
     useWhenVi: 'Đề xuất hoặc giải thích một lựa chọn. Sau đó là danh từ hoặc động từ thêm -ing.',
     example: "Let's use a queue [[instead of]] a cron job.", exampleVi: 'Mình dùng queue thay vì cron job đi.',
-    match: "\\binstead of\\b", soundsLikeVi: 'Âm d nối sang "of": "in-ste-dờv".',
+    match: "\\binstead of\\b", soundsLikeVi: 'Âm d nối sang "of", chữ "of" chỉ còn /əv/.',
   },
 ];

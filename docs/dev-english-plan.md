@@ -101,7 +101,7 @@ Viết tắt nên nhận ra: `idk`, `btw`, `tbh`, `nvm`, `imo`, `iirc`, `wdym`, 
 
 | Phút | Bước | Làm gì |
 |---|---|---|
-| 0–8 | Ôn | Tối đa 15 thẻ: nghe cụm rồi chọn nghĩa; đọc tình huống rồi **gõ** cụm tiếng Anh |
+| 0–8 | Ôn | Tối đa 15 thẻ: đọc câu tiếng Việt, **gõ** cụm tiếng Anh, rồi nghe cả câu |
 | 8–18 | Nghe | Một hội thoại ngắn, dễ, theo 4 bước bên dưới |
 | 18–29 | Từ và ngữ pháp | 6 mục mới và 1 cấu trúc, luyện bằng cách gõ |
 | 29–42 | Chat | 6 tin với đồng nghiệp AI, cùng chủ đề với đoạn nghe |
@@ -166,8 +166,8 @@ Mỗi cấu trúc đi qua 4 bước, không có bài lý thuyết dài:
 
 - Mỗi buổi thứ 5 không có mục mới, nên mỗi tuần có 4 buổi × 6 mục. Số mục trong bảng trên tính theo 10 mục mỗi buổi, nên cần giảm còn khoảng 60% khi soạn nội dung.
 - Bài kiểm tra tuần 0 phát từ **bằng âm thanh**. Đọc hiểu được nhưng nghe không ra vẫn tính là chưa biết.
-- Mỗi mục có hai thẻ: nghe ra và gõ được. Vòng 2 thêm thẻ thứ ba: nói được.
-- Khi thẻ đến hạn vượt 60, app tự giảm số mục mới của buổi đó.
+- Mỗi mục có một thẻ: gõ được, gõ xong thì nghe cả câu. Vòng 2 thêm thẻ nói.
+- Khi còn hơn 30 thẻ đến hạn, app tạm dừng mục mới. Ngữ pháp và chat vẫn học bình thường.
 
 ## 4. Lộ trình
 
@@ -327,7 +327,7 @@ interface Session {
 
 interface DevEnglishProgress {
   version: 1;
-  cards: Record<string, SRSCard>;     // "dev:turns-out#listen", "…#type"
+  cards: Record<string, SRSCard>;     // "dev:turns-out#type"
   sessions: Record<string, { status: 'started' | 'done'; updatedAt: string }>;
   chats: ChatResult[];                // số lượt, lỗi, cụm đã dùng, số lần mở chữ
   errors: Record<string, { count: number; cleanStreak: number; lastSeen: string }>;
@@ -449,6 +449,31 @@ Người học làm lại phần nghe của tuần 3 ngày 20/12/2026, lần nà
 
 **Podcast tuần 4 chỉ có 3 đoạn** (buổi 1, 4, 5; 121–160 từ/phút). Với buổi 2 và 3, các đoạn đúng chủ đề mà tôi đo đều trên 200 từ/phút, nên để trống thay vì ghép một đoạn quá nhanh. Khác với mục tiêu ban đầu là mỗi buổi một đoạn.
 
+### Giai đoạn 1d: chặn thẻ dồn và sửa số đo (xong)
+
+Làm ngày 21/12/2026, trước khi người học bắt đầu tuần 4.
+
+| Vấn đề | Cách sửa |
+|---|---|
+| Mỗi cụm có hai thẻ, thẻ nghe quá dễ (đúng 10/10) | Mỗi cụm một thẻ gõ, gõ xong thì nghe cả câu. Thẻ nghe cũ bị bỏ khi đọc tiến độ |
+| Cụm mới vào nhiều hơn khả năng ôn | Còn hơn 30 thẻ đến hạn thì tạm dừng cụm mới (`MAX_DUE_FOR_NEW`) |
+| Độ dễ của thẻ chỉ giảm | Sau một lần quên, mỗi lần nhớ lại cộng 0,1 cho tới mức ban đầu 2,5. Gõ sai ngay lúc mới học không còn bị trừ |
+| Một tin có 3 lỗi chỉ tính là 1 | Đếm số chỗ phải sửa (`countErrors`) |
+| Không biết khi nào người học cần trợ giúp | Lưu `hinted` khi xem chữ đầu. Trong chat nghe, tin được đọc bằng chữ tính là đã mở |
+| Phiên âm kiểu Việt ("đờ", "đờm") | Đổi sang IPA |
+| Tiến độ chỉ nằm trong một trình duyệt | Tải file sao lưu và khôi phục ở trang chính |
+
+**Số lỗi khi chat không so được với số cũ.** Cùng 28 tin của tuần 3, cách đếm mới cho 8,5 lỗi trên 100 từ. Dùng số này làm mốc khi so với tuần 4.
+
+**Mô phỏng 12 tuần** bằng code thật, từ tiến độ ngày 20/12, 5 buổi mỗi tuần, nhớ đúng 71% như khi ôn tuần 3:
+
+| | Thẻ đến hạn cuối tuần 12 | Trễ trung bình | Cụm đã học |
+|---|---|---|---|
+| 1 lượt 15 thẻ mỗi buổi | 48 | 3,2 ngày | 130 |
+| 2 lượt 15 thẻ mỗi buổi | 61 | 1,3 ngày | 225 |
+
+Luật cũ dồn tới khoảng 540 thẻ, trễ khoảng 17 ngày. Đổi lại, số cụm học được giờ phụ thuộc vào việc ôn, nên mục tiêu 600 cụm ở mục 1 không đạt được với nhịp này.
+
 ### Giai đoạn 2: đo lường và đồng bộ
 
 Bài đầu vào tuần 0, sổ lỗi, chat tự do, bảng Supabase và hàm merge.
@@ -479,7 +504,8 @@ Trước khi viết code cần đọc hướng dẫn trong `node_modules/next/di
 | Đoạn nghe quá khó lúc đầu | Đã xảy ra ở tuần thử, kể cả đoạn 129 từ/phút. Bắt đầu bằng hội thoại soạn sẵn |
 | Link audio gốc bị đổi | Script kiểm tra link định kỳ, mỗi buổi có một đoạn dự phòng |
 | Nội dung chat gửi tới Gemini | Nhắc không dán code hay thông tin mật của công ty |
-| Thẻ ôn dồn lại | Tự giảm mục mới khi có hơn 60 thẻ đến hạn |
+| Thẻ ôn dồn lại | Tạm dừng mục mới khi còn hơn 30 thẻ đến hạn, mỗi mục chỉ có một thẻ |
+| Mất tiến độ khi xóa dữ liệu web hoặc đổi máy | Tải file sao lưu và khôi phục ở trang chính, cho tới khi có đồng bộ Supabase |
 
 ## 10. Nguồn tham khảo
 

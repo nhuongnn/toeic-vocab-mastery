@@ -7,7 +7,7 @@ import { ArrowLeft } from 'lucide-react';
 import { getDevItem } from '@/data/dev-english';
 import { useDevEnglishProgress } from '@/hooks/useDevEnglishProgress';
 import { useMounted } from '@/hooks/useMounted';
-import { REVIEW_BATCH, dueCardIds, reviewCard, splitCardId } from '@/lib/dev-english/progress';
+import { REVIEW_BATCH, dueCardIds, getCardItemId, reviewCard } from '@/lib/dev-english/progress';
 import { ReviewCards } from './ReviewCards';
 import { Panel, PrimaryButton, SecondaryButton } from './ui';
 
@@ -29,7 +29,7 @@ export function DevReview() {
 function DueCards() {
   const router = useRouter();
   const { progress, update } = useDevEnglishProgress();
-  const findDue = () => dueCardIds(progress).filter((id) => getDevItem(splitCardId(id).itemId));
+  const findDue = () => dueCardIds(progress).filter((id) => getDevItem(getCardItemId(id)));
   const [cardIds, setCardIds] = useState(() => findDue().slice(0, REVIEW_BATCH));
 
   if (cardIds.length === 0) {

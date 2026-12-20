@@ -181,6 +181,32 @@ export function isOnlyStyle(message: string, fixed: string): boolean {
   return true;
 }
 
+/**
+ * How many places of a message had to be repaired. Changed words next to each other are one place,
+ * short forms and apostrophes are none. A corrected message always counts for at least one.
+ */
+export function countErrors(message: string, fixed: string): number {
+  const words = (text: string) => toChatTokens(text).map(({ token }) => token.replace(/'/g, ''));
+  const typed = words(message);
+  const right = words(fixed);
+  const kept = matchInOrder(right, typed);
+  let places = 0;
+  let next = 0;
+  let added = false;
+  right.forEach((word, at) => {
+    if (!kept[at]) {
+      added = true;
+      return;
+    }
+    const found = typed.indexOf(word, next);
+    if (added || found > next) places += 1;
+    added = false;
+    next = found + 1;
+  });
+  if (added || next < typed.length) places += 1;
+  return Math.max(1, places);
+}
+
 const VIETNAMESE_MARKS = /[àáảãạăằắẳẵặâầấẩẫậđèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵ]/i;
 
 export interface AiCorrection {

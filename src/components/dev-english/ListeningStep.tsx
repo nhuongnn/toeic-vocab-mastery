@@ -529,6 +529,7 @@ function GapLine({
       correct: checks.filter(({ ok }) => ok).length,
       total: gaps.length,
       slow: slowed || firstTry !== null,
+      hinted,
       // Looking at the answer without trying says nothing about why it was hard.
       ...(values.every((value) => value.trim()) && isSwallowed(checks) && { reason: 'reduced-sound' as const }),
     });
@@ -644,6 +645,9 @@ function WordNotes({ checks }: { checks: GapCheck[] }) {
           <strong lang="en">{text}</strong>: {tip}.
         </li>
       ))}
+      {[...tips.values()].some((tip) => tip.includes('ə')) && (
+        <li className="text-slate-400">/ə/ là âm gần giống &quot;ơ&quot; nhưng rất ngắn và không nhấn.</li>
+      )}
     </ul>
   );
 }
@@ -669,13 +673,13 @@ function Transcript({
 }) {
   const [loop, setLoop] = useState(false);
   const [translated, setTranslated] = useState(false);
-  const { correct, total, slowLines } = scoreLines(lines, result.gaps);
+  const { correct, total, helpedLines } = scoreLines(lines, result.gaps);
   const reduced = Object.values(result.gaps).filter((answer) => answer.reason === 'reduced-sound').length;
 
   return (
     <Panel className="space-y-5">
       <p className="text-sm leading-relaxed text-slate-300">
-        {total > 0 && `Bạn điền đúng ${correct}/${total} chỗ${slowLines > 0 ? `, có ${slowLines} câu phải nghe chậm mới ra` : ''}. `}
+        {total > 0 && `Bạn điền đúng ${correct}/${total} chỗ${helpedLines > 0 ? `, có ${helpedLines} câu phải nghe chậm hoặc xem gợi ý mới ra` : ''}. `}
         Bấm vào từng câu để nghe lại, nhất là chỗ gạch chân. Bôi đen một từ để tra nghĩa.
       </p>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">

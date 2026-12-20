@@ -10,14 +10,13 @@ import { useMounted } from '@/hooks/useMounted';
 import {
   REVIEW_BATCH,
   SESSION_STEPS,
-  cardId,
   createSessionRecord,
   dueCardIds,
+  getCardItemId,
   getNextSession,
   getOpenSteps,
-  introduceItems,
+  introduceItem,
   reviewCard,
-  splitCardId,
   updateSession,
   type SessionStep,
 } from '@/lib/dev-english/progress';
@@ -35,6 +34,10 @@ export const STEP_LABELS: Record<SessionStep, { label: string; minutes: number }
   chat: { label: 'Chat', minutes: 13 },
   wrap: { label: 'Chốt', minutes: 3 },
 };
+
+function findDue(progress: DevEnglishProgress): string[] {
+  return dueCardIds(progress).filter((id) => getDevItem(getCardItemId(id)));
+}
 
 export function SessionPlayer({ sessionId }: { sessionId: string }) {
   const mounted = useMounted();
@@ -104,16 +107,13 @@ function Player({ sessionId }: { sessionId: string }) {
           <LearnStep
             session={session}
             record={record}
+            due={findDue(progress).length}
             onItemTyped={(itemId, correct) =>
-              update((current) => {
-                // Everything returns tomorrow; a phrase missed right away also gets shorter gaps after that.
-                const known = current.cards[cardId(itemId, 'type')] !== undefined;
-                const introduced = introduceItems(current, [itemId]);
-                const graded = known || correct ? introduced : reviewCard(introduced, cardId(itemId, 'type'), false);
-                return updateSession(graded, sessionId, (saved) => ({
+              update((current) =>
+                updateSession(introduceItem(current, itemId, correct), sessionId, (saved) => ({
                   typedItems: { ...saved.typedItems, [itemId]: correct },
-                }));
-              })
+                }))
+              )
             }
             onDrillAnswered={(drillId, correct) =>
               change((saved) => ({ drills: { ...saved.drills, [drillId]: correct } }))
@@ -151,11 +151,7 @@ function ReviewStep({
   update: UpdateDevEnglish;
   onDone: () => void;
 }) {
-  const [cardIds] = useState(() =>
-    dueCardIds(progress)
-      .filter((id) => getDevItem(splitCardId(id).itemId))
-      .slice(0, REVIEW_BATCH)
-  );
+  const [cardIds] = useState(() => findDue(progress).slice(0, REVIEW_BATCH));
 
   if (cardIds.length === 0) {
     return (
@@ -169,7 +165,7 @@ function ReviewStep({
   }
   return (
     <div className="space-y-5">
-      <StepTitle title="Ôn lại" note="Nghe ra và gõ được những cụm đã học các buổi trước." />
+      <StepTitle title="Ôn lại" note="Gõ lại những cụm đã học các buổi trước, rồi nghe cả câu." />
       <ReviewCards
         cardIds={cardIds}
         onGrade={(id, correct) => update((current) => reviewCard(current, id, correct))}

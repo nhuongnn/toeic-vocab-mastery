@@ -49,7 +49,10 @@ export function WrapStep({ session, record, nextSession, onRetyped, onFinish, on
   }
 
   const rows: [string, string][] = [];
-  if (listening.total) rows.push(['Điền từ khi nghe', `đúng ${listening.correct}/${listening.total} chỗ`]);
+  if (listening.total) {
+    const helped = listening.helpedLines ? `, ${listening.helpedLines} câu cần nghe chậm hoặc gợi ý` : '';
+    rows.push(['Điền từ khi nghe', `đúng ${listening.correct}/${listening.total} chỗ${helped}`]);
+  }
   const drills = Object.values(record.drills);
   if (drills.length) rows.push(['Ngữ pháp', `đúng ${drills.filter(Boolean).length}/${drills.length} câu`]);
   if (stats.turns) {
@@ -89,7 +92,7 @@ export function WrapStep({ session, record, nextSession, onRetyped, onFinish, on
         )}
         {stats.errorTypes.length > 0 && (
           <p className="text-sm leading-relaxed text-slate-300">
-            Lỗi gặp nhiều nhất: {ERROR_TYPE_LABELS[stats.errorTypes[0].type].toLowerCase()} ({stats.errorTypes[0].count} lần).
+            Lỗi gặp nhiều nhất: {ERROR_TYPE_LABELS[stats.errorTypes[0].type].toLowerCase()} (trong {stats.errorTypes[0].count} tin).
           </p>
         )}
         {done ? (

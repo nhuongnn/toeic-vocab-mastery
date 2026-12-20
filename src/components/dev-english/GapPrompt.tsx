@@ -82,6 +82,7 @@ export function GapPrompt({ item, onAnswer, onNext, nextLabel }: Props) {
               </p>
             )}
             <p className="mt-1 text-slate-400">{item.useWhenVi}</p>
+            {item.soundsLikeVi && <p className="mt-1 text-slate-400">{item.soundsLikeVi}</p>}
           </Verdict>
           <div className="flex flex-wrap gap-3">
             <SecondaryButton onClick={() => speak(full, 'en-US', 1)}>

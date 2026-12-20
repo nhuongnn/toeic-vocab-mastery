@@ -10,21 +10,22 @@ import {
   splitGaps,
   toTokens,
 } from '../dev-english/text.ts';
-import { correctByRule, mergeCorrections } from '../dev-english/corrections.ts';
+import { correctByRule, countErrors, mergeCorrections } from '../dev-english/corrections.ts';
 import { explainMistakes, findMistakeTopics, getErrorType, groupMistakes } from '../dev-english/mistakes.ts';
 import {
   cardId,
   createEmptyProgress,
   dueCardIds,
+  getCardItemId,
   getChatStats,
   getItemStatus,
   getListeningScore,
   getNextSession,
   getOpenSteps,
-  introduceItems,
+  introduceItem,
+  parseBackup,
   parseProgress,
   reviewCard,
-  splitCardId,
   updateSession,
 } from '../dev-english/progress.ts';
 import { getScriptedReply, toAiHistory } from '../dev-english/chat-prompt.ts';
@@ -114,8 +115,8 @@ describe('Dev English: gaps in the listening', () => {
 
   it('explains the sound and hints without giving the word away', () => {
     const [the, , of] = checkGap('the rest of', 'rest').words;
-    assert.match(getSoundTip(the), /đờ/);
-    assert.match(getSoundTip(of), /ờ/);
+    assert.match(getSoundTip(the), /\/ðə\//);
+    assert.match(getSoundTip(of), /\/əv\//);
     assert.match(getSoundTip(checkGap('fixed', 'fix').words[0]), /-ed/);
     assert.match(getSoundTip(checkGap("it's", 'it').words[0]), /'s/);
     assert.strictEqual(getSoundTip(checkGap('file', 'found').words[0]), null);
@@ -131,8 +132,10 @@ describe('Dev English: gaps in the listening', () => {
   it('counts saved answers again with the same rules', () => {
     const lines = [{ text: 'Hi.' }, { text: 'I am [[not familiar]] with it.' }, { text: 'Is [[the rest of]] it ready?' }];
     const gaps = { 1: { typed: ['not familier'], correct: 0, total: 1, slow: true }, 2: { typed: ['rest'], correct: 0, total: 1, slow: true } };
-    assert.deepStrictEqual(scoreLines(lines, gaps), { correct: 1, total: 2, slowLines: 1 });
-    assert.deepStrictEqual(scoreLines(lines, undefined), { correct: 0, total: 0, slowLines: 0 });
+    assert.deepStrictEqual(scoreLines(lines, gaps), { correct: 1, total: 2, helpedLines: 1 });
+    assert.deepStrictEqual(scoreLines(lines, undefined), { correct: 0, total: 0, helpedLines: 0 });
+    const hinted = { 1: { typed: ['not familiar'], correct: 1, total: 1, slow: false, hinted: true }, 2: { typed: ['the rest of'], correct: 1, total: 1 } };
+    assert.deepStrictEqual(scoreLines(lines, hinted), { correct: 2, total: 2, helpedLines: 1 });
   });
 });
 
@@ -282,6 +285,22 @@ describe('Dev English: corrections', () => {
     for (const same of [null, 42, '', 'I fixed the bug in the login page.', 'x '.repeat(200)]) assert.strictEqual(merge(same).natural, undefined);
   });
 
+  it('counts every repaired place, not every message', () => {
+    for (const [wrong, fixed, count] of [
+      ['It seem we used a thrid party library that not work in firefox', "It seems we used a third-party library that doesn't work in Firefox", 3],
+      ['while I was looking at bug, I realized the network misconfigured', 'while I was looking at the bug, I realized the network was misconfigured', 2],
+      ['I still working on that', "I'm still working on that", 1],
+      ['how to fix this error?', 'how do I fix this error?', 1],
+      ['its broken, i deploy new one', "it's broken, I deployed a new one", 1],
+      ['idk, the build fail', "I don't know, the build failed", 1],
+      ['the the build is red', 'the build is red', 1],
+      ['I tried it again again', 'I tried it again', 1],
+      ['same words', 'Same words.', 1],
+    ]) {
+      assert.strictEqual(countErrors(wrong, fixed), count, wrong);
+    }
+  });
+
   it('falls back to a safe type when the AI invents one', () => {
     const merged = mergeCorrections('i did 80 percentage', { fixed: 'i did 80 percent', why: 'Vì…', errorType: 'grammar' });
     assert.strictEqual(merged.errorType, 'other');
@@ -296,40 +315,80 @@ describe('Dev English: progress', () => {
   const day = 24 * 60 * 60 * 1000;
 
   it('schedules new items for tomorrow and never resets known ones', () => {
-    const first = introduceItems(createEmptyProgress(), ['dev:end-up'], now);
-    assert.deepStrictEqual(Object.keys(first.cards), ['dev:end-up#listen', 'dev:end-up#type']);
+    const first = introduceItem(createEmptyProgress(), 'dev:end-up', true, now);
+    assert.deepStrictEqual(Object.keys(first.cards), ['dev:end-up#type']);
     assert.deepStrictEqual(dueCardIds(first, now), []);
-    assert.strictEqual(dueCardIds(first, new Date(now.getTime() + day)).length, 2);
-    const again = introduceItems(first, ['dev:end-up'], new Date(now.getTime() + 3 * day));
+    assert.strictEqual(dueCardIds(first, new Date(now.getTime() + day)).length, 1);
+    const again = introduceItem(first, 'dev:end-up', false, new Date(now.getTime() + 3 * day));
     assert.deepStrictEqual(again.cards, first.cards);
   });
 
   it('brings a missed card back tomorrow and rests a remembered one for 6 days', () => {
-    const id = cardId('dev:end-up', 'type');
-    let progress = reviewCard(introduceItems(createEmptyProgress(), ['dev:end-up'], now), id, true);
+    const id = cardId('dev:end-up');
+    let progress = reviewCard(introduceItem(createEmptyProgress(), 'dev:end-up', true, now), id, true);
     assert.strictEqual(progress.cards[id].interval, 6);
     progress = reviewCard(progress, id, false);
     assert.strictEqual(progress.cards[id].interval, 1);
-    assert.deepStrictEqual(splitCardId(id), { itemId: 'dev:end-up', skill: 'type' });
+    assert.strictEqual(getCardItemId(id), 'dev:end-up');
   });
 
-  it('calls a phrase known only after both cards outlast the 6-day rest', () => {
-    const [listen, type] = ['listen', 'type'].map((skill) => cardId('dev:end-up', skill));
+  it('asks for a phrase missed while learning two days in a row, without calling it forgotten', () => {
+    const id = cardId('dev:end-up');
+    let progress = introduceItem(createEmptyProgress(), 'dev:end-up', false, now);
+    assert.strictEqual(dueCardIds(progress, new Date(now.getTime() + day)).length, 1);
+    assert.strictEqual(progress.cards[id].easinessFactor, 2.5);
+    progress = reviewCard(progress, id, true);
+    assert.strictEqual(progress.cards[id].interval, 1);
+    progress = reviewCard(progress, id, true);
+    assert.strictEqual(progress.cards[id].interval, 6);
+  });
+
+  it('lets a forgotten card become easy again', () => {
+    const id = cardId('dev:end-up');
+    let progress = introduceItem(createEmptyProgress(), 'dev:end-up', true, now);
+    const ease = () => progress.cards[id].easinessFactor;
+    for (let i = 0; i < 5; i += 1) progress = reviewCard(progress, id, true);
+    assert.strictEqual(ease(), 2.5);
+    progress = reviewCard(progress, id, false);
+    const low = ease();
+    assert.ok(low < 2.5);
+    progress = reviewCard(progress, id, true);
+    assert.ok(ease() > low);
+    for (let i = 0; i < 10; i += 1) progress = reviewCard(progress, id, true);
+    assert.ok(ease() >= 2.5 && ease() < 2.6, String(ease()));
+  });
+
+  it('keeps one card per phrase from progress saved with two', () => {
+    const card = (repetitions) => ({ repetitions, interval: 6, easinessFactor: 1.96, nextReview: now.toISOString(), history: [] });
+    const saved = { version: 1, cards: { 'dev:end-up#listen': card(2), 'dev:end-up#type': card(1) }, sessions: {} };
+    const { cards } = parseProgress(JSON.stringify(saved));
+    assert.deepStrictEqual(Object.keys(cards), ['dev:end-up#type']);
+    assert.strictEqual(cards['dev:end-up#type'].repetitions, 1);
+  });
+
+  it('reads a backup and refuses a file without progress', () => {
+    const progress = introduceItem(createEmptyProgress(), 'dev:end-up', true, now);
+    assert.deepStrictEqual(parseBackup(JSON.stringify(progress)), progress);
+    for (const raw of ['', '{oops', '[]', '{"version":1}', '{"name":"toeic"}', JSON.stringify(createEmptyProgress())]) {
+      assert.strictEqual(parseBackup(raw), null, raw);
+    }
+  });
+
+  it('calls a phrase known only after it outlasts the 6-day rest', () => {
+    const type = cardId('dev:end-up');
     let progress = createEmptyProgress();
     const status = () => getItemStatus(progress, 'dev:end-up');
     const recall = (id, correct = true) => { progress = reviewCard(progress, id, correct); };
     assert.strictEqual(status(), 'new');
-    progress = introduceItems(progress, ['dev:end-up'], now);
+    progress = introduceItem(progress, 'dev:end-up', true, now);
     assert.strictEqual(status(), 'learning');
-    recall(listen);
     recall(type);
-    recall(listen);
     assert.strictEqual(status(), 'learning');
     recall(type);
     assert.strictEqual(status(), 'known');
     recall(type, false);
     assert.strictEqual(status(), 'learning');
-    // A card forgotten once grows more slowly, but the same three recalls still count.
+    // A card forgotten once needs the same three recalls again.
     for (let i = 0; i < 3; i += 1) recall(type);
     assert.strictEqual(status(), 'known');
   });
@@ -363,7 +422,7 @@ describe('Dev English: progress', () => {
     const record = progress.sessions[session.id];
     assert.deepStrictEqual(record.listening, {});
     assert.deepStrictEqual(progress.mistakeDrills, {});
-    assert.deepStrictEqual(getListeningScore(session, record), { correct: 0, total: 0 });
+    assert.deepStrictEqual(getListeningScore(session, record), { correct: 0, total: 0, helpedLines: 0 });
     assert.deepStrictEqual(getOpenSteps(session, record), ['listen']);
     const heard = updateSession(progress, session.id, () => ({
       listening: { dialogue: { gist: 1, gistSlow: true, relisten: 'half', gaps: { 1: { typed: ['was working on'], correct: 1, total: 1, slow: true }, 3: { typed: ['not familier'], correct: 0, total: 1 }, 5: { typed: ['most of'], correct: 0, total: 1 } } } },
@@ -371,7 +430,7 @@ describe('Dev English: progress', () => {
     assert.deepStrictEqual(parseProgress(JSON.stringify(heard)), heard);
     assert.deepStrictEqual(getOpenSteps(session, heard.sessions[session.id]), []);
     // "familier" was marked wrong when it was saved, but it was heard.
-    assert.deepStrictEqual(getListeningScore(session, heard.sessions[session.id]), { correct: 2, total: 3 });
+    assert.deepStrictEqual(getListeningScore(session, heard.sessions[session.id]), { correct: 2, total: 3, helpedLines: 1 });
   });
 
   it('asks for six phrases a session, not the whole list', () => {
@@ -386,7 +445,7 @@ describe('Dev English: progress', () => {
   });
 
   it('summarises a chat from what was really typed', () => {
-    const correction = { fixed: 'I deployed yesterday', whyVi: '', errorType: 'tense' };
+    const correction = { fixed: 'turns out I deployed yesterday', whyVi: '', errorType: 'tense' };
     const chat = [
       { id: '1', from: 'partner', text: 'What happened?', revealed: true },
       { id: '2', from: 'me', text: 'turns out i deploy yesterday', correction, replySeconds: 10 },
@@ -402,7 +461,7 @@ describe('Dev English: progress', () => {
   });
 
   it('has no listening score before any line is checked', () => {
-    assert.deepStrictEqual(getListeningScore(devSessions[0], undefined), { correct: 0, total: 0 });
+    assert.deepStrictEqual(getListeningScore(devSessions[0], undefined), { correct: 0, total: 0, helpedLines: 0 });
   });
 
   it('continues with the first unfinished session', () => {
@@ -465,7 +524,7 @@ describe('Dev English: content', () => {
     assert.ok(unique(devSessions.flatMap((session) => session.itemIds)));
     const lessons = [...devSessions.map((session) => session.grammar), ...mistakeTopics];
     assert.ok(unique(lessons.flatMap((lesson) => lesson.drills.map((drill) => drill.id))));
-    // The listening card asks for the meaning, so two items must never share one.
+    // Flip cards ask with the meaning, so two items must never share one.
     assert.ok(unique(devItems.map((item) => item.meaningVi)));
   });
 

@@ -257,9 +257,9 @@ const week3Items: DevItem[] = [
     match: "\\bstill (working|looking|waiting) (on|into|for)\\b",
   },
   {
-    id: 'dev:should-be-done-by', text: 'it should be done by…', meaningVi: 'dự kiến xong trước…',
-    useWhenVi: 'Hứa hạn một cách an toàn. "By Friday" là muộn nhất thứ Sáu.',
-    example: "[[It should be done by]] Friday.", exampleVi: 'Dự kiến xong trước thứ Sáu.',
+    id: 'dev:should-be-done-by', text: 'it should be done by…', meaningVi: 'dự kiến muộn nhất … là xong',
+    useWhenVi: 'Hứa hạn một cách an toàn. "By Friday" tính cả thứ Sáu.',
+    example: "[[It should be done by]] Friday.", exampleVi: 'Dự kiến muộn nhất thứ Sáu là xong.',
     match: "\\bshould be (done|ready|finished|up|live) (by|in|today|tomorrow|soon)\\b", alsoAccept: ['should be done by'],
   },
 ];

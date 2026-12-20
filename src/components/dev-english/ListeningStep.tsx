@@ -33,6 +33,12 @@ const REASONS: { id: MissReason; label: string }[] = [
 
 const RATES = [0.8, 0.9, 1];
 
+/** A second chance after a miss, never the starting point: real colleagues talk faster than these voices do at 1x. */
+const SLOW_RATE = 0.8;
+
+/** Time to take a line in. Longer pauses help beginners more than slower speech does. */
+const THINKING_PAUSE_MS = 1000;
+
 const RATINGS = [
   { id: 'most', label: 'Gần hết' },
   { id: 'half', label: 'Khoảng một nửa' },
@@ -99,7 +105,7 @@ function DialogueListening({ session, result, onSave, onDone, onTryPodcast }: So
   return (
     <Exercise
       title={dialogue.titleVi}
-      note={`Hội thoại ngắn giữa ${speakers[0].name} và ${speakers[1].name}, giọng đọc rõ, bắt đầu ở tốc độ chậm.`}
+      note={`Hội thoại ngắn giữa ${speakers[0].name} và ${speakers[1].name}, giọng đọc rõ. Nghe ở 1x trước, hụt chỗ nào mới nghe chậm lại.`}
       lines={dialogue.lines.map(({ speaker, ...line }) => ({ ...line, speaker: speakers[speaker].name }))}
       gist={dialogue.gist}
       player={player}
@@ -214,7 +220,7 @@ function Exercise({ title, note, lines, gist, player, result, onSave, error, tra
     if (firstOpen === -1) return 'transcript';
     return result.gist === undefined ? 'first' : 'gaps';
   });
-  const [rate, setRate] = useState(RATES[0]);
+  const [rate, setRate] = useState(1);
   const busy = player.status === 'loading' || player.status === 'playing';
 
   const goTo = (target: Stage) => {
@@ -252,7 +258,7 @@ function Exercise({ title, note, lines, gist, player, result, onSave, error, tra
       {player.status === 'loading' ? 'Đang tải' : busy ? 'Dừng' : label}
     </PrimaryButton>
   );
-  const playAll = playButton('Nghe cả đoạn', () => player.playAll(rate));
+  const playAll = playButton('Nghe cả đoạn', () => player.playAll({ rate, pauseMs: THINKING_PAUSE_MS }));
 
   return (
     <div className="space-y-5">
@@ -282,7 +288,8 @@ function Exercise({ title, note, lines, gist, player, result, onSave, error, tra
               {rateChoices}
             </div>
           }
-          onAnswer={(answer) => onSave(() => ({ gist: answer }))}
+          onPlaySlow={() => player.playAll({ rate: SLOW_RATE, pauseMs: THINKING_PAUSE_MS })}
+          onAnswer={(answer, retried) => onSave(() => ({ gist: answer, gistSlow: retried || rate < 1 }))}
           onNext={() => goTo('gaps')}
         />
       )}
@@ -293,7 +300,9 @@ function Exercise({ title, note, lines, gist, player, result, onSave, error, tra
           targets={targets}
           initial={Math.max(0, firstOpen)}
           saved={result.gaps}
+          rate={rate}
           rateChoices={rateChoices}
+          onPlaySlow={(index) => player.playLine(index, { rate: SLOW_RATE })}
           playLine={(index) => playButton('Nghe câu này', () => player.playLine(index, { rate }))}
           onSave={(index, answer) =>
             onSave((current) => ({ gaps: { ...current.gaps, [index]: { ...current.gaps[index], ...answer } } }))
@@ -312,22 +321,16 @@ function Exercise({ title, note, lines, gist, player, result, onSave, error, tra
           controls={playAll}
           rateChoices={rateChoices}
           notes={transcriptNotes}
-          onNext={() => {
-            setRate(1);
-            goTo('again');
-          }}
+          onNext={() => goTo('again')}
         />
       )}
 
       {stage === 'again' && (
         <Panel className="space-y-5">
           <p className="text-sm leading-relaxed text-slate-300">
-            Nghe lại cả đoạn, không nhìn chữ. Lần này bạn hiểu được bao nhiêu?
+            Nghe lại cả đoạn ở tốc độ thường, không nhìn chữ. Lần này bạn hiểu được bao nhiêu?
           </p>
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-            {playAll}
-            {rateChoices}
-          </div>
+          {playButton('Nghe cả đoạn', () => player.playAll())}
           <div className="flex flex-wrap gap-2">
             {RATINGS.map(({ id, label }) => (
               <Choice key={id} selected={result.relisten === id} onClick={() => onSave(() => ({ relisten: id }))}>
@@ -337,7 +340,7 @@ function Exercise({ title, note, lines, gist, player, result, onSave, error, tra
           </div>
           {result.relisten && result.relisten !== 'most' && (
             <p className="text-sm leading-relaxed text-slate-400">
-              Không sao. Nghe lại ở 0.8x, hoặc mở lại chữ và lặp từng câu. Ngày mai nghe lại đoạn này sẽ thấy dễ hơn.
+              Không sao. Mở lại chữ và lặp từng câu còn khó, chậm trước rồi 1x. Ngày mai nghe lại đoạn này sẽ thấy dễ hơn.
             </p>
           )}
           <div className="flex flex-wrap gap-3">
@@ -356,15 +359,24 @@ function Gist({
   gist,
   answer,
   controls,
+  onPlaySlow,
   onAnswer,
   onNext,
 }: {
   gist: GistQuestion;
   answer: number | undefined;
   controls: React.ReactNode;
-  onAnswer: (answer: number) => void;
+  onPlaySlow: () => void;
+  onAnswer: (answer: number, retried: boolean) => void;
   onNext: () => void;
 }) {
+  /** The first wrong choice, or -1 for "could not tell". */
+  const [missed, setMissed] = useState<number | null>(null);
+  const choose = (choice: number) => {
+    if (choice === gist.answer || missed !== null) onAnswer(choice, missed !== null);
+    else setMissed(choice);
+  };
+
   return (
     <Panel className="space-y-5">
       <p className="text-sm leading-relaxed text-slate-300">
@@ -376,13 +388,18 @@ function Gist({
         {answer === undefined ? (
           <div className="flex flex-col items-stretch gap-2">
             {gist.options.map((option, index) => (
-              <Choice key={option} selected={false} onClick={() => onAnswer(index)}>
+              <Choice key={option} selected={false} disabled={missed === index} onClick={() => choose(index)}>
                 {option}
               </Choice>
             ))}
-            <Choice selected={false} onClick={() => onAnswer(-1)}>
-              Chưa nghe ra
+            <Choice selected={false} onClick={() => choose(-1)}>
+              {missed === null ? 'Chưa nghe ra' : 'Xem đáp án'}
             </Choice>
+            {missed !== null && (
+              <SlowHint onPlaySlow={onPlaySlow}>
+                {missed === -1 ? 'Không sao.' : 'Chưa đúng.'} Nghe chậm lại rồi chọn lần nữa.
+              </SlowHint>
+            )}
           </div>
         ) : (
           <Verdict ok={answer === gist.answer}>
@@ -396,12 +413,25 @@ function Gist({
   );
 }
 
+function SlowHint({ onPlaySlow, children }: { onPlaySlow: () => void; children: React.ReactNode }) {
+  return (
+    <div role="status" className="flex flex-wrap items-center gap-3 pt-2">
+      <p className="text-sm text-slate-300">{children}</p>
+      <SecondaryButton onClick={onPlaySlow}>
+        <Play className="h-4 w-4" /> Nghe ở {SLOW_RATE}x
+      </SecondaryButton>
+    </div>
+  );
+}
+
 function Gaps({
   lines,
   targets,
   initial,
   saved,
+  rate,
   rateChoices,
+  onPlaySlow,
   playLine,
   onSave,
   onMove,
@@ -411,7 +441,9 @@ function Gaps({
   targets: number[];
   initial: number;
   saved: ListeningResult['gaps'];
+  rate: number;
   rateChoices: React.ReactNode;
+  onPlaySlow: (index: number) => void;
   playLine: (index: number) => React.ReactNode;
   onSave: (index: number, answer: Partial<GapAnswer>) => void;
   onMove: () => void;
@@ -433,6 +465,8 @@ function Gaps({
         key={index}
         line={lines[index]}
         answer={saved[index]}
+        slowed={rate < 1}
+        onPlaySlow={() => onPlaySlow(index)}
         onSave={(answer) => onSave(index, answer)}
         nextLabel={isLast ? 'Xem cả đoạn' : 'Câu tiếp'}
         onNext={() => {
@@ -448,12 +482,17 @@ function Gaps({
 function GapLine({
   line,
   answer,
+  slowed,
+  onPlaySlow,
   onSave,
   nextLabel,
   onNext,
 }: {
   line: Line;
   answer: GapAnswer | undefined;
+  /** The learner has already chosen a slower speed. */
+  slowed: boolean;
+  onPlaySlow: () => void;
   onSave: (answer: Partial<GapAnswer>) => void;
   nextLabel: string;
   onNext: () => void;
@@ -464,10 +503,17 @@ function GapLine({
   const results = answer ? gaps.map((gap, at) => sameWords(gap, answer.typed[at] ?? '')) : null;
   const allRight = results?.every(Boolean) ?? false;
 
-  const submit = () => {
-    const correct = gaps.filter((gap, at) => sameWords(gap, values[at])).length;
-    onSave({ typed: values.map((value) => value.trim()), correct, total: gaps.length });
-  };
+  /** Set only when the first try missed something. */
+  const [firstTry, setFirstTry] = useState<{ correct: number; values: string[] } | null>(null);
+
+  const correct = gaps.filter((gap, at) => sameWords(gap, values[at])).length;
+  const save = () =>
+    onSave({
+      typed: values.map((value) => value.trim()),
+      correct,
+      total: gaps.length,
+      slow: slowed || firstTry !== null,
+    });
 
   return (
     <div className="space-y-4">
@@ -475,7 +521,8 @@ function GapLine({
         className="space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
-          submit();
+          if (correct === gaps.length || firstTry !== null) save();
+          else setFirstTry({ correct, values });
         }}
       >
         {line.speaker && <p className="text-sm font-semibold text-slate-300">{line.speaker}</p>}
@@ -489,14 +536,19 @@ function GapLine({
         />
         {!answer && (
           <div className="flex flex-wrap gap-3">
-            <PrimaryButton type="submit" disabled={values.some((value) => !value.trim())}>
+            <PrimaryButton type="submit" disabled={values.some((value) => !value.trim()) || firstTry?.values === values}>
               Kiểm tra
             </PrimaryButton>
             <SecondaryButton disabled={hinted} onClick={() => setHinted(true)}>
               Gợi ý chữ đầu
             </SecondaryButton>
-            <SecondaryButton onClick={submit}>Xem đáp án</SecondaryButton>
+            <SecondaryButton onClick={save}>Xem đáp án</SecondaryButton>
           </div>
+        )}
+        {!answer && firstTry !== null && (
+          <SlowHint onPlaySlow={onPlaySlow}>
+            {gaps.length > 1 ? `Đúng ${firstTry.correct}/${gaps.length} chỗ.` : 'Chưa đúng.'} Nghe chậm lại rồi sửa.
+          </SlowHint>
         )}
       </form>
 
@@ -551,12 +603,13 @@ function Transcript({
   const answers = Object.values(result.gaps);
   const correct = answers.reduce((sum, answer) => sum + answer.correct, 0);
   const total = answers.reduce((sum, answer) => sum + answer.total, 0);
+  const slow = answers.filter((answer) => answer.slow && answer.correct === answer.total).length;
   const reduced = answers.filter((answer) => answer.reason === 'reduced-sound').length;
 
   return (
     <Panel className="space-y-5">
       <p className="text-sm leading-relaxed text-slate-300">
-        {total > 0 && `Bạn điền đúng ${correct}/${total} chỗ. `}
+        {total > 0 && `Bạn điền đúng ${correct}/${total} chỗ${slow > 0 ? `, có ${slow} câu phải nghe chậm mới ra` : ''}. `}
         Bấm vào từng câu để nghe lại, nhất là chỗ gạch chân. Bôi đen một từ để tra nghĩa.
       </p>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">

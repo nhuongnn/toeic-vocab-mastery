@@ -30,7 +30,7 @@ export function Choice({ selected, className = '', ...props }: ButtonProps & { s
     <button
       type="button"
       aria-pressed={selected}
-      className={`min-h-10 rounded-lg border px-3 py-2 text-left text-sm font-medium transition-colors ${FOCUS} ${
+      className={`min-h-10 rounded-lg border px-3 py-2 text-left text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS} ${
         selected
           ? 'border-indigo-500 bg-indigo-600 text-white'
           : 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'

@@ -304,7 +304,7 @@ describe('Dev English: progress', () => {
     assert.deepStrictEqual(getListeningScore(record), { correct: 0, total: 0 });
     assert.deepStrictEqual(getOpenSteps(session, record), ['listen']);
     const heard = updateSession(progress, session.id, () => ({
-      listening: { dialogue: { gist: 1, relisten: 'half', gaps: { 1: { typed: ['a', 'b'], correct: 1, total: 2 } } } },
+      listening: { dialogue: { gist: 1, gistSlow: true, relisten: 'half', gaps: { 1: { typed: ['a', 'b'], correct: 1, total: 2, slow: true } } } },
     }), now);
     assert.deepStrictEqual(parseProgress(JSON.stringify(heard)), heard);
     assert.deepStrictEqual(getOpenSteps(session, heard.sessions[session.id]), []);

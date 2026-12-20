@@ -174,12 +174,16 @@ export interface GapAnswer {
   typed: string[];
   correct: number;
   total: number;
+  /** Answered only after hearing the line slowed down. */
+  slow?: boolean;
   reason?: MissReason;
 }
 
 export interface ListeningResult {
   /** Index of the chosen option, or -1 for "could not tell". */
   gist?: number;
+  /** Answered only after hearing it slowed down. */
+  gistSlow?: boolean;
   /** Keyed by line index. */
   gaps: Record<string, GapAnswer>;
   relisten?: 'most' | 'half' | 'little';

@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DialogueSpeaker, ListeningDialogue } from '@/types/dev-english';
 import type { ClipPlayerStatus, LinePlayer, PlayOptions } from './useClipPlayer';
 
-const PAUSE_BETWEEN_LINES_MS = 400;
+/** About the gap people leave when they take turns. */
+const NATURAL_PAUSE_MS = 400;
 
 /** Sound of each line, kept for the visit so replaying a line never waits for the network. */
 const loaded = new Map<string, Promise<string>>();
@@ -68,7 +69,7 @@ export function useDialoguePlayer({ lines, speakers }: Pick<ListeningDialogue, '
   }, []);
 
   const play = useCallback(
-    async (indexes: number[], { rate = 1, loop = false }: PlayOptions) => {
+    async (indexes: number[], { rate = 1, loop = false, pauseMs = NATURAL_PAUSE_MS }: PlayOptions) => {
       stop();
       const turn = Symbol('play');
       turnRef.current = turn;
@@ -87,7 +88,7 @@ export function useDialoguePlayer({ lines, speakers }: Pick<ListeningDialogue, '
             setActiveLine(index);
             await (src === null ? readInBrowser(text, accent, rate) : playToEnd(audio, src, rate));
             if (turnRef.current !== turn) return;
-            await new Promise((resolve) => setTimeout(resolve, PAUSE_BETWEEN_LINES_MS));
+            await new Promise((resolve) => setTimeout(resolve, pauseMs));
             if (turnRef.current !== turn) return;
           }
         } while (loop);
@@ -114,7 +115,7 @@ export function useDialoguePlayer({ lines, speakers }: Pick<ListeningDialogue, '
     status,
     activeLine,
     stop,
-    playAll: (rate) => void play(lines.map((_, index) => index), { rate }),
+    playAll: (options = {}) => void play(lines.map((_, index) => index), options),
     playLine: (index, options = {}) => void play([index], options),
   };
 }

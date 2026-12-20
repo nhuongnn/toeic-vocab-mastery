@@ -113,12 +113,14 @@ Bảng này đã chỉnh sau tuần học thử (xem giai đoạn 1b). Bản đ�
 
 ### Nghe: từ dễ tới khó
 
-Bậc 1 là hội thoại 8–9 câu, mỗi câu tối đa 12 từ, giọng máy rõ, bắt đầu ở 0.8x. Bậc 2 là podcast thật cùng chủ đề, chỉ mời khi người học tự thấy hiểu gần hết bậc 1. Cả hai đi qua 4 bước:
+Bậc 1 là hội thoại 8–9 câu, mỗi câu tối đa 12 từ, giọng máy rõ, nghe ở 1x và nghỉ 1 giây giữa các câu. Bậc 2 là podcast thật cùng chủ đề, chỉ mời khi người học tự thấy hiểu gần hết bậc 1. Cả hai đi qua 4 bước:
 
-1. Nghe không có chữ, chọn một trong ba câu tóm tắt.
-2. Điền vài từ còn thiếu vào 4–6 câu. Chỗ trống hay rơi vào từ nhỏ như `was`, `the`, `is`. Hụt thì đánh dấu **vì sao**: từ lạ, âm bị nuốt, hay nói quá nhanh.
+1. Nghe không có chữ, chọn một trong ba câu tóm tắt. Chọn sai thì nghe lại ở 0.8x và chọn lần nữa.
+2. Điền vài từ còn thiếu vào 4–6 câu. Chỗ trống hay rơi vào từ nhỏ như `was`, `the`, `is`. Sai lần đầu thì nghe chậm câu đó rồi sửa. Vẫn hụt thì đánh dấu **vì sao**: từ lạ, âm bị nuốt, hay nói quá nhanh.
 3. Xem chữ, lặp từng câu hụt.
-4. Nghe lại không có chữ ở 1.0x và tự chấm.
+4. Nghe lại không có chữ ở 1x, nhịp nghỉ như thật, và tự chấm.
+
+**Vì sao không bắt đầu ở 0.8x.** Giọng máy ở 1x chỉ 123–162 từ/phút, đã chậm hơn podcast dev (trung vị 174). Ở 0.8x chỉ còn 99–129. Theo phần tóm tắt của hai nghiên cứu ([Nhật Bản, 2016](https://www.jstage.jst.go.jp/article/arele/27/0/27_97/_article/-char/en), [ISCA, 2019](https://www.isca-archive.org/interspeech_2019/novak19_interspeech.html)), khoảng nghỉ dài giúp người học trình độ thấp hiểu tốt hơn, còn giảm tốc độ thì chưa chắc. App lưu lại câu nào phải nghe chậm mới ra, để biết khi nào nên lên podcast.
 
 Bước 3 quyết định bài sau. Hụt vì từ lạ thì từ đó vào bộ ôn. Hụt vì nuốt âm thì app mở bài tương ứng trong phần Pronunciation đã có.
 

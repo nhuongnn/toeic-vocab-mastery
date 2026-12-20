@@ -7,6 +7,8 @@ export type ClipPlayerStatus = 'idle' | 'loading' | 'playing' | 'error';
 export interface PlayOptions {
   rate?: number;
   loop?: boolean;
+  /** Silence between lines of a conversation. Podcast clips keep the speaker's own rhythm and ignore it. */
+  pauseMs?: number;
 }
 
 /** What the listening exercises need, whether the sound is a podcast or a conversation read aloud. */
@@ -14,7 +16,7 @@ export interface LinePlayer {
   status: ClipPlayerStatus;
   /** Line being heard now. */
   activeLine: number | null;
-  playAll: (rate: number) => void;
+  playAll: (options?: PlayOptions) => void;
   playLine: (index: number, options?: PlayOptions) => void;
   stop: () => void;
 }
@@ -109,7 +111,7 @@ export function useClipPlayer(clip: ListeningClip): LinePlayer {
     status,
     activeLine: status === 'playing' ? lines.findLastIndex((line) => time >= line.start) : null,
     stop,
-    playAll: (rate) => void play(lines[0].start, lines[lines.length - 1].end, { rate }),
+    playAll: (options) => void play(lines[0].start, lines[lines.length - 1].end, options),
     playLine: (index, options) => void play(lines[index].start, lines[index].end, options),
   };
 }

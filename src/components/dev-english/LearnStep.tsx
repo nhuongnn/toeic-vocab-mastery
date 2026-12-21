@@ -6,10 +6,12 @@ import type { DevItem, DevSession, SessionRecord } from '@/types/dev-english';
 import { getDevItem } from '@/data/dev-english';
 import { useSpeech } from '@/hooks/useSpeech';
 import { MAX_DUE_FOR_NEW, NEW_ITEMS_PER_SESSION } from '@/lib/dev-english/progress';
+import { splitExample } from '@/lib/dev-english/text';
 import { DrillSet } from './DrillSet';
 import { GapPrompt } from './GapPrompt';
 import { PhraseCard } from './PhraseCard';
-import { Panel, PrimaryButton, SecondaryButton, StepTitle } from './ui';
+import { KeyHints, Panel, PrimaryButton, SecondaryButton, StepTitle } from './ui';
+import { useShortcuts } from './useShortcuts';
 
 const BATCH_SIZE = 3;
 
@@ -102,6 +104,16 @@ function Items({
   const batch = items.slice(batchStart, batchStart + BATCH_SIZE);
   const item = items[position];
 
+  // While typing, the keys belong to the prompt.
+  useShortcuts(
+    typing
+      ? {}
+      : {
+          ...Object.fromEntries(batch.map((entry, at) => [String(at + 1), () => speak(splitExample(entry.example).full, 'en-US', 1)])),
+          next: () => setTyping(true),
+        }
+  );
+
   if (!typing) {
     return (
       <div className="space-y-5">
@@ -115,6 +127,12 @@ function Items({
           ))}
         </ul>
         <PrimaryButton onClick={() => setTyping(true)}>Che lại và gõ</PrimaryButton>
+        <KeyHints
+          hints={[
+            [`1–${batch.length}`, 'nghe từng câu'],
+            ['Enter', 'che lại và gõ'],
+          ]}
+        />
       </div>
     );
   }

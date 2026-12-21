@@ -27,7 +27,8 @@ import { splitGaps } from '@/lib/dev-english/text';
 import { BlankSentence } from './BlankSentence';
 import { useClipPlayer, type LinePlayer } from './useClipPlayer';
 import { useDialoguePlayer } from './useDialoguePlayer';
-import { Choice, Panel, PrimaryButton, SecondaryButton, StepTitle, Verdict } from './ui';
+import { Choice, KeyHints, Panel, PrimaryButton, SecondaryButton, StepTitle, Verdict } from './ui';
+import { useShortcuts } from './useShortcuts';
 
 interface Props {
   session: DevSession;
@@ -103,6 +104,10 @@ interface SourceProps {
 
 function DialogueListening({ session, result, onSave, onDone, onTryPodcast }: SourceProps & { onTryPodcast: () => void }) {
   const { dialogue } = session;
+  const finish = () => {
+    player.stop();
+    onDone();
+  };
   const { speakers } = dialogue;
   const spoken = useMemo(
     () => ({
@@ -123,6 +128,7 @@ function DialogueListening({ session, result, onSave, onDone, onTryPodcast }: So
       result={result}
       onSave={onSave}
       error="Không tải được giọng đọc. Kiểm tra mạng rồi bấm nghe lại."
+      onFinish={result.relisten ? finish : undefined}
       next={
         <>
           {result.relisten === 'most' && session.clip && (
@@ -135,13 +141,7 @@ function DialogueListening({ session, result, onSave, onDone, onTryPodcast }: So
               Thử podcast thật (khó, không bắt buộc)
             </SecondaryButton>
           )}
-          <PrimaryButton
-            disabled={!result.relisten}
-            onClick={() => {
-              player.stop();
-              onDone();
-            }}
-          >
+          <PrimaryButton disabled={!result.relisten} onClick={finish}>
             Sang từ vựng
           </PrimaryButton>
         </>
@@ -208,6 +208,7 @@ function PodcastListening({
           </button>
         </p>
       }
+      onFinish={leave(onDone)}
       next={<PrimaryButton onClick={leave(onDone)}>Sang từ vựng</PrimaryButton>}
     />
   );
@@ -226,9 +227,11 @@ interface ExerciseProps {
   footer?: React.ReactNode;
   /** Buttons that leave the exercise, shown in the last stage. */
   next: React.ReactNode;
+  /** What Enter does in the last stage. Left out while the main button is disabled. */
+  onFinish?: () => void;
 }
 
-function Exercise({ title, note, lines, gist, player, result, onSave, error, transcriptNotes, footer, next }: ExerciseProps) {
+function Exercise({ title, note, lines, gist, player, result, onSave, error, transcriptNotes, footer, next, onFinish }: ExerciseProps) {
   const targets = lines.flatMap((line, index) => (splitGaps(line.text).gaps.length > 0 ? [index] : []));
   const firstOpen = targets.findIndex((index) => !result.gaps[index]);
   const [stage, setStage] = useState<Stage>(() => {
@@ -262,8 +265,12 @@ function Exercise({ title, note, lines, gist, player, result, onSave, error, tra
     </div>
   );
 
+  /** What the play button does, also bound to Space and Ctrl. */
+  const toggle = (onPlay: () => void) => (busy ? player.stop() : onPlay());
+  const playAllPaused = () => player.playAll({ rate, pauseMs: THINKING_PAUSE_MS });
+
   const playButton = (label: string, onPlay: () => void) => (
-    <PrimaryButton onClick={() => (busy ? player.stop() : onPlay())}>
+    <PrimaryButton onClick={() => toggle(onPlay)}>
       {player.status === 'loading' ? (
         <Loader2 className="h-4 w-4 animate-spin" />
       ) : busy ? (
@@ -274,7 +281,7 @@ function Exercise({ title, note, lines, gist, player, result, onSave, error, tra
       {player.status === 'loading' ? 'Đang tải' : busy ? 'Dừng' : label}
     </PrimaryButton>
   );
-  const playAll = playButton('Nghe cả đoạn', () => player.playAll({ rate, pauseMs: THINKING_PAUSE_MS }));
+  const playAll = playButton('Nghe cả đoạn', playAllPaused);
 
   return (
     <div className="space-y-5">
@@ -304,6 +311,7 @@ function Exercise({ title, note, lines, gist, player, result, onSave, error, tra
               {rateChoices}
             </div>
           }
+          onListen={() => toggle(playAllPaused)}
           onPlaySlow={() => player.playAll({ rate: SLOW_RATE, pauseMs: THINKING_PAUSE_MS })}
           onAnswer={(answer, retried) => onSave(() => ({ gist: answer, gistSlow: retried || rate < 1 }))}
           onNext={() => goTo('gaps')}
@@ -319,6 +327,7 @@ function Exercise({ title, note, lines, gist, player, result, onSave, error, tra
           rate={rate}
           rateChoices={rateChoices}
           onPlaySlow={(index) => player.playLine(index, { rate: SLOW_RATE })}
+          onListen={(index) => toggle(() => player.playLine(index, { rate }))}
           playLine={(index) => playButton('Nghe câu này', () => player.playLine(index, { rate }))}
           onSave={(index, answer) =>
             onSave((current) => ({ gaps: { ...current.gaps, [index]: { ...current.gaps[index], ...answer } } }))
@@ -336,34 +345,22 @@ function Exercise({ title, note, lines, gist, player, result, onSave, error, tra
           rate={rate}
           controls={playAll}
           rateChoices={rateChoices}
+          onListen={() => toggle(playAllPaused)}
           notes={transcriptNotes}
           onNext={() => goTo('again')}
         />
       )}
 
       {stage === 'again' && (
-        <Panel className="space-y-5">
-          <p className="text-sm leading-relaxed text-slate-300">
-            Nghe lại cả đoạn ở tốc độ thường, không nhìn chữ. Lần này bạn hiểu được bao nhiêu?
-          </p>
-          {playButton('Nghe cả đoạn', () => player.playAll())}
-          <div className="flex flex-wrap gap-2">
-            {RATINGS.map(({ id, label }) => (
-              <Choice key={id} selected={result.relisten === id} onClick={() => onSave(() => ({ relisten: id }))}>
-                {label}
-              </Choice>
-            ))}
-          </div>
-          {result.relisten && result.relisten !== 'most' && (
-            <p className="text-sm leading-relaxed text-slate-400">
-              Không sao. Mở lại chữ và lặp từng câu còn khó, chậm trước rồi 1x. Ngày mai nghe lại đoạn này sẽ thấy dễ hơn.
-            </p>
-          )}
-          <div className="flex flex-wrap gap-3">
-            <SecondaryButton onClick={() => goTo('transcript')}>Xem lại chữ</SecondaryButton>
-            {next}
-          </div>
-        </Panel>
+        <Again
+          relisten={result.relisten}
+          controls={playButton('Nghe cả đoạn', () => player.playAll())}
+          onListen={() => toggle(() => player.playAll())}
+          onRate={(relisten) => onSave(() => ({ relisten }))}
+          onBack={() => goTo('transcript')}
+          next={next}
+          onFinish={onFinish}
+        />
       )}
 
       {footer}
@@ -375,6 +372,7 @@ function Gist({
   gist,
   answer,
   controls,
+  onListen,
   onPlaySlow,
   onAnswer,
   onNext,
@@ -382,6 +380,7 @@ function Gist({
   gist: GistQuestion;
   answer: number | undefined;
   controls: React.ReactNode;
+  onListen: () => void;
   onPlaySlow: () => void;
   onAnswer: (answer: number, retried: boolean) => void;
   onNext: () => void;
@@ -392,6 +391,16 @@ function Gist({
     if (choice === gist.answer || missed !== null) onAnswer(choice, missed !== null);
     else setMissed(choice);
   };
+  const open = answer === undefined;
+  // The last number is "could not tell".
+  const unsure = String(gist.options.length + 1);
+
+  useShortcuts({
+    listen: onListen,
+    ...Object.fromEntries(gist.options.map((_, index) => [String(index + 1), open && missed !== index && (() => choose(index))])),
+    [unsure]: open && (() => choose(-1)),
+    next: !open && onNext,
+  });
 
   return (
     <Panel className="space-y-5">
@@ -404,11 +413,11 @@ function Gist({
         {answer === undefined ? (
           <div className="flex flex-col items-stretch gap-2">
             {gist.options.map((option, index) => (
-              <Choice key={option} selected={false} disabled={missed === index} onClick={() => choose(index)}>
+              <Choice key={option} selected={false} shortcut={String(index + 1)} disabled={missed === index} onClick={() => choose(index)}>
                 {option}
               </Choice>
             ))}
-            <Choice selected={false} onClick={() => choose(-1)}>
+            <Choice selected={false} shortcut={unsure} onClick={() => choose(-1)}>
               {missed === null ? 'Chưa nghe ra' : 'Xem đáp án'}
             </Choice>
             {missed !== null && (
@@ -425,6 +434,67 @@ function Gist({
         )}
       </div>
       {answer !== undefined && <PrimaryButton onClick={onNext}>Sang điền từ</PrimaryButton>}
+      <KeyHints
+        hints={[
+          ['Space / Ctrl', 'nghe hoặc dừng'],
+          ['Enter', 'sang điền từ'],
+        ]}
+      />
+    </Panel>
+  );
+}
+
+function Again({
+  relisten,
+  controls,
+  onListen,
+  onRate,
+  onBack,
+  next,
+  onFinish,
+}: {
+  relisten: ListeningResult['relisten'];
+  controls: React.ReactNode;
+  onListen: () => void;
+  onRate: (relisten: NonNullable<ListeningResult['relisten']>) => void;
+  onBack: () => void;
+  next: React.ReactNode;
+  onFinish?: () => void;
+}) {
+  useShortcuts({
+    listen: onListen,
+    ...Object.fromEntries(RATINGS.map(({ id }, index) => [String(index + 1), () => onRate(id)])),
+    next: onFinish,
+  });
+
+  return (
+    <Panel className="space-y-5">
+      <p className="text-sm leading-relaxed text-slate-300">
+        Nghe lại cả đoạn ở tốc độ thường, không nhìn chữ. Lần này bạn hiểu được bao nhiêu?
+      </p>
+      {controls}
+      <div className="flex flex-wrap gap-2">
+        {RATINGS.map(({ id, label }, index) => (
+          <Choice key={id} selected={relisten === id} shortcut={String(index + 1)} onClick={() => onRate(id)}>
+            {label}
+          </Choice>
+        ))}
+      </div>
+      {relisten && relisten !== 'most' && (
+        <p className="text-sm leading-relaxed text-slate-400">
+          Không sao. Mở lại chữ và lặp từng câu còn khó, chậm trước rồi 1x. Ngày mai nghe lại đoạn này sẽ thấy dễ hơn.
+        </p>
+      )}
+      <div className="flex flex-wrap gap-3">
+        <SecondaryButton onClick={onBack}>Xem lại chữ</SecondaryButton>
+        {next}
+      </div>
+      <KeyHints
+        hints={[
+          ['Space / Ctrl', 'nghe hoặc dừng'],
+          ['Enter', 'sang từ vựng'],
+        ]}
+      />
     </Panel>
   );
 }
@@ -448,6 +518,7 @@ function Gaps({
   rate,
   rateChoices,
   onPlaySlow,
+  onListen,
   playLine,
   onSave,
   onMove,
@@ -460,6 +531,7 @@ function Gaps({
   rate: number;
   rateChoices: React.ReactNode;
   onPlaySlow: (index: number) => void;
+  onListen: (index: number) => void;
   playLine: (index: number) => React.ReactNode;
   onSave: (index: number, answer: Partial<GapAnswer>) => void;
   onMove: () => void;
@@ -468,6 +540,7 @@ function Gaps({
   const [position, setPosition] = useState(initial);
   const index = targets[position];
   const isLast = position === targets.length - 1;
+  useShortcuts({ listen: () => onListen(index) });
   return (
     <Panel className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -490,6 +563,12 @@ function Gaps({
           if (isLast) onDone();
           else setPosition(position + 1);
         }}
+      />
+      <KeyHints
+        hints={[
+          ['Ctrl', 'nghe hoặc dừng, cả khi đang gõ'],
+          ['Enter', 'kiểm tra, rồi sang câu tiếp'],
+        ]}
       />
     </Panel>
   );
@@ -523,6 +602,13 @@ function GapLine({
   const [firstTry, setFirstTry] = useState<{ checks: GapCheck[]; values: string[] } | null>(null);
 
   const checks = gaps.map((gap, at) => checkGap(gap, values[at]));
+  const asksReason = checked !== null && !allRight && !isSwallowed(checked);
+
+  // Until the answer is checked, Enter belongs to the form. Afterwards the blanks are read-only and Enter moves on.
+  useShortcuts({
+    ...Object.fromEntries(REASONS.map(({ id }, at) => [String(at + 1), asksReason && (() => onSave({ reason: id }))])),
+    next: answer !== undefined && onNext,
+  });
   const save = () =>
     onSave({
       typed: values.map((value) => value.trim()),
@@ -580,12 +666,12 @@ function GapLine({
             {line.vi && <p className="text-slate-400">{line.vi}</p>}
             <WordNotes checks={checked} />
           </Verdict>
-          {!allRight && !isSwallowed(checked) && (
+          {asksReason && (
             <div className="space-y-2">
               <p className="text-sm text-slate-300">Vì sao bạn hụt chỗ đó?</p>
               <div className="flex flex-wrap gap-2">
-                {REASONS.map(({ id, label }) => (
-                  <Choice key={id} selected={answer.reason === id} onClick={() => onSave({ reason: id })}>
+                {REASONS.map(({ id, label }, at) => (
+                  <Choice key={id} selected={answer.reason === id} shortcut={String(at + 1)} onClick={() => onSave({ reason: id })}>
                     {label}
                   </Choice>
                 ))}
@@ -659,6 +745,7 @@ function Transcript({
   rate,
   controls,
   rateChoices,
+  onListen,
   notes,
   onNext,
 }: {
@@ -668,13 +755,40 @@ function Transcript({
   rate: number;
   controls: React.ReactNode;
   rateChoices: React.ReactNode;
+  onListen: () => void;
   notes: React.ReactNode;
   onNext: () => void;
 }) {
   const [loop, setLoop] = useState(false);
   const [translated, setTranslated] = useState(false);
+  /** The line heard last, where the arrow keys move from. */
+  const [current, setCurrent] = useState<number | null>(null);
   const { correct, total, helpedLines } = scoreLines(lines, result.gaps);
   const reduced = Object.values(result.gaps).filter((answer) => answer.reason === 'reduced-sound').length;
+  const hasTranslation = lines.some((line) => line.vi);
+
+  const playLine = (index: number) => {
+    setCurrent(index);
+    player.playLine(index, { rate, loop });
+  };
+  const toggleLoop = () => {
+    player.stop();
+    setLoop(!loop);
+  };
+  /** Moves one line on from the line playing now, or else from the line heard last. */
+  const step = (by: number) => {
+    const from = player.activeLine ?? current;
+    playLine(from === null ? 0 : Math.min(Math.max(from + by, 0), lines.length - 1));
+  };
+
+  useShortcuts({
+    listen: onListen,
+    ArrowLeft: () => step(-1),
+    ArrowRight: () => step(1),
+    l: toggleLoop,
+    t: hasTranslation && (() => setTranslated(!translated)),
+    next: onNext,
+  });
 
   return (
     <Panel className="space-y-5">
@@ -686,19 +800,13 @@ function Transcript({
         {controls}
         {rateChoices}
         <div className="flex flex-wrap gap-2">
-          <Choice
-            selected={loop}
-            onClick={() => {
-              player.stop();
-              setLoop(!loop);
-            }}
-          >
+          <Choice selected={loop} shortcut="L" onClick={toggleLoop}>
             <span className="inline-flex items-center gap-2">
               <Repeat className="h-4 w-4" /> Lặp câu
             </span>
           </Choice>
-          {lines.some((line) => line.vi) && (
-            <Choice selected={translated} onClick={() => setTranslated(!translated)}>
+          {hasTranslation && (
+            <Choice selected={translated} shortcut="T" onClick={() => setTranslated(!translated)}>
               <span className="inline-flex items-center gap-2">
                 <Languages className="h-4 w-4" /> Bản dịch
               </span>
@@ -716,7 +824,7 @@ function Transcript({
               <button
                 type="button"
                 aria-label={`Nghe câu ${index + 1}`}
-                onClick={() => player.playLine(index, { rate, loop })}
+                onClick={() => playLine(index)}
                 className="mt-1 shrink-0 rounded-lg p-2.5 text-indigo-400 hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-indigo-500"
               >
                 <Play className="h-4 w-4" />
@@ -749,6 +857,13 @@ function Transcript({
       )}
 
       <PrimaryButton onClick={onNext}>Nghe lại không có chữ</PrimaryButton>
+      <KeyHints
+        hints={[
+          ['Space / Ctrl', 'nghe cả đoạn hoặc dừng'],
+          ['← →', 'câu trước, câu sau'],
+          ['Enter', 'nghe lại không có chữ'],
+        ]}
+      />
     </Panel>
   );
 }

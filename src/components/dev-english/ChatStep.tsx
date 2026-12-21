@@ -11,7 +11,8 @@ import { MAX_MESSAGE_LENGTH, getScriptedReply } from '@/lib/dev-english/chat-pro
 import { mergeCorrections } from '@/lib/dev-english/corrections';
 import { getChatStats } from '@/lib/dev-english/progress';
 import { checkDictation } from '@/lib/dev-english/text';
-import { Choice, Panel, PrimaryButton, SecondaryButton, StepTitle, inputClass } from './ui';
+import { Choice, KeyHints, Panel, PrimaryButton, SecondaryButton, StepTitle, inputClass } from './ui';
+import { useShortcuts } from './useShortcuts';
 
 interface Props {
   session: DevSession;
@@ -54,8 +55,15 @@ export function ChatStep({ session, record, onChange, onDone }: Props) {
   const ended = Boolean(record.chatEnded);
   const unanswered = messages[messages.length - 1]?.from === 'me' && !waiting && !ended;
   const reachedGoal = myMessages.length >= chat.goalTurns;
+  const lastFromPartner = messages.findLast((message) => message.from === 'partner');
 
   useEffect(() => stop, [stop]);
+
+  // Ctrl works while typing, so a voice message can be heard again halfway through the answer.
+  useShortcuts({
+    listen: lastFromPartner && (() => speak(lastFromPartner.text, partner.accent, 1)),
+    next: messages.length === 0 && (() => receive(chat.scripted[0].partner)),
+  });
 
   useEffect(() => {
     const list = listRef.current;
@@ -156,6 +164,7 @@ export function ChatStep({ session, record, onChange, onDone }: Props) {
           </p>
           {modeChoice}
           <PrimaryButton onClick={() => receive(chat.scripted[0].partner)}>Bắt đầu chat</PrimaryButton>
+          <KeyHints hints={[['Enter', 'bắt đầu chat']]} />
         </Panel>
       </div>
     );
@@ -288,6 +297,16 @@ export function ChatStep({ session, record, onChange, onDone }: Props) {
           </form>
         )}
       </div>
+
+      {!ended && (
+        <KeyHints
+          hints={[
+            ['Enter', 'gửi'],
+            ['Shift+Enter', 'xuống dòng'],
+            ['Ctrl', `nghe lại tin mới nhất của ${partner.name}`],
+          ]}
+        />
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-slate-400">

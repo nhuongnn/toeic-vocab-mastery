@@ -5,7 +5,8 @@ import { Volume2 } from 'lucide-react';
 import type { DevItem } from '@/types/dev-english';
 import { useSpeech } from '@/hooks/useSpeech';
 import { checkTypedItem, splitExample } from '@/lib/dev-english/text';
-import { PrimaryButton, SecondaryButton, Verdict, inputClass, typingProps } from './ui';
+import { KeyHints, PrimaryButton, SecondaryButton, Verdict, inputClass, typingProps } from './ui';
+import { useShortcuts } from './useShortcuts';
 
 interface Props {
   item: DevItem;
@@ -28,6 +29,12 @@ export function GapPrompt({ item, onAnswer, onNext, nextLabel }: Props) {
     onAnswer(correct);
     speak(full, 'en-US', 1);
   };
+
+  // Before the answer, hearing the sentence would give the phrase away.
+  useShortcuts({
+    listen: result !== null && (() => speak(full, 'en-US', 1)),
+    next: result !== null && onNext,
+  });
 
   return (
     <div className="space-y-4">
@@ -92,6 +99,12 @@ export function GapPrompt({ item, onAnswer, onNext, nextLabel }: Props) {
               {nextLabel}
             </PrimaryButton>
           </div>
+          <KeyHints
+            hints={[
+              ['Ctrl', 'nghe lại câu'],
+              ['Enter', nextLabel.toLowerCase()],
+            ]}
+          />
         </div>
       )}
     </div>

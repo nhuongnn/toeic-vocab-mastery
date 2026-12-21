@@ -10,6 +10,7 @@ import { useMounted } from '@/hooks/useMounted';
 import { groupMistakes } from '@/lib/dev-english/mistakes';
 import { DrillSet } from './DrillSet';
 import { Panel, PrimaryButton } from './ui';
+import { SHORTCUT_SCOPE } from './useShortcuts';
 
 const MAX_EXAMPLES = 3;
 
@@ -31,7 +32,7 @@ export function DevMistakes() {
   if (open) {
     const examples = mine[open.id].slice(-MAX_EXAMPLES);
     return (
-      <div className="mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+      <div {...SHORTCUT_SCOPE} className="mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
         <button
           type="button"
           onClick={() => show(null)}

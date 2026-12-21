@@ -6,7 +6,8 @@ import type { GrammarDrill, GrammarLesson } from '@/types/dev-english';
 import { useSpeech } from '@/hooks/useSpeech';
 import { sameWords, solveDrill } from '@/lib/dev-english/text';
 import { BlankSentence } from './BlankSentence';
-import { Panel, PrimaryButton, SecondaryButton, StepTitle, Verdict } from './ui';
+import { KeyHints, Panel, PrimaryButton, SecondaryButton, StepTitle, Verdict } from './ui';
+import { useShortcuts } from './useShortcuts';
 
 interface Props {
   lesson: GrammarLesson;
@@ -95,6 +96,11 @@ function Drill({
     onAnswer(checked.every(Boolean));
   };
 
+  useShortcuts({
+    listen: results !== null && (() => speak(solution, 'en-US', 1)),
+    next: results !== null && onNext,
+  });
+
   return (
     <Panel className="space-y-4">
       <p className="text-sm text-slate-400">{label}</p>
@@ -136,6 +142,12 @@ function Drill({
               Tiếp
             </PrimaryButton>
           </div>
+          <KeyHints
+            hints={[
+              ['Ctrl', 'nghe câu'],
+              ['Enter', 'câu tiếp'],
+            ]}
+          />
         </>
       )}
     </Panel>

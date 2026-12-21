@@ -1,13 +1,14 @@
 'use client';
 
-import React, { useEffect, useEffectEvent, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Volume2 } from 'lucide-react';
 import type { DevItem } from '@/types/dev-english';
 import { getDevItem } from '@/data/dev-english';
 import { useSpeech } from '@/hooks/useSpeech';
 import { answerCard, startDeck, type FlipDeck } from '@/lib/dev-english/flip-deck';
 import { splitExample } from '@/lib/dev-english/text';
-import { Panel, PrimaryButton, SecondaryButton } from './ui';
+import { KeyHints, Panel, PrimaryButton, SecondaryButton } from './ui';
+import { SHORTCUT_SCOPE, useShortcuts } from './useShortcuts';
 
 interface Props {
   deck: FlipDeck;
@@ -27,7 +28,7 @@ export function FlipCards({ deck, onChange, onClose }: Props) {
   }, []);
 
   return (
-    <div ref={topRef} className="scroll-mt-24 space-y-5">
+    <div ref={topRef} {...SHORTCUT_SCOPE} className="scroll-mt-24 space-y-5">
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-bold text-slate-100">Lật thẻ</h1>
         <p className="text-sm text-slate-400" role="status">
@@ -58,29 +59,11 @@ function Card({ item, onAnswer }: { item: DevItem; onAnswer: (remembered: boolea
     speak(full, 'en-US', 1);
   };
 
-  const handleKey = useEffectEvent((event: KeyboardEvent) => {
-    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
-    const element = event.target instanceof Element ? event.target : null;
-    if (element?.closest('input, textarea, select, [contenteditable="true"]')) return;
-    if (event.code === 'Space') {
-      // A focused button already reacts to Space by itself.
-      if (element?.closest('button, a, summary')) return;
-      event.preventDefault();
-      if (flipped) speak(full, 'en-US', 1);
-      else flip();
-      return;
-    }
-    // While text is selected, the number keys belong to the translate menu.
-    if (!flipped || window.getSelection()?.toString().trim()) return;
-    if (event.key === '1') onAnswer(false);
-    if (event.key === '2') onAnswer(true);
+  useShortcuts({
+    listen: () => (flipped ? speak(full, 'en-US', 1) : flip()),
+    '1': flipped && (() => onAnswer(false)),
+    '2': flipped && (() => onAnswer(true)),
   });
-
-  useEffect(() => {
-    const listener = (event: KeyboardEvent) => handleKey(event);
-    window.addEventListener('keydown', listener);
-    return () => window.removeEventListener('keydown', listener);
-  }, []);
 
   useEffect(() => stop, [stop]);
 
@@ -124,7 +107,13 @@ function Card({ item, onAnswer }: { item: DevItem; onAnswer: (remembered: boolea
           Nhớ rồi
         </PrimaryButton>
       </div>
-      <p className="hidden text-center text-sm text-slate-400 sm:block">Phím tắt: 1 là chưa nhớ, 2 là nhớ rồi, Space để nghe lại.</p>
+      <KeyHints
+        hints={[
+          ['1', 'chưa nhớ'],
+          ['2', 'nhớ rồi'],
+          ['Space / Ctrl', 'nghe lại'],
+        ]}
+      />
     </div>
   );
 }

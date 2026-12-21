@@ -25,18 +25,46 @@ export function SecondaryButton({ className = '', ...props }: ButtonProps) {
 }
 
 /** A choice that stays selected: speed, reason, rating. */
-export function Choice({ selected, className = '', ...props }: ButtonProps & { selected: boolean }) {
+export function Choice({
+  selected,
+  shortcut,
+  className = '',
+  children,
+  ...props
+}: ButtonProps & { selected: boolean; shortcut?: string }) {
   return (
     <button
       type="button"
       aria-pressed={selected}
+      aria-keyshortcuts={shortcut}
       className={`min-h-10 rounded-lg border px-3 py-2 text-left text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS} ${
         selected
           ? 'border-indigo-500 bg-indigo-600 text-white'
           : 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
       } ${className}`}
       {...props}
-    />
+    >
+      {shortcut && (
+        <kbd aria-hidden="true" className="mr-2 hidden rounded border border-current px-1.5 font-mono text-xs opacity-60 pointer-fine:inline-block">
+          {shortcut}
+        </kbd>
+      )}
+      {children}
+    </button>
+  );
+}
+
+/** Shortcuts of the screen. Left out on touch screens, which have no keyboard to press them on. */
+export function KeyHints({ hints }: { hints: [keys: string, label: string][] }) {
+  return (
+    <p className="hidden flex-wrap gap-x-5 gap-y-1 text-sm text-slate-500 pointer-fine:flex">
+      {hints.map(([keys, label]) => (
+        <span key={keys}>
+          <kbd className="rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 font-mono text-xs text-slate-300">{keys}</kbd>{' '}
+          {label}
+        </span>
+      ))}
+    </p>
   );
 }
 

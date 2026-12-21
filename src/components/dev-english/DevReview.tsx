@@ -10,11 +10,12 @@ import { useMounted } from '@/hooks/useMounted';
 import { REVIEW_BATCH, dueCardIds, getCardItemId, reviewCard } from '@/lib/dev-english/progress';
 import { ReviewCards } from './ReviewCards';
 import { Panel, PrimaryButton, SecondaryButton } from './ui';
+import { SHORTCUT_SCOPE } from './useShortcuts';
 
 export function DevReview() {
   const mounted = useMounted();
   return (
-    <div className="mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+    <div {...SHORTCUT_SCOPE} className="mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
       <header className="space-y-4">
         <Link href="/dev-english" className="inline-flex items-center gap-2 py-1 text-sm text-slate-400 hover:text-slate-200">
           <ArrowLeft className="h-4 w-4" /> Tiếng Anh cho dev

@@ -26,6 +26,7 @@ import { ListeningStep } from './ListeningStep';
 import { ReviewCards } from './ReviewCards';
 import { WrapStep } from './WrapStep';
 import { Panel, PrimaryButton, StepTitle } from './ui';
+import { SHORTCUT_SCOPE } from './useShortcuts';
 
 export const STEP_LABELS: Record<SessionStep, { label: string; minutes: number }> = {
   review: { label: 'Ôn', minutes: 8 },
@@ -65,7 +66,7 @@ function Player({ sessionId }: { sessionId: string }) {
   const next = () => goTo(Math.min(record.step + 1, SESSION_STEPS.length - 1));
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+    <div {...SHORTCUT_SCOPE} className="mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
       <header className="space-y-4">
         <Link href="/dev-english" className="inline-flex items-center gap-2 py-1 text-sm text-slate-400 hover:text-slate-200">
           <ArrowLeft className="h-4 w-4" /> Tiếng Anh cho dev

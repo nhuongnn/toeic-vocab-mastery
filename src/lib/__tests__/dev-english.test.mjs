@@ -32,6 +32,7 @@ import { getScriptedReply, toAiHistory } from '../dev-english/chat-prompt.ts';
 import { answerCard, startDeck } from '../dev-english/flip-deck.ts';
 import { checkGap, getGapHint, getSoundTip, isSwallowed, scoreLines } from '../dev-english/gaps.ts';
 import { getByteRange, id3Size } from '../dev-english/clip-audio.ts';
+import { createTapDetector, resolveShortcut } from '../dev-english/shortcuts.ts';
 import { devItems, devSessions, getChatItems, getDevItem, mistakeTopics } from '../../data/dev-english/index.ts';
 
 describe('Dev English: comparing text', () => {
@@ -598,4 +599,79 @@ describe('Dev English: content', () => {
       }
     });
   }
+});
+
+describe('Dev English: keyboard shortcuts', () => {
+  const press = (key, extra = {}) =>
+    resolveShortcut({
+      key,
+      ctrlKey: false,
+      metaKey: false,
+      altKey: false,
+      shiftKey: false,
+      repeat: false,
+      isComposing: false,
+      target: 'page',
+      keyboardFocus: false,
+      hasSelection: false,
+      ...extra,
+    });
+
+  it('names the shortcut of each key', () => {
+    assert.strictEqual(press(' '), 'listen');
+    assert.strictEqual(press('Enter'), 'next');
+    assert.strictEqual(press('3'), '3');
+    assert.strictEqual(press('ArrowRight'), 'ArrowRight');
+    assert.strictEqual(press('L'), 'l');
+    assert.strictEqual(press('0'), null);
+    assert.strictEqual(press('Escape'), null);
+  });
+
+  it('leaves typing, other parts of the app and browser shortcuts alone', () => {
+    assert.strictEqual(press('1', { target: 'field' }), null);
+    assert.strictEqual(press('Enter', { target: 'field' }), null);
+    assert.strictEqual(press('Enter', { target: 'outside' }), null);
+    assert.strictEqual(press('1', { ctrlKey: true }), null);
+    assert.strictEqual(press('l', { shiftKey: true }), null);
+    assert.strictEqual(press('ArrowLeft', { altKey: true }), null);
+    assert.strictEqual(press('Enter', { isComposing: true }), null);
+    assert.strictEqual(press('2', { repeat: true }), null);
+  });
+
+  it('lets a focused button take Space, and Enter when the keyboard brought the focus there', () => {
+    assert.strictEqual(press(' ', { target: 'control' }), null);
+    assert.strictEqual(press('Enter', { target: 'control', keyboardFocus: true }), null);
+    assert.strictEqual(press('Enter', { target: 'control' }), 'next');
+    assert.strictEqual(press('2', { target: 'control', keyboardFocus: true }), '2');
+  });
+
+  it('leaves the number keys to the translate menu while text is selected', () => {
+    assert.strictEqual(press('1', { hasSelection: true }), null);
+    assert.strictEqual(press('Enter', { hasSelection: true }), 'next');
+  });
+
+  it('counts a quick tap on Ctrl alone, not Ctrl with another key', () => {
+    const ctrl = { key: 'Control', repeat: false, shiftKey: false, altKey: false, metaKey: false };
+    const tap = createTapDetector(1000);
+
+    tap.down(ctrl, 0);
+    tap.down({ ...ctrl, repeat: true }, 300);
+    assert.strictEqual(tap.up(ctrl, 400), true);
+    assert.strictEqual(tap.up(ctrl, 500), false, 'one tap is counted once');
+
+    tap.down(ctrl, 0);
+    tap.down({ ...ctrl, key: 'c' }, 100);
+    assert.strictEqual(tap.up(ctrl, 200), false, 'Ctrl+C');
+
+    tap.down({ ...ctrl, shiftKey: true }, 0);
+    assert.strictEqual(tap.up(ctrl, 100), false, 'Shift+Ctrl');
+
+    tap.down(ctrl, 0);
+    tap.cancel();
+    assert.strictEqual(tap.up(ctrl, 100), false, 'Ctrl+click');
+
+    tap.down(ctrl, 0);
+    assert.strictEqual(tap.up(ctrl, 1500), false, 'held too long');
+    assert.strictEqual(tap.up({ key: 'a' }, 100), false);
+  });
 });

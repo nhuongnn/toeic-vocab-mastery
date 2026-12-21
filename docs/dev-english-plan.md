@@ -296,6 +296,21 @@ Một buổi tốn khoảng 10–12 lượt, trong hạn mức mặc định 50 
 | Tin nhắn thoại, đọc cụm | `/api/tts` hiện có, đổi giọng theo nhân vật (Mỹ, Anh, Úc) | Endpoint Google Translate không chính thức, có thể ngừng bất ngờ. Dự phòng bằng giọng của trình duyệt |
 | Ghi âm và nhận giọng nói | Whisper trên Cloudflare | Chỉ cần ở vòng 2 |
 
+### Phím tắt
+
+Thêm ngày 21/12/2026. Mỗi màn hình có một dòng gợi ý phím, ẩn trên màn hình cảm ứng.
+
+| Phím | Tác dụng |
+|---|---|
+| Chạm Ctrl rồi nhả | Nghe, hoặc dừng. Dùng được cả khi đang gõ, để nghe lại câu mà không rời chỗ trống hay ô chat |
+| Space | Như Ctrl, khi không ở trong ô gõ |
+| Enter | Bước tiếp: sang điền từ, câu tiếp, thẻ tiếp, che lại và gõ, bắt đầu chat |
+| 1–9 | Chọn đáp án ý chính, lý do hụt, mức hiểu khi nghe lại. Ở phần cụm mới: nghe câu thứ n. Ở lật thẻ: 1 chưa nhớ, 2 nhớ rồi |
+| ← → | Ở phần xem lại chữ: nghe câu trước, câu sau |
+| L, T | Ở phần xem lại chữ: bật lặp câu, bật bản dịch |
+
+Chọn chạm Ctrl vì nó không gõ ra chữ và không trùng phím nào của trình duyệt hay bộ gõ tiếng Việt. Ctrl dùng cùng phím khác (Ctrl+C, Ctrl+K) hoặc giữ quá 1 giây thì không tính. Phím số bị bỏ qua khi đang bôi đen chữ, vì menu tra từ dùng các phím này. Phím bấm trong menu hay khung chat AI không bị bắt. Luật nằm ở `src/lib/dev-english/shortcuts.ts`, có test.
+
 ### Dữ liệu
 
 ```ts

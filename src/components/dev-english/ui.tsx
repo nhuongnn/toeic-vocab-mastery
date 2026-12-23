@@ -75,6 +75,18 @@ export function Panel({ className = '', ...props }: React.HTMLAttributes<HTMLEle
 export const inputClass =
   'w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-base text-slate-100 placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30';
 
+/** Puts the cursor in a field, scrolling no further than needed so the text above it stays in view. */
+export function focusField(field: HTMLElement | null) {
+  if (!field) return;
+  field.focus({ preventScroll: true });
+  field.scrollIntoView({ block: 'nearest' });
+}
+
+/** For buttons used while typing, such as play: a click leaves the cursor where it was. */
+export const keepFocus = {
+  onMouseDown: (event: React.MouseEvent) => event.preventDefault(),
+};
+
 /** English typed by the learner must not be fixed by the keyboard. */
 export const typingProps = {
   autoCapitalize: 'off',

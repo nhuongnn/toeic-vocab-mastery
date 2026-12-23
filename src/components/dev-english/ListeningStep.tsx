@@ -27,7 +27,7 @@ import { splitGaps } from '@/lib/dev-english/text';
 import { BlankSentence } from './BlankSentence';
 import { useClipPlayer, type LinePlayer } from './useClipPlayer';
 import { useDialoguePlayer } from './useDialoguePlayer';
-import { Choice, KeyHints, Panel, PrimaryButton, SecondaryButton, StepTitle, Verdict } from './ui';
+import { Choice, KeyHints, Panel, PrimaryButton, SecondaryButton, StepTitle, Verdict, keepFocus } from './ui';
 import { useShortcuts } from './useShortcuts';
 
 interface Props {
@@ -253,6 +253,7 @@ function Exercise({ title, note, lines, gist, player, result, onSave, error, tra
       {RATES.map((value) => (
         <Choice
           key={value}
+          {...keepFocus}
           selected={rate === value}
           onClick={() => {
             player.stop();
@@ -270,7 +271,7 @@ function Exercise({ title, note, lines, gist, player, result, onSave, error, tra
   const playAllPaused = () => player.playAll({ rate, pauseMs: THINKING_PAUSE_MS });
 
   const playButton = (label: string, onPlay: () => void) => (
-    <PrimaryButton onClick={() => toggle(onPlay)}>
+    <PrimaryButton {...keepFocus} onClick={() => toggle(onPlay)}>
       {player.status === 'loading' ? (
         <Loader2 className="h-4 w-4 animate-spin" />
       ) : busy ? (
@@ -503,7 +504,7 @@ function SlowHint({ onPlaySlow, children }: { onPlaySlow: () => void; children: 
   return (
     <div role="status" className="flex flex-wrap items-center gap-3 pt-2">
       <p className="text-sm text-slate-300">{children}</p>
-      <SecondaryButton onClick={onPlaySlow}>
+      <SecondaryButton {...keepFocus} onClick={onPlaySlow}>
         <Play className="h-4 w-4" /> Nghe ở {SLOW_RATE}x
       </SecondaryButton>
     </div>
@@ -638,13 +639,14 @@ function GapLine({
           results={checked?.map(({ ok }) => ok) ?? null}
           widths={gaps.map((gap) => Math.max(9, gap.length + 5))}
           hints={hinted ? gaps.map((gap) => gap.split(' ').map((word) => `${word[0]}…`).join(' ')) : undefined}
+          autoFocus={!answer}
         />
         {!answer && (
           <div className="flex flex-wrap gap-3">
             <PrimaryButton type="submit" disabled={values.some((value) => !value.trim()) || firstTry?.values === values}>
               Kiểm tra
             </PrimaryButton>
-            <SecondaryButton disabled={hinted} onClick={() => setHinted(true)}>
+            <SecondaryButton {...keepFocus} disabled={hinted} onClick={() => setHinted(true)}>
               Gợi ý chữ đầu
             </SecondaryButton>
             <SecondaryButton onClick={save}>Xem đáp án</SecondaryButton>

@@ -46,7 +46,6 @@ export function DrillSet({ lesson, answered, onAnswer, children }: Props) {
           key={`${drill.id}-${queue.length}`}
           drill={drill}
           label={`Câu ${index + 1}/${queue.length}`}
-          autoFocus={index > 0}
           onAnswer={(ok) => onAnswer(drill.id, ok)}
           onNext={() => setIndex(index + 1)}
         />
@@ -75,13 +74,11 @@ export function DrillSet({ lesson, answered, onAnswer, children }: Props) {
 function Drill({
   drill,
   label,
-  autoFocus,
   onAnswer,
   onNext,
 }: {
   drill: GrammarDrill;
   label: string;
-  autoFocus: boolean;
   onAnswer: (correct: boolean) => void;
   onNext: () => void;
 }) {
@@ -117,7 +114,7 @@ function Drill({
           values={values}
           onChange={setValues}
           results={results}
-          autoFocus={autoFocus}
+          autoFocus
           widths={drill.blanks.map(([answer]) => Math.max(14, answer.length + 4))}
         />
         {results === null && (

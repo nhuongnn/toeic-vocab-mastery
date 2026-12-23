@@ -11,7 +11,7 @@ import { MAX_MESSAGE_LENGTH, getScriptedReply } from '@/lib/dev-english/chat-pro
 import { mergeCorrections } from '@/lib/dev-english/corrections';
 import { getChatStats } from '@/lib/dev-english/progress';
 import { checkDictation } from '@/lib/dev-english/text';
-import { Choice, KeyHints, Panel, PrimaryButton, SecondaryButton, StepTitle, inputClass } from './ui';
+import { Choice, KeyHints, Panel, PrimaryButton, SecondaryButton, StepTitle, inputClass, keepFocus } from './ui';
 import { useShortcuts } from './useShortcuts';
 
 interface Props {
@@ -47,6 +47,7 @@ export function ChatStep({ session, record, onChange, onDone }: Props) {
   const askedAt = useRef<number | null>(null);
   const listRef = useRef<HTMLOListElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const textRef = useRef<HTMLTextAreaElement>(null);
 
   const items = getChatItems(session);
   const messages = record.chat;
@@ -69,6 +70,8 @@ export function ChatStep({ session, record, onChange, onDone }: Props) {
     const list = listRef.current;
     if (list) list.scrollTop = list.scrollHeight;
     formRef.current?.scrollIntoView({ block: 'nearest' });
+    // Back to the message box once a reply is in, unless the learner moved on to something else.
+    if (document.activeElement === document.body) textRef.current?.focus({ preventScroll: true });
   }, [messages.length, waiting]);
 
   const receive = (reply: string) => {
@@ -143,10 +146,10 @@ export function ChatStep({ session, record, onChange, onDone }: Props) {
 
   const modeChoice = (
     <div className="flex flex-wrap gap-2">
-      <Choice selected={mode === 'voice'} onClick={() => switchMode('voice')}>
+      <Choice {...keepFocus} selected={mode === 'voice'} onClick={() => switchMode('voice')}>
         Nghe tin nhắn thoại
       </Choice>
-      <Choice selected={mode === 'text'} onClick={() => switchMode('text')}>
+      <Choice {...keepFocus} selected={mode === 'text'} onClick={() => switchMode('text')}>
         Đọc chữ
       </Choice>
     </div>
@@ -208,11 +211,12 @@ export function ChatStep({ session, record, onChange, onDone }: Props) {
                 <p className="text-sm font-semibold text-slate-300">{partner.name}</p>
                 {mode === 'voice' && !message.revealed && !ended ? (
                   <div className="flex flex-wrap items-center gap-2">
-                    <SecondaryButton onClick={() => speak(message.text, partner.accent, 1)}>
+                    <SecondaryButton {...keepFocus} onClick={() => speak(message.text, partner.accent, 1)}>
                       <Volume2 className="h-4 w-4" /> Nghe tin nhắn
                     </SecondaryButton>
                     <button
                       type="button"
+                      {...keepFocus}
                       onClick={() => updateMessage(message.id, { revealed: true })}
                       className="min-h-11 px-2 text-sm text-slate-400 underline"
                     >
@@ -226,6 +230,7 @@ export function ChatStep({ session, record, onChange, onDone }: Props) {
                     </p>
                     <button
                       type="button"
+                      {...keepFocus}
                       aria-label="Nghe tin nhắn"
                       onClick={() => speak(message.text, partner.accent, 1)}
                       className="shrink-0 rounded-lg p-2.5 text-slate-400 hover:text-indigo-400"
@@ -274,6 +279,8 @@ export function ChatStep({ session, record, onChange, onDone }: Props) {
             }}
           >
             <textarea
+              ref={textRef}
+              autoFocus
               aria-label="Tin nhắn của bạn"
               placeholder="Gõ tin nhắn bằng tiếng Anh"
               lang="en"

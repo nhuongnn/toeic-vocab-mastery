@@ -309,6 +309,8 @@ Thêm ngày 21/12/2026. Mỗi màn hình có một dòng gợi ý phím, ẩn tr
 | ← → | Ở phần xem lại chữ: nghe câu trước, câu sau |
 | L, T | Ở phần xem lại chữ: bật lặp câu, bật bản dịch |
 
+Mỗi ô gõ có sẵn con trỏ khi hiện ra: chỗ trống khi nghe, câu ngữ pháp (cả câu đầu), thẻ ôn, câu gõ lại, ô chat. Bấm chuột vào nút nghe, tốc độ, gợi ý chữ đầu, nghe chậm hay nghe tin nhắn cũng không làm mất con trỏ khỏi ô. Vì vậy cả buổi có thể học bằng bàn phím: Ctrl để nghe, gõ, Enter để kiểm tra rồi sang câu tiếp.
+
 Chọn chạm Ctrl vì nó không gõ ra chữ và không trùng phím nào của trình duyệt hay bộ gõ tiếng Việt. Ctrl dùng cùng phím khác (Ctrl+C, Ctrl+K) hoặc giữ quá 1 giây thì không tính. Phím số bị bỏ qua khi đang bôi đen chữ, vì menu tra từ dùng các phím này. Phím bấm trong menu hay khung chat AI không bị bắt. Luật nằm ở `src/lib/dev-english/shortcuts.ts`, có test.
 
 ### Dữ liệu

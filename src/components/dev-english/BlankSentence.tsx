@@ -1,5 +1,7 @@
-import React from 'react';
-import { inputClass, typingProps } from './ui';
+'use client';
+
+import React, { useEffect, useRef } from 'react';
+import { focusField, inputClass, typingProps } from './ui';
 
 interface Props {
   /** Text around the blanks: one more part than there are blanks. */
@@ -11,12 +13,19 @@ interface Props {
   /** Width of each blank in characters. */
   widths?: number[];
   hints?: string[];
-  /** Leave off when there is something to read or hear first: focusing scrolls the page down to the blank. */
+  /** Put the cursor in the first blank when the sentence appears. */
   autoFocus?: boolean;
 }
 
 /** An English sentence with blanks to type in. Must sit inside a form. */
 export function BlankSentence({ parts, values, onChange, results, widths, hints, autoFocus = false }: Props) {
+  const firstRef = useRef<HTMLInputElement>(null);
+
+  // React's own autoFocus would scroll the blank to the middle of the screen, past the text above it.
+  useEffect(() => {
+    if (autoFocus) focusField(firstRef.current);
+  }, [autoFocus]);
+
   return (
     <p className="text-lg leading-loose text-slate-100" lang="en">
       {parts.map((part, at) => (
@@ -25,7 +34,7 @@ export function BlankSentence({ parts, values, onChange, results, widths, hints,
           {at < values.length && (
             <input
               {...typingProps}
-              autoFocus={autoFocus && at === 0}
+              ref={at === 0 ? firstRef : undefined}
               aria-label={`Chỗ trống ${at + 1}`}
               placeholder={hints?.[at]}
               readOnly={results !== null}

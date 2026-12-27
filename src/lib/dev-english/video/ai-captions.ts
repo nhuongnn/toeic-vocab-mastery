@@ -1,4 +1,3 @@
-import { GoogleGenAI, MediaModality } from '@google/genai';
 import type { VideoLine } from '@/types/dev-english';
 import { generateContentGemini, getGeminiApiKey, getGeminiModel } from '@/lib/ai/gemini-provider';
 import { cuesToLines, type Cue } from './transcript';
@@ -179,14 +178,20 @@ const AUDIO_TOKENS_A_SECOND = 32;
 
 /** The length of a video, for when YouTube does not tell it. Counting tokens costs nothing. */
 export async function measureSeconds(videoId: string): Promise<number> {
-  const { promptTokensDetails } = (await new GoogleGenAI({ apiKey: getGeminiApiKey() }).models.countTokens({
-    model: getGeminiModel(),
-    contents: [
-      { role: 'user', parts: [{ fileData: { fileUri: `https://www.youtube.com/watch?v=${videoId}` }, videoMetadata: { fps: 0.1 } }] },
-    ],
-    config: { httpOptions: { timeout: REQUEST_TIMEOUT_MS } },
-  })) as { promptTokensDetails?: { modality?: string; tokenCount?: number }[] };
-  const tokens = promptTokensDetails?.find(({ modality }) => modality === MediaModality.AUDIO)?.tokenCount ?? 0;
+  // Not through the SDK: it leaves out how many of the tokens are sound.
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${getGeminiModel()}:countTokens`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': getGeminiApiKey() },
+    body: JSON.stringify({
+      contents: [
+        { parts: [{ fileData: { fileUri: `https://www.youtube.com/watch?v=${videoId}` }, videoMetadata: { fps: 0.1 } }] },
+      ],
+    }),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+  if (!res.ok) throw new Error(`cannot tell the length of the video: HTTP ${res.status}`);
+  const { promptTokensDetails } = (await res.json()) as { promptTokensDetails?: { modality?: string; tokenCount?: number }[] };
+  const tokens = promptTokensDetails?.find(({ modality }) => modality === 'AUDIO')?.tokenCount ?? 0;
   if (!tokens) throw new Error('cannot tell the length of the video');
   return Math.floor(tokens / AUDIO_TOKENS_A_SECOND);
 }

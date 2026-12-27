@@ -3,13 +3,13 @@
 import React, { useRef, useState } from 'react';
 import type { DevEnglishProgress } from '@/types/dev-english';
 import { useDevEnglishProgress } from '@/hooks/useDevEnglishProgress';
-import { parseBackup } from '@/lib/dev-english/progress';
+import { isProgressEmpty, parseBackup } from '@/lib/dev-english/progress';
 import { Panel, PrimaryButton, SecondaryButton, Verdict } from './ui';
 
-function describe({ cards, sessions, updatedAt }: DevEnglishProgress): string {
+function describe({ cards, sessions, notes, updatedAt }: DevEnglishProgress): string {
   const done = Object.values(sessions).filter((record) => record.status === 'done').length;
   const saved = new Date(updatedAt).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
-  return `${Object.keys(cards).length} cụm đã học, ${done} buổi đã xong, lưu lúc ${saved}`;
+  return `${Object.keys(cards).length} cụm đã học, ${done} buổi đã xong, ${Object.keys(notes).length} ghi chú từ video, lưu lúc ${saved}`;
 }
 
 /** Local date, so a file saved late in the evening is not named after the day before. */
@@ -34,7 +34,7 @@ export function Backup() {
   const inputRef = useRef<HTMLInputElement>(null);
   const [found, setFound] = useState<DevEnglishProgress | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  const isEmpty = Object.keys(progress.cards).length + Object.keys(progress.sessions).length === 0;
+  const isEmpty = isProgressEmpty(progress);
 
   const read = async (file: File) => {
     setMessage(null);

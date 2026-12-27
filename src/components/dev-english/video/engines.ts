@@ -1,0 +1,178 @@
+/** The two ways a video is played, behind one interface: YouTube's embedded player and a saved file. */
+
+export interface Engine {
+  getTime: () => number;
+  seek: (seconds: number) => void;
+  play: () => void;
+  pause: () => void;
+  setRate: (rate: number) => void;
+  destroy: () => void;
+}
+
+export type EngineProblem = 'blocked' | 'missing' | 'offline';
+
+export interface EngineEvents {
+  onReady: () => void;
+  onPlaying: (playing: boolean) => void;
+  onProblem: (problem: EngineProblem) => void;
+}
+
+interface YouTubePlayer {
+  getCurrentTime: () => number;
+  seekTo: (seconds: number, allowSeekAhead: boolean) => void;
+  playVideo: () => void;
+  pauseVideo: () => void;
+  setPlaybackRate: (rate: number) => void;
+  destroy: () => void;
+}
+
+interface YouTubeApi {
+  Player: new (
+    element: HTMLElement,
+    options: {
+      width: string;
+      height: string;
+      videoId: string;
+      playerVars: Record<string, string | number>;
+      events: {
+        onReady: () => void;
+        onStateChange: (event: { data: number }) => void;
+        onError: (event: { data: number }) => void;
+      };
+    }
+  ) => YouTubePlayer;
+}
+
+declare global {
+  interface Window {
+    YT?: Partial<YouTubeApi>;
+    onYouTubeIframeAPIReady?: () => void;
+  }
+}
+
+const LOAD_TIMEOUT_MS = 15_000;
+let api: Promise<YouTubeApi> | null = null;
+
+function loadApi(): Promise<YouTubeApi> {
+  if (window.YT?.Player) return Promise.resolve(window.YT as YouTubeApi);
+  api ??= new Promise<YouTubeApi>((resolve, reject) => {
+    const script = document.createElement('script');
+    const fail = () => {
+      clearTimeout(timer);
+      // Let the next visit try again.
+      api = null;
+      script.remove();
+      reject(new Error('YouTube player did not load'));
+    };
+    const timer = setTimeout(fail, LOAD_TIMEOUT_MS);
+    const previous = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => {
+      clearTimeout(timer);
+      previous?.();
+      resolve(window.YT as YouTubeApi);
+    };
+    script.src = 'https://www.youtube.com/iframe_api';
+    script.onerror = fail;
+    document.head.append(script);
+  });
+  return api;
+}
+
+const PLAYING = 1;
+const BUFFERING = 3;
+
+export function createYouTubeEngine(host: HTMLElement, videoId: string, startAt: number, events: EngineEvents): Engine {
+  let player: YouTubePlayer | null = null;
+  let ready = false;
+  let destroyed = false;
+  // The API replaces this element with its iframe, so React must not own it.
+  const slot = document.createElement('div');
+  host.append(slot);
+
+  loadApi().then(
+    ({ Player }) => {
+      if (destroyed) return;
+      player = new Player(slot, {
+        width: '100%',
+        height: '100%',
+        videoId,
+        playerVars: { playsinline: 1, rel: 0, hl: 'en', start: Math.floor(startAt), origin: window.location.origin },
+        events: {
+          onReady: () => {
+            ready = true;
+            if (!destroyed) events.onReady();
+          },
+          onStateChange: ({ data }) => {
+            if (!destroyed && data !== BUFFERING) events.onPlaying(data === PLAYING);
+          },
+          // 101 and 150: the owner does not allow the video on other sites.
+          onError: ({ data }) => {
+            if (!destroyed) events.onProblem(data === 101 || data === 150 || data === 153 ? 'blocked' : 'missing');
+          },
+        },
+      });
+    },
+    () => {
+      if (!destroyed) events.onProblem('offline');
+    }
+  );
+
+  const run = (action: (player: YouTubePlayer) => void) => {
+    if (player && ready) action(player);
+  };
+  return {
+    getTime: () => (player && ready ? player.getCurrentTime() || 0 : startAt),
+    seek: (seconds) => run((it) => it.seekTo(seconds, true)),
+    play: () => run((it) => it.playVideo()),
+    pause: () => run((it) => it.pauseVideo()),
+    setRate: (rate) => run((it) => it.setPlaybackRate(rate)),
+    destroy: () => {
+      destroyed = true;
+      player?.destroy();
+      host.replaceChildren();
+    },
+  };
+}
+
+export function createFileEngine(host: HTMLElement, src: string, startAt: number, events: EngineEvents): Engine {
+  const video = document.createElement('video');
+  video.controls = true;
+  video.playsInline = true;
+  video.preload = 'metadata';
+  video.className = 'h-full w-full';
+  let destroyed = false;
+  const on = (name: string, action: () => void) =>
+    video.addEventListener(name, () => {
+      if (!destroyed) action();
+    });
+  on('loadedmetadata', () => {
+    if (startAt > 0) video.currentTime = startAt;
+    events.onReady();
+  });
+  on('play', () => events.onPlaying(true));
+  on('pause', () => events.onPlaying(false));
+  on('ended', () => events.onPlaying(false));
+  on('error', () => events.onProblem('missing'));
+  video.src = src;
+  host.append(video);
+  return {
+    getTime: () => (video.readyState >= HTMLMediaElement.HAVE_METADATA ? video.currentTime : startAt),
+    seek: (seconds) => {
+      video.currentTime = seconds;
+    },
+    // Rejected when a pause comes right after, which is what was asked for.
+    play: () => void video.play().catch(() => undefined),
+    pause: () => video.pause(),
+    setRate: (rate) => {
+      video.playbackRate = rate;
+    },
+    destroy: () => {
+      destroyed = true;
+      video.pause();
+      // Closes the connection, so the file is free to be deleted.
+      video.removeAttribute('src');
+      video.load();
+      host.replaceChildren();
+    },
+  };
+}

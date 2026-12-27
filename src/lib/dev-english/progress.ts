@@ -7,6 +7,8 @@ import type {
   ErrorType,
   ListeningResult,
   SessionRecord,
+  VideoNote,
+  VideoRecord,
 } from '@/types/dev-english';
 import type { SRSCard } from '@/types/progress';
 import { calculateSM2, createNewCard, isCardDue } from '@/lib/srs';
@@ -41,7 +43,7 @@ export function getCardItemId(id: string): string {
 }
 
 export function createEmptyProgress(): DevEnglishProgress {
-  return { version: 1, cards: {}, sessions: {}, mistakeDrills: {}, updatedAt: new Date(0).toISOString() };
+  return { version: 1, cards: {}, sessions: {}, mistakeDrills: {}, notes: {}, videos: {}, updatedAt: new Date(0).toISOString() };
 }
 
 export function createSessionRecord(now: Date): SessionRecord {
@@ -71,6 +73,34 @@ function readListening(value: unknown): SessionRecord['listening'] {
     }
   }
   return listening;
+}
+
+function readNotes(value: unknown): DevEnglishProgress['notes'] {
+  const notes: DevEnglishProgress['notes'] = {};
+  for (const [id, note] of Object.entries(isRecord(value) ? value : {})) {
+    if (!isRecord(note)) continue;
+    const texts = [note.text, note.example, note.exampleVi, note.meaningVi, note.match, note.videoId, note.createdAt];
+    if (!texts.every((text) => typeof text === 'string')) continue;
+    if (typeof note.start !== 'number' || typeof note.end !== 'number') continue;
+    notes[id] = { useWhenVi: '', videoTitle: '', ...(note as Partial<VideoNote>), id } as VideoNote;
+  }
+  return notes;
+}
+
+function readVideos(value: unknown): DevEnglishProgress['videos'] {
+  const videos: DevEnglishProgress['videos'] = {};
+  for (const [id, video] of Object.entries(isRecord(value) ? value : {})) {
+    if (!isRecord(video) || typeof video.title !== 'string' || typeof video.updatedAt !== 'string') continue;
+    videos[id] = {
+      title: video.title,
+      author: typeof video.author === 'string' ? video.author : '',
+      time: typeof video.time === 'number' ? video.time : 0,
+      duration: typeof video.duration === 'number' ? video.duration : 0,
+      parts: isRecord(video.parts) ? (video.parts as VideoRecord['parts']) : {},
+      updatedAt: video.updatedAt,
+    };
+  }
+  return videos;
 }
 
 /** Read saved progress. Anything unreadable is dropped instead of breaking the page. */
@@ -119,6 +149,8 @@ export function parseProgress(raw: string | null): DevEnglishProgress {
     cards,
     sessions,
     mistakeDrills,
+    notes: readNotes(data.notes),
+    videos: readVideos(data.videos),
     updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : empty.updatedAt,
   };
 }
@@ -126,7 +158,11 @@ export function parseProgress(raw: string | null): DevEnglishProgress {
 /** Progress from a backup file, or null when the file holds none. */
 export function parseBackup(raw: string): DevEnglishProgress | null {
   const progress = parseProgress(raw);
-  return Object.keys(progress.cards).length + Object.keys(progress.sessions).length > 0 ? progress : null;
+  return isProgressEmpty(progress) ? null : progress;
+}
+
+export function isProgressEmpty({ cards, sessions, notes, videos }: DevEnglishProgress): boolean {
+  return [cards, sessions, notes, videos].every((group) => Object.keys(group).length === 0);
 }
 
 export function updateSession(

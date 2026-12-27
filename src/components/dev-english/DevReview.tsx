@@ -4,10 +4,10 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
-import { getDevItem } from '@/data/dev-english';
 import { useDevEnglishProgress } from '@/hooks/useDevEnglishProgress';
 import { useMounted } from '@/hooks/useMounted';
-import { REVIEW_BATCH, dueCardIds, getCardItemId, reviewCard } from '@/lib/dev-english/progress';
+import { findDueCards } from '@/lib/dev-english/video/notes';
+import { REVIEW_BATCH, reviewCard } from '@/lib/dev-english/progress';
 import { ReviewCards } from './ReviewCards';
 import { Panel, PrimaryButton, SecondaryButton } from './ui';
 import { SHORTCUT_SCOPE } from './useShortcuts';
@@ -30,7 +30,7 @@ export function DevReview() {
 function DueCards() {
   const router = useRouter();
   const { progress, update } = useDevEnglishProgress();
-  const findDue = () => dueCardIds(progress).filter((id) => getDevItem(getCardItemId(id)));
+  const findDue = () => findDueCards(progress);
   const [cardIds, setCardIds] = useState(() => findDue().slice(0, REVIEW_BATCH));
 
   if (cardIds.length === 0) {

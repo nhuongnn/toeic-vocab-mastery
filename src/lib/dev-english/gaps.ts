@@ -21,7 +21,7 @@ export interface GapCheck {
  * Short words that almost disappear in natural speech, with how they come out. Written in IPA, because
  * Vietnamese letters teach other sounds: "đờ" is not /ðə/.
  */
-const WEAK_WORDS: Record<string, string> = {
+export const WEAK_WORDS: Record<string, string> = {
   a: 'chỉ còn một âm /ə/, dính vào từ đứng trước',
   an: 'đọc là /ən/ và nối liền sang từ sau',
   the: 'đọc lướt là /ðə/, đầu lưỡi chạm nhẹ răng trên, không phải âm "đ"',

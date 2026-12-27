@@ -1,0 +1,93 @@
+import type { DevEnglishProgress, DevItem, VideoLine, VideoNote, VideoNoteKind, VideoRecord } from '@/types/dev-english';
+import { getDevItem } from '@/data/dev-english';
+import { MAX_DUE_FOR_NEW, cardId, dueCardIds, getCardItemId, introduceItem } from '../progress';
+
+/** A phrase of the lessons, or one the learner saved from a video. */
+export function findItem(progress: DevEnglishProgress, id: string): DevItem | undefined {
+  return getDevItem(id) ?? progress.notes[id];
+}
+
+/** Due cards whose phrase still exists. */
+export function findDueCards(progress: DevEnglishProgress, now?: Date): string[] {
+  return dueCardIds(progress, now).filter((id) => findItem(progress, getCardItemId(id)));
+}
+
+function slug(text: string): string {
+  return text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
+interface NoteDraft {
+  kind: VideoNoteKind;
+  videoId: string;
+  videoTitle: string;
+  line: VideoLine;
+  /** Words from `from` up to, not including, `to`. */
+  from: number;
+  to: number;
+  meaningVi: string;
+  useWhenVi: string;
+  exampleVi: string;
+}
+
+export function splitWords(text: string): string[] {
+  return text.split(/\s+/).filter(Boolean);
+}
+
+/** The chosen words without the comma or full stop that follows them. */
+export function getTarget(text: string, from: number, to: number): string {
+  return splitWords(text).slice(from, to).join(' ').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+}
+
+export function createNote(draft: NoteDraft, now: Date = new Date()): VideoNote {
+  const { line, from, to } = draft;
+  const words = splitWords(line.text);
+  const target = getTarget(line.text, from, to);
+  const chosen = words.slice(from, to).join(' ');
+  const at = chosen.indexOf(target);
+  const marked = `${chosen.slice(0, at)}[[${target}]]${chosen.slice(at + target.length)}`;
+  return {
+    // The same phrase saved from two videos is one card, not two.
+    id: `note:${slug(target)}`,
+    kind: draft.kind,
+    text: target,
+    meaningVi: draft.meaningVi.trim(),
+    useWhenVi: draft.useWhenVi.trim(),
+    example: [...words.slice(0, from), marked, ...words.slice(to)].join(' '),
+    exampleVi: draft.exampleVi.trim(),
+    match: `\\b${target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`,
+    videoId: draft.videoId,
+    videoTitle: draft.videoTitle,
+    start: line.start,
+    end: line.end,
+    createdAt: now.toISOString(),
+  };
+}
+
+/** While too many cards are due, a note is kept without a card, as new phrases of the lessons are. */
+export function saveNote(progress: DevEnglishProgress, note: VideoNote, now: Date = new Date()): DevEnglishProgress {
+  const next = { ...progress, notes: { ...progress.notes, [note.id]: note }, updatedAt: now.toISOString() };
+  return findDueCards(progress, now).length > MAX_DUE_FOR_NEW ? next : introduceItem(next, note.id, false, now);
+}
+
+export function deleteNote(progress: DevEnglishProgress, id: string, now: Date = new Date()): DevEnglishProgress {
+  const notes = { ...progress.notes };
+  const cards = { ...progress.cards };
+  delete notes[id];
+  delete cards[cardId(id)];
+  return { ...progress, notes, cards, updatedAt: now.toISOString() };
+}
+
+export function updateVideo(
+  progress: DevEnglishProgress,
+  videoId: string,
+  change: (record: VideoRecord) => Partial<VideoRecord>,
+  now: Date = new Date()
+): DevEnglishProgress {
+  const updatedAt = now.toISOString();
+  const current = progress.videos[videoId] ?? { title: '', author: '', time: 0, duration: 0, parts: {}, updatedAt };
+  return {
+    ...progress,
+    videos: { ...progress.videos, [videoId]: { ...current, ...change(current), updatedAt } },
+    updatedAt,
+  };
+}

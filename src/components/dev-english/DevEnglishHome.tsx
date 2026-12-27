@@ -4,21 +4,20 @@ import React from 'react';
 import Link from 'next/link';
 import { Check, ChevronRight } from 'lucide-react';
 import type { DevEnglishProgress } from '@/types/dev-english';
-import { devItems, devSessions, devWeeks, getDevItem, getSessionLabel, mistakeTopics } from '@/data/dev-english';
+import { devItems, devSessions, devWeeks, getSessionLabel, mistakeTopics } from '@/data/dev-english';
 import { useDevEnglishProgress } from '@/hooks/useDevEnglishProgress';
 import { useMounted } from '@/hooks/useMounted';
 import {
   MAX_DUE_FOR_NEW,
   SESSION_STEPS,
   cardId,
-  dueCardIds,
-  getCardItemId,
   getChatStats,
   getListeningScore,
   getNextSession,
   getOpenSteps,
   updateSession,
 } from '@/lib/dev-english/progress';
+import { findDueCards } from '@/lib/dev-english/video/notes';
 import { groupMistakes } from '@/lib/dev-english/mistakes';
 import { Backup } from './Backup';
 import { STEP_LABELS } from './SessionPlayer';
@@ -55,7 +54,7 @@ export function DevEnglishHome() {
   const mounted = useMounted();
   const { progress, update } = useDevEnglishProgress();
   const next = getNextSession(progress, devSessions);
-  const due = mounted ? dueCardIds(progress).filter((id) => getDevItem(getCardItemId(id))).length : 0;
+  const due = mounted ? findDueCards(progress).length : 0;
   const summary = mounted ? getSummary(progress) : [];
   // The week being studied comes first.
   const weeks = [...devWeeks].sort((a, b) => Number(b.week === next?.week) - Number(a.week === next?.week));
@@ -168,6 +167,22 @@ export function DevEnglishHome() {
           ))}
         </dl>
       )}
+
+      <section className="space-y-2">
+        <h2 className="text-lg font-bold text-slate-100">Nghe thêm bằng video</h2>
+        <p className="text-base leading-relaxed text-slate-300">
+          Fireship, ByteByteGo, Dan Vega, Java Brains, Amigoscode, Syntax, hoặc link YouTube bất kỳ. Xem lại từng câu và lưu cụm
+          hay dùng.
+        </p>
+        <div className="flex flex-wrap gap-x-6">
+          <Link href="/dev-english/videos" className="py-2 text-sm font-medium text-indigo-400 underline">
+            Chọn video
+          </Link>
+          <Link href="/dev-english/notes" className="py-2 text-sm font-medium text-indigo-400 underline">
+            Sổ ghi từ video{mounted && ` (${Object.keys(progress.notes).length})`}
+          </Link>
+        </div>
+      </section>
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-x-4">

@@ -688,7 +688,7 @@ function GapLine({
 }
 
 /** The sentence with the words that were not heard underlined. */
-function CheckedLine({ parts, gaps, checks }: { parts: string[]; gaps: string[]; checks: GapCheck[] | null }) {
+export function CheckedLine({ parts, gaps, checks }: { parts: string[]; gaps: string[]; checks: GapCheck[] | null }) {
   return parts.map((part, at) => (
     <React.Fragment key={at}>
       {part}
@@ -711,7 +711,7 @@ function CheckedLine({ parts, gaps, checks }: { parts: string[]; gaps: string[];
 }
 
 /** How to spell what was heard, and why the missing words were hard to hear. */
-function WordNotes({ checks }: { checks: GapCheck[] }) {
+export function WordNotes({ checks }: { checks: GapCheck[] }) {
   const slips = checks.flatMap(({ words }) => words.flatMap((word) => (word.status === 'spelling' ? [word] : [])));
   const tips = new Map(
     getLostWords(checks).flatMap((word) => {

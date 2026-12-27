@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import { getDevItem } from '@/data/dev-english';
+import { useDevEnglishProgress } from '@/hooks/useDevEnglishProgress';
+import { findItem } from '@/lib/dev-english/video/notes';
 import { getCardItemId } from '@/lib/dev-english/progress';
 import { GapPrompt } from './GapPrompt';
 import { Panel, PrimaryButton } from './ui';
@@ -15,6 +16,7 @@ interface Props {
 }
 
 export function ReviewCards({ cardIds, onGrade, onDone, doneLabel }: Props) {
+  const { progress } = useDevEnglishProgress();
   const [index, setIndex] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
 
@@ -32,7 +34,7 @@ export function ReviewCards({ cardIds, onGrade, onDone, doneLabel }: Props) {
   }
 
   const id = cardIds[index];
-  const item = getDevItem(getCardItemId(id));
+  const item = findItem(progress, getCardItemId(id));
   if (!item) return null;
 
   const answer = (correct: boolean) => {

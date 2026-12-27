@@ -4,15 +4,13 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import type { DevEnglishProgress, SessionRecord } from '@/types/dev-english';
-import { devSessions, getDevItem, getDevSession, getSessionLabel } from '@/data/dev-english';
+import { devSessions, getDevSession, getSessionLabel } from '@/data/dev-english';
 import { useDevEnglishProgress, type UpdateDevEnglish } from '@/hooks/useDevEnglishProgress';
 import { useMounted } from '@/hooks/useMounted';
 import {
   REVIEW_BATCH,
   SESSION_STEPS,
   createSessionRecord,
-  dueCardIds,
-  getCardItemId,
   getNextSession,
   getOpenSteps,
   introduceItem,
@@ -20,6 +18,7 @@ import {
   updateSession,
   type SessionStep,
 } from '@/lib/dev-english/progress';
+import { findDueCards } from '@/lib/dev-english/video/notes';
 import { ChatStep } from './ChatStep';
 import { LearnStep } from './LearnStep';
 import { ListeningStep } from './ListeningStep';
@@ -35,10 +34,6 @@ export const STEP_LABELS: Record<SessionStep, { label: string; minutes: number }
   chat: { label: 'Chat', minutes: 13 },
   wrap: { label: 'Chốt', minutes: 3 },
 };
-
-function findDue(progress: DevEnglishProgress): string[] {
-  return dueCardIds(progress).filter((id) => getDevItem(getCardItemId(id)));
-}
 
 export function SessionPlayer({ sessionId }: { sessionId: string }) {
   const mounted = useMounted();
@@ -108,7 +103,7 @@ function Player({ sessionId }: { sessionId: string }) {
           <LearnStep
             session={session}
             record={record}
-            due={findDue(progress).length}
+            due={findDueCards(progress).length}
             onItemTyped={(itemId, correct) =>
               update((current) =>
                 updateSession(introduceItem(current, itemId, correct), sessionId, (saved) => ({
@@ -152,7 +147,7 @@ function ReviewStep({
   update: UpdateDevEnglish;
   onDone: () => void;
 }) {
-  const [cardIds] = useState(() => findDue(progress).slice(0, REVIEW_BATCH));
+  const [cardIds] = useState(() => findDueCards(progress).slice(0, REVIEW_BATCH));
 
   if (cardIds.length === 0) {
     return (

@@ -267,6 +267,9 @@ Sam trả lời tiếp như đồng nghiệp bình thường: *"Ah, classic. Did
 | `/dev-english/phrases` | Tất cả cụm theo buổi, có nút nghe, lọc theo chưa học, đang học, đã thuộc. Có chế độ lật thẻ để luyện thêm, không lưu và không đổi lịch ôn |
 | `/dev-english/mistakes` | Ba nhóm lỗi hay gặp, xếp theo số lần mắc khi chat, mỗi nhóm 10 câu luyện |
 | `/dev-english/chat` | Chat tự do với đồng nghiệp AI, có sửa câu, ngoài giờ học |
+| `/dev-english/videos` | Mở video YouTube bất kỳ bằng link, video mới của 6 kênh, video đã tải, video đang xem |
+| `/dev-english/videos/watch?v=…` | Xem và luyện nghe một video (giai đoạn 1e) |
+| `/dev-english/notes` | Từ, cụm và ngữ pháp đã lưu từ video |
 | `/dev-english/phrasebook` | Tra cụm theo tình huống, có nút copy, dùng ngay khi làm việc |
 
 ### Chat
@@ -491,6 +494,34 @@ Làm ngày 21/12/2026, trước khi người học bắt đầu tuần 4.
 
 Luật cũ dồn tới khoảng 540 thẻ, trễ khoảng 17 ngày. Đổi lại, số cụm học được giờ phụ thuộc vào việc ôn, nên mục tiêu 600 cụm ở mục 1 không đạt được với nhịp này.
 
+### Giai đoạn 1e: học nghe bằng video YouTube (xong)
+
+Làm ngày 27/12/2026. Kênh có sẵn: ByteByteGo, Dan Vega, Java Brains, Amigoscode, Syntax, Fireship. Thêm kênh trong `src/data/dev-english/video-channels.ts`.
+
+| Tính năng | Cách làm | Căn cứ |
+|---|---|---|
+| Phụ đề theo từng câu, ẩn hiện được | Ghép phụ đề thành câu tối đa 16 từ, chạm để nghe lại, lặp câu, dừng sau mỗi câu | Phân tích tổng hợp: phụ đề cùng ngôn ngữ giúp hiểu và học từ (Montero Perez và cộng sự, 2013) |
+| Luyện từng đoạn khoảng 1 phút | Nghe không chữ, điền từ, xem chữ, nghe lại, tự chấm trước và sau | Dùng lại 4 bước đã hợp với người học ở tuần 3 |
+| Nhại lại (shadowing) | Ghi âm rồi nghe lần lượt câu gốc và câu của mình. Bản ghi không gửi đi đâu | Hamada 2016: điểm điền từ khi nghe tăng sau một tháng, rõ nhất ở trình độ thấp. Chưa chắc giúp hiểu cả bài |
+| Lưu cụm và ôn lại | Vào chung bộ thẻ gõ của `/dev-english/review`, cũng bị chặn khi còn hơn 30 thẻ | Kim và Webb 2022: ôn giãn cách có tác động từ vừa tới lớn |
+| Tab "Đáng học" | Đếm cụm hay dùng, 13 nhóm ngữ pháp và từ lặp lại từ 3 lần, kèm số video khác đã xem có cùng mục | Cụm và ngữ pháp chọn theo mục 2 |
+
+**Tải về máy** chỉ có khi mở app trên chính máy mình (`localhost`). Chạy `npm run setup:videos` một lần để cài yt-dlp, ffmpeg và Deno vào `.videos/bin` (git bỏ qua). Video 720p nằm ở `.videos/<id>/`, kèm phụ đề nên xem và luyện được khi không có mạng. Bản trên web không tải được: máy chủ không có ổ đĩa riêng của người học.
+
+Những điều học được:
+
+- yt-dlp không nhận Node 20. Không có Deno thì YouTube lúc cho tải, lúc trả lỗi 403.
+- Nhiều video không còn bản gộp sẵn hình và tiếng, nên bắt buộc có ffmpeg.
+- Tốc độ nói đo trên một video mỗi kênh: ByteByteGo 155 từ/phút, Amigoscode 168, Syntax 170, Java Brains 174, Dan Vega 194, Fireship 206. Nên bắt đầu từ ByteByteGo.
+
+Hạn chế:
+
+- **Phụ đề trên bản web chưa được kiểm tra.** YouTube có thể chặn máy chủ của Vercel. Khi đó dán phụ đề chép từ YouTube, hoặc mở file .srt, .vtt.
+- Phụ đề tự động có thể sai vài từ. Khi điền từ có nút bỏ câu có phụ đề sai.
+- Ngữ pháp tìm bằng mẫu câu nên đôi khi nhận nhầm.
+- Tiến độ trên `localhost` và trên web là hai nơi khác nhau. Chuyển bằng file sao lưu; khôi phục sẽ thay toàn bộ chứ không gộp.
+- Tải video không được điều khoản của YouTube cho phép nếu YouTube không cung cấp nút tải. Chỉ dùng để tự học, không chia sẻ file.
+
 ### Giai đoạn 2: đo lường và đồng bộ
 
 Bài đầu vào tuần 0, sổ lỗi, chat tự do, bảng Supabase và hàm merge.
@@ -532,3 +563,6 @@ Trước khi viết code cần đọc hướng dẫn trong `node_modules/next/di
 - Kỹ thuật 4/3/2: [Tran và Saito 2021, bản tóm tắt](https://discovery.ucl.ac.uk/10156231/1/OASIS_Summary_Tran_and_Saito_2021.pdf), [bài tổng quan, American English](https://americanenglish.state.gov/files/ae/resource_files/63_3_p02-08.pdf)
 - [Transcript Changelog](https://github.com/thechangelog/transcripts), [NGSL-Spoken](https://www.newgeneralservicelist.com/ngsl-spoken), [AMI Corpus](https://groups.inf.ed.ac.uk/ami/corpus/)
 - [Bảng giá Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/)
+- Phụ đề khi xem video: Montero Perez, Van den Noortgate và Desmet 2013, *System* 41, 720–739. Mới đọc phần trích trong các bài tổng quan
+- Shadowing: [Hamada, bài tổng quan](https://journals.sagepub.com/doi/10.1177/0033688218771380)
+- Ôn giãn cách: [Kim và Webb 2022, bản tóm tắt](https://eld.bl.uk/catalog/100152978253_0x000001)

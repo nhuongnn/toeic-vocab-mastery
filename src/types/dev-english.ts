@@ -210,6 +210,10 @@ export interface DevEnglishProgress {
   sessions: Record<string, SessionRecord>;
   /** Last answer to each sentence of the mistake lessons. */
   mistakeDrills: Record<string, boolean>;
+  /** Saved from videos, keyed by item id. */
+  notes: Record<string, VideoNote>;
+  /** Watched videos, keyed by YouTube id. */
+  videos: Record<string, VideoRecord>;
   updatedAt: string;
 }
 
@@ -218,4 +222,98 @@ export interface ChatTurnResponse {
   correction: Correction | null;
   source: 'ai' | 'scripted';
   noticeVi?: string;
+}
+
+/** One caption sentence of a video. */
+export interface VideoLine {
+  text: string;
+  /** Seconds from the start of the video. */
+  start: number;
+  end: number;
+}
+
+export interface VideoTranscript {
+  videoId: string;
+  title: string;
+  author: string;
+  /** Seconds. 0 when unknown. */
+  duration: number;
+  /** "auto" captions are made by speech recognition and can be wrong. "pasted" ones came from the learner. */
+  source: 'manual' | 'auto' | 'pasted';
+  lines: VideoLine[];
+}
+
+export type VideoNoteKind = 'phrase' | 'grammar';
+
+/** Something saved from a video. It is reviewed exactly like a phrase of the lessons. */
+export interface VideoNote extends DevItem {
+  kind: VideoNoteKind;
+  videoId: string;
+  videoTitle: string;
+  /** Seconds, so the original sentence can be heard again. */
+  start: number;
+  end: number;
+  createdAt: string;
+}
+
+export type Understood = NonNullable<ListeningResult['relisten']>;
+
+/** Practice of one part of a video, about a minute long. */
+export interface VideoPartRecord {
+  /** How much was understood before and after the work on it. */
+  before?: Understood;
+  after?: Understood;
+  heard?: number;
+  gaps?: number;
+}
+
+export interface VideoRecord {
+  title: string;
+  author: string;
+  /** Where the learner stopped, in seconds. */
+  time: number;
+  duration: number;
+  /** Keyed by the index of the part. */
+  parts: Record<string, VideoPartRecord>;
+  updatedAt: string;
+}
+
+export interface FeedVideo {
+  id: string;
+  title: string;
+  author: string;
+  publishedAt: string;
+}
+
+export interface SavedVideo {
+  id: string;
+  title: string;
+  author: string;
+  duration: number;
+  bytes: number;
+  savedAt: string;
+}
+
+export interface VideoDownload {
+  id: string;
+  title: string;
+  /** 0 to 100. */
+  percent: number;
+  status: 'running' | 'failed';
+  errorVi?: string;
+}
+
+export interface VideoLibrary {
+  /** False on the deployed site: files are only kept by the app running on the learner's own machine. */
+  enabled: boolean;
+  /** The programs that download are installed. */
+  ready: boolean;
+  saved: SavedVideo[];
+  downloads: VideoDownload[];
+}
+
+export interface VideoExplanation {
+  meaningVi: string;
+  useWhenVi: string;
+  exampleVi: string;
 }

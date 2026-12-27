@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { VideoLine } from '@/types/dev-english';
 import { findLineAt } from '@/lib/dev-english/video/transcript';
-import { createFileEngine, createYouTubeEngine, type Engine, type EngineProblem } from './engines';
+import { createFileEngine, createYouTubeEngine, type Engine, type EngineProblem, type FileSource, type MediaInfo } from './engines';
 
 interface Range {
   /** What was asked for. The position reported stays inside it. */
@@ -45,17 +45,23 @@ const TICK_MS = 50;
 const SLACK_SECONDS = 1.5;
 
 /**
- * Plays a video inside the element that hostRef is given to. A saved file is used when there is one.
+ * Plays a video inside the element that hostRef is given to. A file is used when there is one.
  * `pad` widens every sentence, for captions whose times are not exact.
  */
-export function useVideoPlayer(videoId: string, fileUrl: string | null, startAt: number, pad = 0) {
+export function useVideoPlayer(videoId: string, source: FileSource | null, startAt: number, info: MediaInfo, pad = 0) {
+  const url = source?.url ?? null;
+  const soundOnly = source?.soundOnly ?? false;
   const hostRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<Engine | null>(null);
   const rangeRef = useRef<Range | null>(null);
   const positionRef = useRef(startAt);
   const rateRef = useRef(1);
   /** What was playing when the source changed: a finished download must not stop the learner. */
-  const lastRef = useRef<{ fileUrl: string | null; playing: boolean } | null>(null);
+  const lastRef = useRef<{ source: string; playing: boolean } | null>(null);
+  const infoRef = useRef(info);
+  useEffect(() => {
+    infoRef.current = info;
+  });
   const [ready, setReady] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [problem, setProblem] = useState<EngineProblem | null>(null);
@@ -64,7 +70,9 @@ export function useVideoPlayer(videoId: string, fileUrl: string | null, startAt:
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-    const resume = lastRef.current?.playing === true && lastRef.current.fileUrl !== fileUrl;
+    // Not when the page is only shown again: then the sound would start by itself.
+    const sourceKey = `${soundOnly} ${url}`;
+    const resume = lastRef.current?.playing === true && lastRef.current.source !== sourceKey;
     let isPlaying = false;
     const events = {
       onReady: () => {
@@ -80,13 +88,14 @@ export function useVideoPlayer(videoId: string, fileUrl: string | null, startAt:
         if (now && rangeRef.current?.ended) rangeRef.current = null;
       },
       onProblem: setProblem,
+      onTime: () => follow(),
     };
-    const engine = fileUrl
-      ? createFileEngine(host, fileUrl, positionRef.current, events)
+    const engine = url
+      ? createFileEngine(host, { url, soundOnly }, positionRef.current, () => infoRef.current, events)
       : createYouTubeEngine(host, videoId, positionRef.current, events);
     engineRef.current = engine;
 
-    const timer = setInterval(() => {
+    function follow() {
       const time = engine.getTime();
       const range = rangeRef.current;
       if (range && !range.ended) {
@@ -106,12 +115,13 @@ export function useVideoPlayer(videoId: string, fileUrl: string | null, startAt:
         }
       }
       positionRef.current = time;
-    }, TICK_MS);
+    }
+    const timer = setInterval(follow, TICK_MS);
 
     // Pages stay mounted but hidden after navigation, so the sound has to be stopped here.
     return () => {
       clearInterval(timer);
-      lastRef.current = { fileUrl, playing: isPlaying };
+      lastRef.current = { source: sourceKey, playing: isPlaying };
       engineRef.current = null;
       rangeRef.current = null;
       engine.destroy();
@@ -119,7 +129,7 @@ export function useVideoPlayer(videoId: string, fileUrl: string | null, startAt:
       setPlaying(false);
       setProblem(null);
     };
-  }, [videoId, fileUrl]);
+  }, [videoId, url, soundOnly]);
 
   const setRate = useCallback((next: number) => {
     rateRef.current = next;

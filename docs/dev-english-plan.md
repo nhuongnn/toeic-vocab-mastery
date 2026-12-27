@@ -530,6 +530,7 @@ Hạn chế:
 - Chạy job đó ở `localhost` thì lấy được phụ đề gốc của YouTube, không tốn lượt AI: `curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/dev-english/videos/captions/run`.
 - Độ dài video lấy từ `countTokens` của Gemini (32 token âm thanh mỗi giây), vì YouTube không trả cho Vercel.
 - **Kênh tự thêm** (tối đa 10) và **dấu "Đang học"** nằm trong tiến độ, nên được đồng bộ và sao lưu cùng.
+- **Chỉ nghe (khi tắt màn hình)**: điện thoại dừng khung YouTube khi khóa màn hình và trang web không can thiệp được. Vì vậy app phát file âm thanh bằng thẻ `<audio>` riêng, có nút trên màn hình khóa (Media Session). File lấy từ video đã tải trên máy tính (`/library/[id]/audio`), chép sang điện thoại rồi thêm ở trang video; nó nằm trong IndexedDB `dev_english_audio` của trình duyệt đó, không đồng bộ. Chưa thử trên điện thoại thật.
 - Phụ đề tự động có thể sai vài từ. Khi điền từ có nút bỏ câu có phụ đề sai.
 - Ngữ pháp tìm bằng mẫu câu nên đôi khi nhận nhầm.
 - Tiến độ trên `localhost` và trên web là hai nơi khác nhau. Đăng nhập cùng tài khoản ở cả hai nơi thì được gộp. Khôi phục từ file sẽ thay toàn bộ chứ không gộp.

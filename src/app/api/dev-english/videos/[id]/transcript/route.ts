@@ -23,14 +23,14 @@ export async function GET(request: NextRequest, ctx: RouteContext<'/api/dev-engl
     after(() => shareTranscript(saved));
     return NextResponse.json(saved);
   }
-  // YouTube refuses the deployed site, so there the shared copy comes first.
-  const shared = isLocal ? null : await readSharedTranscript(id);
-  let transcript = shared ?? (await fetchTranscript(id));
-  if (isLocal) {
-    if (transcript?.lines.length) {
-      const fresh = transcript;
-      after(() => shareTranscript(fresh));
-    } else transcript = (await readSharedTranscript(id)) ?? transcript;
+  // The shared copy comes first: YouTube refuses the deployed site, and soon anybody who asks too often.
+  // The learner's machine asks again only to replace what AI wrote.
+  const shared = await readSharedTranscript(id);
+  let transcript = shared;
+  if (!shared || (isLocal && shared.source === 'ai')) {
+    const fresh = await fetchTranscript(id);
+    if (isLocal && fresh?.lines.length) after(() => shareTranscript(fresh));
+    transcript = fresh?.lines.length ? fresh : (shared ?? fresh);
   }
   if (!transcript) {
     return NextResponse.json({ error: 'Không tìm thấy video này, hoặc YouTube chưa trả lời.' }, { status: 502 });

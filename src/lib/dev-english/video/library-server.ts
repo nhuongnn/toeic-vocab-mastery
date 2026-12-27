@@ -14,6 +14,7 @@ import { VIDEO_ID } from './youtube';
 const ROOT = path.join(/* turbopackIgnore: true */ process.cwd(), '.videos');
 const BIN = path.join(ROOT, 'bin');
 const VIDEO_FILE = 'video.mp4';
+const AUDIO_FILE = 'audio.m4a';
 const META_FILE = 'meta.json';
 const TRANSCRIPT_FILE = 'transcript.json';
 
@@ -109,6 +110,33 @@ export async function findVideoFile(id: string): Promise<{ file: string; size: n
   const file = path.join(folder, VIDEO_FILE);
   const info = await stat(file).catch(() => null);
   return info ? { file, size: info.size } : null;
+}
+
+/** The sound of a saved video, taken out of it once. */
+export async function extractAudio(id: string): Promise<{ file: string; size: number; title: string } | null> {
+  const folder = getFolder(id);
+  const [video, meta, ffmpeg] = await Promise.all([findVideoFile(id), readJson<SavedVideo>(path.join(folder, META_FILE)), findTool('ffmpeg')]);
+  if (!video || !meta) return null;
+  const file = path.join(folder, AUDIO_FILE);
+  if (!(await stat(file).catch(() => null))) {
+    if (!ffmpeg) return null;
+    // Under another name first, so a half-written file is never handed out.
+    const part = path.join(folder, `audio-${Date.now()}.part.m4a`);
+    const extract = (codec: string) =>
+      new Promise<boolean>((resolve) => {
+        const args = ['-loglevel', 'error', '-y', '-i', video.file, '-vn', '-c:a', codec, '-movflags', '+faststart', part];
+        const child = spawn(ffmpeg, args, { stdio: 'ignore' });
+        child.on('error', () => resolve(false));
+        child.on('close', (code) => resolve(code === 0));
+      });
+    // A few videos have sound that does not fit into this kind of file as it is.
+    if (!(await extract('copy')) && !(await extract('aac'))) {
+      await rm(part, { force: true });
+      return null;
+    }
+    await rename(part, file);
+  }
+  return { file, size: (await stat(file)).size, title: meta.title };
 }
 
 export async function readSavedTranscript(id: string): Promise<VideoTranscript | null> {

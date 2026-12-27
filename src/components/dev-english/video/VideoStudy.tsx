@@ -17,9 +17,11 @@ import { SHORTCUT_SCOPE } from '../useShortcuts';
 import { LearningButton } from './LearningButton';
 import { Insights } from './Insights';
 import { LineStudy } from './LineStudy';
+import { ListenOnly } from './ListenOnly';
 import { NoteList } from './NoteList';
 import { PartPractice } from './PartPractice';
 import { SavedVideoControls } from './SavedVideoControls';
+import { useAudioFile } from './useAudioFile';
 import { getFileUrl, useVideoLibrary } from './useVideoLibrary';
 import { useVideoPlayer, type VideoPlayer } from './useVideoPlayer';
 
@@ -109,6 +111,10 @@ function Study({ videoId, linkedTime }: { videoId: string; linkedTime: number })
   // Wait for the answer, so a saved video does not first load from YouTube.
   const [libraryLate, setLibraryLate] = useState(false);
   const [tab, setTab] = useState<Tab>('watch');
+  const [listening, setListening] = useState(false);
+  const audio = useAudioFile(videoId);
+  const savedUrl = isSaved ? getFileUrl(videoId) : null;
+  const soundUrl = audio.url ?? savedUrl;
   const transcript = state?.transcript ?? null;
   const lines = transcript?.lines ?? [];
   const title = transcript?.title || record?.title || 'Video YouTube';
@@ -153,12 +159,23 @@ function Study({ videoId, linkedTime }: { videoId: string; linkedTime: number })
       {controls.library || libraryLate ? (
         <PlayerArea
           videoId={videoId}
-          fileUrl={isSaved ? getFileUrl(videoId) : null}
+          url={listening && soundUrl ? soundUrl : savedUrl}
+          soundOnly={listening && soundUrl !== null}
+          title={title}
+          author={transcript?.author || record?.author || ''}
           startAt={startAt}
           pad={transcript?.source === 'ai' ? AI_PAD_SECONDS : 0}
           onTime={rememberTime}
           below={
-            <div className="space-y-2">
+            <div className="space-y-4">
+              <ListenOnly
+                audio={audio}
+                duration={transcript?.duration || record?.duration || 0}
+                downloadUrl={isSaved ? `/api/dev-english/videos/library/${videoId}/audio` : null}
+                canListen={soundUrl !== null}
+                listening={listening && soundUrl !== null}
+                onChange={setListening}
+              />
               <SavedVideoControls id={videoId} controls={controls} />
               {controls.error && <p role="alert" className="text-sm text-rose-400">{controls.error}</p>}
             </div>
@@ -229,7 +246,10 @@ const PROBLEMS = {
 
 function PlayerArea({
   videoId,
-  fileUrl,
+  url,
+  soundOnly,
+  title,
+  author,
   startAt,
   pad,
   onTime,
@@ -237,14 +257,23 @@ function PlayerArea({
   children,
 }: {
   videoId: string;
-  fileUrl: string | null;
+  url: string | null;
+  soundOnly: boolean;
+  title: string;
+  author: string;
   startAt: number;
   pad: number;
   onTime: (time: number) => void;
   below: React.ReactNode;
   children: (player: VideoPlayer) => React.ReactNode;
 }) {
-  const { hostRef, player } = useVideoPlayer(videoId, fileUrl, startAt, pad);
+  const { hostRef, player } = useVideoPlayer(
+    videoId,
+    url ? { url, soundOnly } : null,
+    startAt,
+    { title, author, artwork: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` },
+    pad
+  );
   const onTimeRef = useRef(onTime);
   useEffect(() => {
     onTimeRef.current = onTime;
@@ -264,7 +293,7 @@ function PlayerArea({
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
       <div className="space-y-4 lg:sticky lg:top-20">
-        <div ref={hostRef} className="aspect-video w-full overflow-hidden rounded-2xl bg-black [&_iframe]:h-full [&_iframe]:w-full" />
+        <div ref={hostRef} className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black [&_iframe]:h-full [&_iframe]:w-full" />
         {player.problem && (
           <p role="alert" className="text-sm leading-relaxed text-rose-400">
             {PROBLEMS[player.problem]}{' '}

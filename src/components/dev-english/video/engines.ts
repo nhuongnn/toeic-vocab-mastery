@@ -17,6 +17,21 @@ export interface EngineEvents {
   onReady: () => void;
   onPlaying: (playing: boolean) => void;
   onProblem: (problem: EngineProblem) => void;
+  /** The position moved. Unlike a timer, this also comes on time while the screen is off. */
+  onTime?: () => void;
+}
+
+export interface FileSource {
+  url: string;
+  /** Phones pause a video when the screen goes off, but not a sound. */
+  soundOnly: boolean;
+}
+
+/** Shown on the lock screen. */
+export interface MediaInfo {
+  title: string;
+  author: string;
+  artwork: string;
 }
 
 interface YouTubePlayer {
@@ -138,12 +153,60 @@ export function createYouTubeEngine(host: HTMLElement, videoId: string, startAt:
   };
 }
 
-export function createFileEngine(host: HTMLElement, src: string, startAt: number, events: EngineEvents): Engine {
-  const video = document.createElement('video');
+const SKIP_SECONDS = 10;
+
+/** Buttons on the lock screen, on headphones and on the keyboard. Returns the way to take them away again. */
+function connectMediaKeys(media: HTMLMediaElement, info: MediaInfo): () => void {
+  const session = navigator.mediaSession;
+  if (!session || typeof MediaMetadata === 'undefined') return () => undefined;
+  const jump = (seconds: number) => {
+    media.currentTime = Math.max(0, Math.min(media.duration || Infinity, seconds));
+  };
+  const actions: [MediaSessionAction, MediaSessionActionHandler][] = [
+    ['play', () => void media.play().catch(() => undefined)],
+    ['pause', () => media.pause()],
+    ['seekbackward', ({ seekOffset }) => jump(media.currentTime - (seekOffset ?? SKIP_SECONDS))],
+    ['seekforward', ({ seekOffset }) => jump(media.currentTime + (seekOffset ?? SKIP_SECONDS))],
+    ['seekto', ({ seekTime }) => jump(seekTime ?? media.currentTime)],
+  ];
+  const set = (action: MediaSessionAction, handler: MediaSessionActionHandler | null) => {
+    try {
+      session.setActionHandler(action, handler);
+    } catch {
+      // This browser does not know the button.
+    }
+  };
+  session.metadata = new MediaMetadata({ title: info.title, artist: info.author, artwork: [{ src: info.artwork }] });
+  actions.forEach(([action, handler]) => set(action, handler));
+  return () => {
+    session.metadata = null;
+    actions.forEach(([action]) => set(action, null));
+  };
+}
+
+export function createFileEngine(
+  host: HTMLElement,
+  { url, soundOnly }: FileSource,
+  startAt: number,
+  /** The title is often known only after the player was made. */
+  getInfo: () => MediaInfo,
+  events: EngineEvents
+): Engine {
+  const video = document.createElement(soundOnly ? 'audio' : 'video');
   video.controls = true;
-  video.playsInline = true;
   video.preload = 'metadata';
-  video.className = 'h-full w-full';
+  if (video instanceof HTMLVideoElement) {
+    video.playsInline = true;
+    video.className = 'h-full w-full';
+  } else {
+    video.className = 'absolute inset-x-3 bottom-3 w-[calc(100%-1.5rem)]';
+    const picture = document.createElement('img');
+    picture.src = getInfo().artwork;
+    picture.alt = '';
+    picture.className = 'h-full w-full object-cover opacity-60';
+    host.append(picture);
+  }
+  let disconnect = () => {};
   let destroyed = false;
   const on = (name: string, action: () => void) =>
     video.addEventListener(name, () => {
@@ -153,11 +216,16 @@ export function createFileEngine(host: HTMLElement, src: string, startAt: number
     if (startAt > 0) video.currentTime = startAt;
     events.onReady();
   });
-  on('play', () => events.onPlaying(true));
+  on('timeupdate', () => events.onTime?.());
+  on('play', () => {
+    disconnect();
+    disconnect = connectMediaKeys(video, getInfo());
+    events.onPlaying(true);
+  });
   on('pause', () => events.onPlaying(false));
   on('ended', () => events.onPlaying(false));
   on('error', () => events.onProblem('missing'));
-  video.src = src;
+  video.src = url;
   host.append(video);
   return {
     getTime: () => (video.readyState >= HTMLMediaElement.HAVE_METADATA ? video.currentTime : startAt),
@@ -173,6 +241,7 @@ export function createFileEngine(host: HTMLElement, src: string, startAt: number
     },
     destroy: () => {
       destroyed = true;
+      disconnect();
       video.pause();
       // Closes the connection, so the file is free to be deleted.
       video.removeAttribute('src');

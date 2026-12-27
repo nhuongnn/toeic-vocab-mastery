@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import type { VideoTranscript } from '@/types/dev-english';
+import { useAuth } from '@/contexts/AuthContext';
 import { useDevEnglishProgress } from '@/hooks/useDevEnglishProgress';
 import { useMounted } from '@/hooks/useMounted';
 import { updateVideo } from '@/lib/dev-english/video/notes';
@@ -31,6 +32,8 @@ type Tab = (typeof TABS)[number]['id'];
 
 const RATES = [0.75, 1, 1.25];
 const SAVE_EVERY_MS = 5000;
+/** Gemini's times are off by up to a second. Hearing a neighbouring word beats losing one. */
+const AI_PAD_SECONDS = 0.4;
 
 /** Opened as ?v=<YouTube id>, with &t=<seconds> to start at a moment. */
 export function VideoStudy() {
@@ -61,17 +64,18 @@ function useTranscript(videoId: string) {
     void (async () => {
       const stored = await readTranscript(videoId);
       let result: Loaded = { transcript: stored ?? null, error: null };
-      if (!stored) {
+      // YouTube's own captions may have arrived since Gemini wrote these.
+      if (!stored || stored.source === 'ai') {
         try {
           const res = await fetch(`/api/dev-english/videos/${videoId}/transcript`);
           const data = (await res.json()) as VideoTranscript & { error?: string };
           if (!res.ok) throw new Error(data.error);
-          result = { transcript: data, error: null };
+          if (data.lines.length || !stored) result = { transcript: data, error: null };
           if (data.lines.length) void storeTranscript(data);
         } catch (err) {
           const isOffline = err instanceof TypeError;
           const message = !isOffline && err instanceof Error && err.message;
-          result = { transcript: null, error: message || 'Không lấy được phụ đề. Kiểm tra lại mạng.' };
+          if (!stored) result = { transcript: null, error: message || 'Không lấy được phụ đề. Kiểm tra lại mạng.' };
         }
       }
       if (!cancelled) setState(result);
@@ -137,6 +141,7 @@ function Study({ videoId, linkedTime }: { videoId: string; linkedTime: number })
             {transcript.author}
             {lines.length > 0 && `, khoảng ${getWordsPerMinute(lines)} từ/phút`}
             {lines.length > 0 && transcript.source === 'auto' && '. Phụ đề tự động, có thể sai vài từ'}
+            {lines.length > 0 && transcript.source === 'ai' && '. Phụ đề do AI tạo, có thể sai vài từ và lệch thời gian một chút'}
           </p>
         )}
       </header>
@@ -146,6 +151,7 @@ function Study({ videoId, linkedTime }: { videoId: string; linkedTime: number })
           videoId={videoId}
           fileUrl={isSaved ? getFileUrl(videoId) : null}
           startAt={startAt}
+          pad={transcript?.source === 'ai' ? AI_PAD_SECONDS : 0}
           onTime={rememberTime}
           below={
             <div className="space-y-2">
@@ -175,7 +181,10 @@ function Study({ videoId, linkedTime }: { videoId: string; linkedTime: number })
               ) : !state ? (
                 <p role="status" className="text-base text-slate-400">Đang lấy phụ đề…</p>
               ) : lines.length === 0 ? (
-                <PasteCaptions
+                <MissingCaptions
+                  videoId={videoId}
+                  player={player}
+                  onMade={paste}
                   reason={state.error}
                   onRetry={retry}
                   onPaste={(pasted) =>
@@ -218,6 +227,7 @@ function PlayerArea({
   videoId,
   fileUrl,
   startAt,
+  pad,
   onTime,
   below,
   children,
@@ -225,11 +235,12 @@ function PlayerArea({
   videoId: string;
   fileUrl: string | null;
   startAt: number;
+  pad: number;
   onTime: (time: number) => void;
   below: React.ReactNode;
   children: (player: VideoPlayer) => React.ReactNode;
 }) {
-  const { hostRef, player } = useVideoPlayer(videoId, fileUrl, startAt);
+  const { hostRef, player } = useVideoPlayer(videoId, fileUrl, startAt, pad);
   const onTimeRef = useRef(onTime);
   useEffect(() => {
     onTimeRef.current = onTime;
@@ -273,11 +284,17 @@ function PlayerArea({
   );
 }
 
-function PasteCaptions({
+function MissingCaptions({
+  videoId,
+  player,
+  onMade,
   reason,
   onRetry,
   onPaste,
 }: {
+  videoId: string;
+  player: VideoPlayer;
+  onMade: (transcript: VideoTranscript) => void;
   reason: string | null;
   onRetry: () => void;
   onPaste: (lines: VideoTranscript['lines']) => void;
@@ -292,10 +309,10 @@ function PasteCaptions({
   return (
     <Panel className="space-y-4">
       <StepTitle title="Chưa có phụ đề" note={reason ?? 'YouTube không trả về phụ đề tiếng Anh cho video này. Bạn vẫn xem được video.'} />
-      <SecondaryButton onClick={onRetry}>Thử lấy lại</SecondaryButton>
+      <AiCaptions videoId={videoId} player={player} onMade={onMade} />
+      <SecondaryButton onClick={onRetry}>Thử lấy lại từ YouTube</SecondaryButton>
       <p className="text-sm leading-relaxed text-slate-300">
-        Trên bản web, YouTube thường không cho lấy phụ đề. Mở video này một lần trong app chạy trên máy của bạn, rồi quay lại
-        bấm nút trên. Hoặc tự thêm: trên YouTube, mở phần mô tả, bấm &quot;Show transcript&quot;, chép toàn bộ rồi dán vào đây. File .srt hay .vtt
+        Mở video này một lần trong app chạy trên máy của bạn thì ở đây cũng có phụ đề gốc. Hoặc tự thêm: trên YouTube, mở phần mô tả, bấm &quot;Show transcript&quot;, chép toàn bộ rồi dán vào đây. File .srt hay .vtt
         cũng được.
       </p>
       <textarea
@@ -324,5 +341,54 @@ function PasteCaptions({
         </label>
       </div>
     </Panel>
+  );
+}
+
+function AiCaptions({
+  videoId,
+  player,
+  onMade,
+}: {
+  videoId: string;
+  player: VideoPlayer;
+  onMade: (transcript: VideoTranscript) => void;
+}) {
+  const { session } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const make = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/dev-english/videos/${videoId}/transcript`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token}` },
+        body: JSON.stringify({ duration: player.getDuration() }),
+      });
+      const data = (await res.json().catch(() => ({}))) as VideoTranscript & { error?: string };
+      if (!res.ok) throw new Error(data.error || 'AI chưa tạo được phụ đề. Thử lại sau ít phút.');
+      onMade(data);
+    } catch (err) {
+      setError(err instanceof TypeError || !(err instanceof Error) ? 'Mất kết nối. Thử lại nhé.' : err.message);
+      setBusy(false);
+    }
+  };
+
+  if (!session) {
+    return <p className="text-sm leading-relaxed text-slate-300">Đăng nhập (nút Sync ở đầu trang) để tạo phụ đề bằng AI.</p>;
+  }
+  return (
+    <div className="space-y-2">
+      <PrimaryButton disabled={busy || !player.ready} onClick={() => void make()}>
+        {busy ? 'AI đang nghe và chép lời…' : 'Tạo phụ đề bằng AI'}
+      </PrimaryButton>
+      <p role="status" className="text-sm leading-relaxed text-slate-400">
+        {busy
+          ? 'Thường mất dưới 1 phút, video gần 1 giờ mất vài phút. Đừng đóng trang này.'
+          : 'Mỗi video tính một lượt AI. Làm xong thì lần sau mở là có ngay.'}
+      </p>
+      {error && <p role="alert" className="text-sm text-rose-400">{error}</p>}
+    </div>
   );
 }

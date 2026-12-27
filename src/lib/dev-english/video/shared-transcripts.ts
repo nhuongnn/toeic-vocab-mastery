@@ -26,7 +26,7 @@ export async function readSharedTranscript(videoId: string): Promise<VideoTransc
   }
 }
 
-/** Only call this with captions the server itself got from YouTube, never with text sent by a browser. */
+/** Only call this with captions the server itself got from YouTube or Gemini, never with text sent by a browser. */
 export async function shareTranscript({ videoId, title, author, duration, source, lines }: VideoTranscript): Promise<void> {
   if (!supabaseAdmin || lines.length === 0 || source === 'pasted') return;
   try {

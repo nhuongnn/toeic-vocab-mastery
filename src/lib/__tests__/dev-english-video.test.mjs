@@ -9,6 +9,7 @@ import { findGrammar, findPhrases, findRepeated } from '../dev-english/video/ins
 import { createNote, deleteNote, findDueCards, findItem, saveNote, updateVideo } from '../dev-english/video/notes.ts';
 import { getOverallPercent, isLocalRequest, isOwnPage } from '../dev-english/video/library-server.ts';
 import { pickEnglish } from '../dev-english/video/captions-server.ts';
+import { agreement, parseAiRows, splitSeconds } from '../dev-english/video/ai-captions.ts';
 import { cardId, createEmptyProgress, introduceItem, isProgressEmpty, parseBackup, parseProgress } from '../dev-english/progress.ts';
 import { checkTypedItem, itemUsedIn, splitGaps } from '../dev-english/text.ts';
 
@@ -131,6 +132,40 @@ describe('Dev English video: transcript', () => {
   it('finds the sentence at a time', () => {
     const lines = [line('a', 1), line('b', 4), line('c', 7)];
     assert.deepStrictEqual([0, 1, 5, 99].map((time) => findLineAt(lines, time)), [-1, 0, 1, 2]);
+  });
+});
+
+describe('Dev English video: captions by AI', () => {
+  it('reads rows, and drops chatter, impossible times and rows that go back', () => {
+    const answer = 'Here you go:\n0:00.5 | Hello there everyone.\n- 0:02 | Welcome back.\n0:01 | Too early.\n9:59 | Too late.\n0:20 | Bye | for now.';
+    const cues = parseAiRows(answer, 0, 60);
+    assert.deepStrictEqual(cues.map(({ text, start }) => [start, text]), [[0.5, 'Hello there everyone.'], [2, 'Welcome back.'], [20, 'Bye | for now.']]);
+    // The silence after a sentence is not a part of it.
+    assert.ok(cues[1].end < 5);
+    assert.ok(cues.every(({ start, end }) => end > start));
+  });
+
+  it('accepts times counted from the start of the part', () => {
+    assert.deepStrictEqual(parseAiRows('0:01 | One.\n1:00 | Two.', 600, 1200).map(({ start }) => start), [601, 660]);
+    assert.deepStrictEqual(parseAiRows('10:01 | One.\n1:01:00 | Two.', 600, 4000).map(({ start }) => start), [601, 3660]);
+  });
+
+  it('notices when one answer is some seconds off', () => {
+    const rows = ['So this is the first one', 'And here comes another sentence', 'We are done with the demo'];
+    const cues = (shift) => rows.map((text, at) => ({ text, start: at * 5 + shift, end: at * 5 + shift + 2 }));
+    assert.strictEqual(agreement(cues(0), cues(0.8)), 1);
+    assert.strictEqual(agreement(cues(0), cues(8)), 0);
+    assert.strictEqual(agreement([], []), 1);
+  });
+
+  it('covers the whole video with short parts', () => {
+    for (const duration of [30, 600, 1073, 3600]) {
+      const parts = splitSeconds(duration);
+      assert.strictEqual(parts[0].from, 0);
+      assert.strictEqual(parts.at(-1).to, duration);
+      parts.slice(1).forEach((part, at) => assert.strictEqual(part.from, parts[at].to));
+      assert.ok(parts.every(({ from, to }) => to > from && to - from <= 360));
+    }
   });
 });
 

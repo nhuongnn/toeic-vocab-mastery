@@ -10,7 +10,7 @@ interface TimedWord {
   joined: boolean;
 }
 
-interface Cue {
+export interface Cue {
   text: string;
   start: number;
   end: number;
@@ -100,7 +100,7 @@ function toLines(words: TimedWord[], endOfVideo: number): VideoLine[] {
   });
 }
 
-function cuesToLines(cues: Cue[]): VideoLine[] {
+export function cuesToLines(cues: Cue[]): VideoLine[] {
   const words = cues.flatMap(spreadWords);
   return toLines(words, cues[cues.length - 1]?.end ?? 0);
 }

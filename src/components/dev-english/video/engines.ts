@@ -2,6 +2,8 @@
 
 export interface Engine {
   getTime: () => number;
+  /** Seconds, 0 while unknown. */
+  getDuration: () => number;
   seek: (seconds: number) => void;
   play: () => void;
   pause: () => void;
@@ -19,6 +21,7 @@ export interface EngineEvents {
 
 interface YouTubePlayer {
   getCurrentTime: () => number;
+  getDuration: () => number;
   seekTo: (seconds: number, allowSeekAhead: boolean) => void;
   playVideo: () => void;
   pauseVideo: () => void;
@@ -122,6 +125,7 @@ export function createYouTubeEngine(host: HTMLElement, videoId: string, startAt:
   };
   return {
     getTime: () => (player && ready ? player.getCurrentTime() || 0 : startAt),
+    getDuration: () => (player && ready ? player.getDuration() || 0 : 0),
     seek: (seconds) => run((it) => it.seekTo(seconds, true)),
     play: () => run((it) => it.playVideo()),
     pause: () => run((it) => it.pauseVideo()),
@@ -157,6 +161,7 @@ export function createFileEngine(host: HTMLElement, src: string, startAt: number
   host.append(video);
   return {
     getTime: () => (video.readyState >= HTMLMediaElement.HAVE_METADATA ? video.currentTime : startAt),
+    getDuration: () => (Number.isFinite(video.duration) ? video.duration : 0),
     seek: (seconds) => {
       video.currentTime = seconds;
     },

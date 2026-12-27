@@ -47,7 +47,7 @@ async function readTrack(track: CaptionTrack): Promise<VideoLine[]> {
   return parseJson3(await res.json());
 }
 
-async function fetchTitle(videoId: string): Promise<{ title: string; author: string } | null> {
+export async function fetchTitle(videoId: string): Promise<{ title: string; author: string } | null> {
   try {
     const link = encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`);
     const res = await fetch(`https://www.youtube.com/oembed?format=json&url=${link}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });

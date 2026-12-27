@@ -238,8 +238,8 @@ export interface VideoTranscript {
   author: string;
   /** Seconds. 0 when unknown. */
   duration: number;
-  /** "auto" captions are made by speech recognition and can be wrong. "pasted" ones came from the learner. */
-  source: 'manual' | 'auto' | 'pasted';
+  /** "auto" captions are made by YouTube and "ai" ones by Gemini: both can be wrong. "pasted" ones came from the learner. */
+  source: 'manual' | 'auto' | 'ai' | 'pasted';
   lines: VideoLine[];
 }
 

@@ -516,7 +516,8 @@ Những điều học được:
 
 Hạn chế:
 
-- **YouTube không trả phụ đề cho máy chủ Vercel** (thử 3 video ngày 27/12/2026, không video nào có). Vì vậy app trên máy lưu phụ đề vào bảng Supabase `dev_english_transcripts`, bản web đọc từ đó. Video chưa từng mở trên máy thì phải dán phụ đề, hoặc mở file .srt, .vtt.
+- **YouTube không trả phụ đề cho máy chủ Vercel** (thử 3 video ngày 27/12/2026, không video nào có). Vì vậy app trên máy lưu phụ đề vào bảng Supabase `dev_english_transcripts`, bản web đọc từ đó. Video chưa từng mở trên máy thì bấm **Tạo phụ đề bằng AI** (cần đăng nhập, video tối đa 1 giờ), hoặc dán phụ đề, mở file .srt, .vtt.
+- **Phụ đề AI**: Gemini đọc thẳng link YouTube, chép từng phần 4 phút. Phần dài hơn thì mốc thời gian lệch tới hàng phút. Mỗi phần chép ít nhất hai lần và so giờ với nhau, vì thỉnh thoảng cả một phần lệch khoảng 8 giây. Đo với phụ đề gốc của 4 video (27/12/2026): khớp 96–99% số từ, lệch trung vị 0,3–0,5 giây; một video còn 3,6% số câu lệch hơn 3 giây, ở đoạn cuối. Tài khoản Gemini miễn phí chỉ cho 15 yêu cầu mỗi phút nên video gần 1 giờ mất vài phút. Mở video đó trên máy thì phụ đề gốc thay phụ đề AI.
 - Phụ đề tự động có thể sai vài từ. Khi điền từ có nút bỏ câu có phụ đề sai.
 - Ngữ pháp tìm bằng mẫu câu nên đôi khi nhận nhầm.
 - Tiến độ trên `localhost` và trên web là hai nơi khác nhau. Chuyển bằng file sao lưu; khôi phục sẽ thay toàn bộ chứ không gộp.

@@ -362,7 +362,15 @@ interface DevEnglishProgress {
 - `mergeUserProgress` trả về danh sách field cố định (`src/lib/sync.ts:306`), nên field mới thêm vào sẽ mất khi đồng bộ.
 - Từ vựng hiện có là 23 MB mã nguồn và được Navbar import ở client, nên không gộp thêm vào `allVocabularyWords`.
 
-Tiến độ lưu ở key `dev_english_v1`, sau đó đồng bộ qua bảng Supabase riêng `dev_english_progress` có RLS.
+Tiến độ lưu ở key `dev_english_v1`. Khi đăng nhập, các trang Dev English đồng bộ nó với bảng Supabase riêng `dev_english_progress` (có RLS, mỗi người một dòng):
+
+- Ghép từng mục (thẻ, buổi, ghi chú, video) thay vì chép đè cả bản. App giữ bản đồng bộ lần trước ở `dev_english_sync_v1` để phân biệt mục đã xóa với mục mới. Cả hai bên cùng sửa một mục thì lấy bên mới hơn.
+- Cột `revision` tăng mỗi lần ghi. Máy khác vừa ghi thì đọc lại, ghép rồi thử lại.
+- Trình duyệt trống hoặc dòng trên server bị mất được coi là mất dữ liệu, không phải đã xóa hết.
+- Đổi tài khoản trên cùng trình duyệt thì tiến độ của tài khoản trước được cất riêng.
+- Gửi tối đa mỗi 20 giây, khi rời trang và khi có mạng lại. Phụ đề tự dán và video đã tải không đồng bộ.
+
+Code: `src/lib/dev-english/sync.ts`, `sync-client.ts`, `SyncProgress.tsx`.
 
 ### Dùng lại
 
@@ -481,7 +489,7 @@ Làm ngày 21/12/2026, trước khi người học bắt đầu tuần 4.
 | Một tin có 3 lỗi chỉ tính là 1 | Đếm số chỗ phải sửa (`countErrors`) |
 | Không biết khi nào người học cần trợ giúp | Lưu `hinted` khi xem chữ đầu. Trong chat nghe, tin được đọc bằng chữ tính là đã mở |
 | Phiên âm kiểu Việt ("đờ", "đờm") | Đổi sang IPA |
-| Tiến độ chỉ nằm trong một trình duyệt | Tải file sao lưu và khôi phục ở trang chính |
+| Tiến độ chỉ nằm trong một trình duyệt | Đăng nhập để đồng bộ, hoặc tải file sao lưu ở trang chính |
 
 **Số lỗi khi chat không so được với số cũ.** Cùng 28 tin của tuần 3, cách đếm mới cho 8,5 lỗi trên 100 từ. Dùng số này làm mốc khi so với tuần 4.
 
@@ -520,7 +528,7 @@ Hạn chế:
 - **Phụ đề AI**: Gemini đọc thẳng link YouTube, chép từng phần 4 phút. Phần dài hơn thì mốc thời gian lệch tới hàng phút. Mỗi phần chép ít nhất hai lần và so giờ với nhau, vì thỉnh thoảng cả một phần lệch khoảng 8 giây. Đo với phụ đề gốc của 4 video (27/12/2026): khớp 96–99% số từ, lệch trung vị 0,3–0,5 giây; một video còn 3,6% số câu lệch hơn 3 giây, ở đoạn cuối. Tài khoản Gemini miễn phí chỉ cho 15 yêu cầu mỗi phút nên video gần 1 giờ mất vài phút. Mở video đó trên máy thì phụ đề gốc thay phụ đề AI.
 - Phụ đề tự động có thể sai vài từ. Khi điền từ có nút bỏ câu có phụ đề sai.
 - Ngữ pháp tìm bằng mẫu câu nên đôi khi nhận nhầm.
-- Tiến độ trên `localhost` và trên web là hai nơi khác nhau. Chuyển bằng file sao lưu; khôi phục sẽ thay toàn bộ chứ không gộp.
+- Tiến độ trên `localhost` và trên web là hai nơi khác nhau. Đăng nhập cùng tài khoản ở cả hai nơi thì được gộp. Khôi phục từ file sẽ thay toàn bộ chứ không gộp.
 - Tải video không được điều khoản của YouTube cho phép nếu YouTube không cung cấp nút tải. Chỉ dùng để tự học, không chia sẻ file.
 
 ### Giai đoạn 2: đo lường và đồng bộ
@@ -554,7 +562,7 @@ Trước khi viết code cần đọc hướng dẫn trong `node_modules/next/di
 | Link audio gốc bị đổi | Script kiểm tra link định kỳ, mỗi buổi có một đoạn dự phòng |
 | Nội dung chat gửi tới Gemini | Nhắc không dán code hay thông tin mật của công ty |
 | Thẻ ôn dồn lại | Tạm dừng mục mới khi còn hơn 30 thẻ đến hạn, mỗi mục chỉ có một thẻ |
-| Mất tiến độ khi xóa dữ liệu web hoặc đổi máy | Tải file sao lưu và khôi phục ở trang chính, cho tới khi có đồng bộ Supabase |
+| Mất tiến độ khi xóa dữ liệu web hoặc đổi máy | Đăng nhập để đồng bộ qua Supabase; vẫn có file sao lưu ở trang chính |
 
 ## 10. Nguồn tham khảo
 

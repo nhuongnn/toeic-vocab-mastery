@@ -104,6 +104,7 @@ function Saved() {
 
 function Recent() {
   const { progress, update } = useDevEnglishProgress();
+  const [showAll, setShowAll] = useState(false);
   const videos = Object.entries(progress.videos).sort(([, a], [, b]) => b.updatedAt.localeCompare(a.updatedAt));
   const noteCount = Object.keys(progress.notes).length;
   const forget = (id: string) => {
@@ -125,7 +126,7 @@ function Recent() {
       </div>
       {videos.length > 0 && (
         <ul className="divide-y divide-slate-800 overflow-hidden rounded-2xl border border-slate-800 bg-slate-900">
-          {videos.slice(0, MAX_RECENT).map(([id, { title, author, time, duration, parts }]) => {
+          {videos.slice(0, showAll ? undefined : MAX_RECENT).map(([id, { title, author, time, duration, parts }]) => {
             const done = Object.values(parts).filter((part) => part.after).length;
             return (
               <li key={id} className="flex items-center justify-between gap-4 px-4 py-3">
@@ -151,6 +152,11 @@ function Recent() {
             );
           })}
         </ul>
+      )}
+      {videos.length > MAX_RECENT && (
+        <SecondaryButton aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
+          {showAll ? 'Thu gọn' : `Xem tất cả (${videos.length} video)`}
+        </SecondaryButton>
       )}
     </section>
   );

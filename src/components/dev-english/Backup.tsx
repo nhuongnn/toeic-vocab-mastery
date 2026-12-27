@@ -2,8 +2,10 @@
 
 import React, { useRef, useState } from 'react';
 import type { DevEnglishProgress } from '@/types/dev-english';
+import { useAuth } from '@/contexts/AuthContext';
 import { useDevEnglishProgress } from '@/hooks/useDevEnglishProgress';
 import { isProgressEmpty, parseBackup } from '@/lib/dev-english/progress';
+import { useSyncStatus } from './SyncProgress';
 import { Panel, PrimaryButton, SecondaryButton, Verdict } from './ui';
 
 function describe({ cards, sessions, notes, updatedAt }: DevEnglishProgress): string {
@@ -28,8 +30,35 @@ function download(progress: DevEnglishProgress) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-/** Progress lives in this browser only, so a file is the way to keep it safe or move it to another device. */
+function Account() {
+  const { user, isConfigured, openAuthModal } = useAuth();
+  const { state, at } = useSyncStatus();
+  if (!isConfigured) return null;
+  if (!user) {
+    return (
+      <div className="space-y-3">
+        <p className="text-sm leading-relaxed text-slate-400">
+          Tiến độ đang chỉ nằm trong trình duyệt này. Đăng nhập để lưu vào tài khoản và học tiếp trên máy khác.
+        </p>
+        <PrimaryButton onClick={openAuthModal}>Đăng nhập để đồng bộ</PrimaryButton>
+      </div>
+    );
+  }
+  const time = at && new Date(at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+  return (
+    <p role="status" className={`text-sm leading-relaxed ${state === 'error' ? 'text-rose-400' : 'text-slate-400'}`}>
+      {state === 'error'
+        ? 'Chưa đồng bộ được với tài khoản. Tiến độ vẫn được lưu trong trình duyệt này và app sẽ tự thử lại.'
+        : time
+          ? `Đã đồng bộ với tài khoản của bạn lúc ${time}.`
+          : 'Đang đồng bộ với tài khoản của bạn…'}
+    </p>
+  );
+}
+
+/** A file keeps the progress safe without an account, and is a second copy for those who have one. */
 export function Backup() {
+  const { user } = useAuth();
   const { progress, update } = useDevEnglishProgress();
   const inputRef = useRef<HTMLInputElement>(null);
   const [found, setFound] = useState<DevEnglishProgress | null>(null);
@@ -45,9 +74,10 @@ export function Backup() {
 
   return (
     <section className="space-y-3">
-      <h2 className="text-lg font-bold text-slate-100">Sao lưu tiến độ</h2>
+      <h2 className="text-lg font-bold text-slate-100">Lưu tiến độ</h2>
+      <Account />
       <p className="text-sm leading-relaxed text-slate-400">
-        Tiến độ chỉ nằm trong trình duyệt này. Xóa dữ liệu web hoặc đổi máy là mất, nên thỉnh thoảng hãy tải một file về.
+        Bạn cũng có thể tải một file về giữ riêng, và khôi phục từ file đó khi cần.
       </p>
       <div className="flex flex-wrap gap-3">
         <SecondaryButton disabled={isEmpty} onClick={() => download(progress)}>
@@ -75,7 +105,9 @@ export function Backup() {
             <p>Trên máy này: {isEmpty ? 'chưa có gì' : describe(progress)}.</p>
           </div>
           {!isEmpty && (
-            <p className="text-sm text-slate-400">Khôi phục sẽ thay toàn bộ tiến độ trên máy này và không hoàn tác được.</p>
+            <p className="text-sm text-slate-400">
+              Khôi phục sẽ thay toàn bộ tiến độ trên máy này{user && ', trong tài khoản và trên các máy khác của bạn'}, không hoàn tác được.
+            </p>
           )}
           <div className="flex flex-wrap gap-3">
             <PrimaryButton

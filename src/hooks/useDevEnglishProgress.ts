@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import type { DevEnglishProgress } from '@/types/dev-english';
 import { DEV_ENGLISH_STORAGE_KEY, createEmptyProgress, parseProgress } from '@/lib/dev-english/progress';
 
@@ -20,7 +20,7 @@ function readStorage(): string | null {
   }
 }
 
-function getSnapshot(): DevEnglishProgress {
+export function getDevEnglishProgress(): DevEnglishProgress {
   if (cachedRaw === undefined) {
     cachedRaw = readStorage();
     cached = parseProgress(cachedRaw);
@@ -34,7 +34,7 @@ function handleStorage(event: StorageEvent) {
   listeners.forEach((listener) => listener());
 }
 
-function subscribe(listener: () => void): () => void {
+export function subscribeDevEnglish(listener: () => void): () => void {
   if (listeners.size === 0) window.addEventListener('storage', handleStorage);
   listeners.add(listener);
   return () => {
@@ -45,27 +45,27 @@ function subscribe(listener: () => void): () => void {
 
 export type UpdateDevEnglish = (change: (progress: DevEnglishProgress) => DevEnglishProgress) => void;
 
+export const updateDevEnglish: UpdateDevEnglish = (change) => {
+  // Another tab may have saved since this one last read, so always start from what is stored.
+  const raw = memoryOnly ? cachedRaw : readStorage();
+  if (raw !== cachedRaw) {
+    cachedRaw = raw;
+    cached = parseProgress(raw ?? null);
+  }
+  cached = change(cached);
+  cachedRaw = JSON.stringify(cached);
+  try {
+    localStorage.setItem(DEV_ENGLISH_STORAGE_KEY, cachedRaw);
+    memoryOnly = false;
+  } catch (err) {
+    memoryOnly = true;
+    console.warn('[Dev English] Không lưu được tiến độ:', err);
+  }
+  listeners.forEach((listener) => listener());
+};
+
 export function useDevEnglishProgress(): { progress: DevEnglishProgress; update: UpdateDevEnglish } {
-  const progress = useSyncExternalStore(subscribe, getSnapshot, () => EMPTY);
+  const progress = useSyncExternalStore(subscribeDevEnglish, getDevEnglishProgress, () => EMPTY);
 
-  const update = useCallback<UpdateDevEnglish>((change) => {
-    // Another tab may have saved since this one last read, so always start from what is stored.
-    const raw = memoryOnly ? cachedRaw : readStorage();
-    if (raw !== cachedRaw) {
-      cachedRaw = raw;
-      cached = parseProgress(raw ?? null);
-    }
-    cached = change(cached);
-    cachedRaw = JSON.stringify(cached);
-    try {
-      localStorage.setItem(DEV_ENGLISH_STORAGE_KEY, cachedRaw);
-      memoryOnly = false;
-    } catch (err) {
-      memoryOnly = true;
-      console.warn('[Dev English] Không lưu được tiến độ:', err);
-    }
-    listeners.forEach((listener) => listener());
-  }, []);
-
-  return { progress, update };
+  return { progress, update: updateDevEnglish };
 }

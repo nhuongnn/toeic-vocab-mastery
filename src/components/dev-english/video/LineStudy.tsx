@@ -197,10 +197,12 @@ const LineList = memo(function LineList({
     const list = listRef.current;
     const row = active === null ? null : list?.children[active];
     if (!list || !(row instanceof HTMLElement)) return;
-    const top = row.offsetTop - list.offsetTop;
+    // The list is positioned, so this is already the distance from its own top.
+    const top = row.offsetTop;
     const isVisible = top >= list.scrollTop && top + row.offsetHeight <= list.scrollTop + list.clientHeight;
     if (!isVisible || top > list.scrollTop + list.clientHeight * 0.7) list.scrollTop = top - list.clientHeight * 0.3;
-  }, [active]);
+    // Hiding the text changes the height of the rows.
+  }, [active, hidden]);
 
   return (
     <ol

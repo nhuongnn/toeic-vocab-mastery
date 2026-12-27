@@ -8,6 +8,11 @@ function decode(text: string): string {
   );
 }
 
+/** The name of the channel, which is the first title in its feed. */
+export function parseFeedName(xml: string): string {
+  return decode(xml.split('<entry>')[0].match(/<title>([^<]*)<\/title>/)?.[1] ?? '');
+}
+
 /** Reads YouTube's channel feed. Shorts are left out: they are too short to practise with. */
 export function parseFeed(xml: string): FeedVideo[] {
   return xml

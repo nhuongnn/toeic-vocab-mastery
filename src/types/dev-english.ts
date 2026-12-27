@@ -214,6 +214,8 @@ export interface DevEnglishProgress {
   notes: Record<string, VideoNote>;
   /** Watched videos, keyed by YouTube id. */
   videos: Record<string, VideoRecord>;
+  /** Added by the learner, keyed by YouTube channel id. */
+  channels: Record<string, AddedChannel>;
   updatedAt: string;
 }
 
@@ -267,6 +269,12 @@ export interface VideoPartRecord {
   gaps?: number;
 }
 
+/** A YouTube channel the learner added to the list. */
+export interface AddedChannel {
+  name: string;
+  addedAt: string;
+}
+
 export interface VideoRecord {
   title: string;
   author: string;
@@ -275,6 +283,8 @@ export interface VideoRecord {
   duration: number;
   /** Keyed by the index of the part. */
   parts: Record<string, VideoPartRecord>;
+  /** The learner marked it as one to work on. */
+  learning?: boolean;
   updatedAt: string;
 }
 

@@ -1,5 +1,6 @@
+import { GoogleGenAI, MediaModality } from '@google/genai';
 import type { VideoLine } from '@/types/dev-english';
-import { generateContentGemini } from '@/lib/ai/gemini-provider';
+import { generateContentGemini, getGeminiApiKey, getGeminiModel } from '@/lib/ai/gemini-provider';
 import { cuesToLines, type Cue } from './transcript';
 
 /** Gemini reads public YouTube videos through Google's own servers, so it works where YouTube refuses ours. */
@@ -168,10 +169,31 @@ export function splitSeconds(duration: number): { from: number; to: number }[] {
   return Array.from({ length: count }, (_, at) => ({ from: at * size, to: Math.min(duration, (at + 1) * size) }));
 }
 
+/** How long the captions of a video normally take. */
+export function estimateAiMs(duration: number): number {
+  return 20_000 + (splitSeconds(duration).length * 2 * 60_000) / REQUESTS_A_MINUTE;
+}
+
+/** Gemini counts sound as 32 tokens a second. */
+const AUDIO_TOKENS_A_SECOND = 32;
+
+/** The length of a video, for when YouTube does not tell it. Counting tokens costs nothing. */
+export async function measureSeconds(videoId: string): Promise<number> {
+  const { promptTokensDetails } = (await new GoogleGenAI({ apiKey: getGeminiApiKey() }).models.countTokens({
+    model: getGeminiModel(),
+    contents: [
+      { role: 'user', parts: [{ fileData: { fileUri: `https://www.youtube.com/watch?v=${videoId}` }, videoMetadata: { fps: 0.1 } }] },
+    ],
+    config: { httpOptions: { timeout: REQUEST_TIMEOUT_MS } },
+  })) as { promptTokensDetails?: { modality?: string; tokenCount?: number }[] };
+  const tokens = promptTokensDetails?.find(({ modality }) => modality === MediaModality.AUDIO)?.tokenCount ?? 0;
+  if (!tokens) throw new Error('cannot tell the length of the video');
+  return Math.floor(tokens / AUDIO_TOKENS_A_SECOND);
+}
+
 /** All or nothing: captions with a hole in the middle would look finished. */
-export async function transcribeWithAi(videoId: string, duration: number): Promise<VideoLine[]> {
+export async function transcribeWithAi(videoId: string, duration: number, stopAt = Date.now() + LAST_START_MS): Promise<VideoLine[]> {
   const parts = splitSeconds(duration);
-  const stopAt = Date.now() + LAST_START_MS;
   const done: Cue[][] = new Array(parts.length);
   let next = 0;
   const work = async () => {

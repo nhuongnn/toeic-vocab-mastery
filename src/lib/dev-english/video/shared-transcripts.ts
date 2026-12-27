@@ -26,16 +26,38 @@ export async function readSharedTranscript(videoId: string): Promise<VideoTransc
   }
 }
 
+/** Who wrote the stored captions of each video. Videos without any are left out; null when that is unknown. */
+export async function readCaptionSources(ids: string[]): Promise<Record<string, VideoTranscript['source']> | null> {
+  if (!supabaseAdmin) return null;
+  const sources: Record<string, VideoTranscript['source']> = {};
+  // The ids go into the address of the request, which must not become too long.
+  for (let at = 0; at < ids.length; at += 100) {
+    const { data, error } = await supabaseAdmin
+      .from(TABLE)
+      .select('video_id, source')
+      .in('video_id', ids.slice(at, at + 100))
+      .abortSignal(AbortSignal.timeout(TIMEOUT_MS));
+    if (error) {
+      console.warn('[Dev English] Cannot read caption sources:', error.message);
+      return null;
+    }
+    for (const { video_id, source } of data) sources[video_id] = source;
+  }
+  return sources;
+}
+
 /** Only call this with captions the server itself got from YouTube or Gemini, never with text sent by a browser. */
-export async function shareTranscript({ videoId, title, author, duration, source, lines }: VideoTranscript): Promise<void> {
-  if (!supabaseAdmin || lines.length === 0 || source === 'pasted') return;
+export async function shareTranscript({ videoId, title, author, duration, source, lines }: VideoTranscript): Promise<boolean> {
+  if (!supabaseAdmin || lines.length === 0 || source === 'pasted') return false;
   try {
     const { error } = await supabaseAdmin
       .from(TABLE)
       .upsert({ video_id: videoId, title, author, duration, source, lines, updated_at: new Date().toISOString() })
       .abortSignal(AbortSignal.timeout(TIMEOUT_MS));
     if (error) throw new Error(error.message);
+    return true;
   } catch (err) {
     console.warn('[Dev English] Cannot share captions:', err instanceof Error ? err.message : err);
+    return false;
   }
 }

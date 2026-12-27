@@ -37,5 +37,8 @@ async function run<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) 
 export const readTranscript = (videoId: string) =>
   run<VideoTranscript | undefined>('readonly', (store) => store.get(videoId));
 export const readAllTranscripts = async () => (await run<VideoTranscript[]>('readonly', (store) => store.getAll())) ?? [];
+/** Which videos have captions in this browser, and who wrote them. */
+export const listTranscripts = async () =>
+  Object.fromEntries((await readAllTranscripts()).map(({ videoId, source }) => [videoId, source]));
 export const storeTranscript = (transcript: VideoTranscript) => run('readwrite', (store) => store.put(transcript));
 export const removeTranscript = (videoId: string) => run('readwrite', (store) => store.delete(videoId));

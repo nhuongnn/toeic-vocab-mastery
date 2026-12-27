@@ -77,6 +77,20 @@ export function deleteNote(progress: DevEnglishProgress, id: string, now: Date =
   return { ...progress, notes, cards, updatedAt: now.toISOString() };
 }
 
+/** Taking the mark off a video that was never opened removes it from the list. */
+export function setLearning(
+  progress: DevEnglishProgress,
+  videoId: string,
+  learning: boolean,
+  info: { title: string; author: string },
+  now: Date = new Date()
+): DevEnglishProgress {
+  const next = updateVideo(progress, videoId, ({ title, author }) => ({ title: title || info.title, author: author || info.author, learning }), now);
+  const { duration, time, parts } = next.videos[videoId];
+  if (!learning && !duration && !time && Object.keys(parts).length === 0) delete next.videos[videoId];
+  return next;
+}
+
 export function updateVideo(
   progress: DevEnglishProgress,
   videoId: string,

@@ -61,16 +61,23 @@ export async function fetchTitle(videoId: string): Promise<{ title: string; auth
 
 /** Title and English captions. `lines` is empty when YouTube gives no captions; null when it gives nothing at all. */
 export async function fetchTranscript(videoId: string): Promise<VideoTranscript | null> {
+  return (await askForTranscript(videoId)).transcript;
+}
+
+/** `refused` means that the video has English captions, but YouTube would not hand them out now. */
+export async function askForTranscript(videoId: string): Promise<{ transcript: VideoTranscript | null; refused: boolean }> {
   let details: PlayerResponse['videoDetails'];
+  let refused = false;
   for (const client of CLIENTS) {
     try {
       const player = await askPlayer(videoId, client);
       details ??= player.videoDetails;
       const track = pickEnglish(player.captions?.playerCaptionsTracklistRenderer?.captionTracks ?? []);
       if (!track) continue;
+      refused = true;
       const lines = await readTrack(track);
       if (lines.length === 0) continue;
-      return {
+      const transcript: VideoTranscript = {
         videoId,
         title: player.videoDetails?.title ?? '',
         author: player.videoDetails?.author ?? '',
@@ -78,19 +85,16 @@ export async function fetchTranscript(videoId: string): Promise<VideoTranscript 
         source: track.kind === 'asr' ? 'auto' : 'manual',
         lines,
       };
+      return { transcript, refused: false };
     } catch (err) {
       console.warn(`[Dev English] Captions through ${client.clientName} failed:`, err instanceof Error ? err.message : err);
     }
   }
 
   const info = details?.title ? { title: details.title, author: details.author ?? '' } : await fetchTitle(videoId);
-  if (!info) return null;
+  if (!info) return { transcript: null, refused };
   const spare = await fetchCaptionsWithTool(videoId);
-  return {
-    videoId,
-    ...info,
-    duration: Number(details?.lengthSeconds) || 0,
-    source: spare?.source ?? 'auto',
-    lines: spare?.lines ?? [],
-  };
+  const lines = spare?.lines ?? [];
+  const duration = Number(details?.lengthSeconds) || 0;
+  return { transcript: { videoId, ...info, duration, source: spare?.source ?? 'auto', lines }, refused: refused && lines.length === 0 };
 }

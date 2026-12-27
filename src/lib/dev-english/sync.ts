@@ -74,6 +74,7 @@ export function mergeProgress(base: DevEnglishProgress | null, local: DevEnglish
     mistakeDrills: mergeGroup(was.mistakeDrills, local.mistakeDrills, remote.mistakeDrills, newest),
     notes: mergeGroup(was.notes, local.notes, remote.notes, newest),
     videos: mergeGroup(was.videos, local.videos, remote.videos, latestVideo),
+    channels: mergeGroup(was.channels, local.channels, remote.channels, newest),
     updatedAt: remoteIsNewer ? remote.updatedAt : local.updatedAt,
   };
 }

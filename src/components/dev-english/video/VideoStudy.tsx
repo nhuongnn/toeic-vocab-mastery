@@ -14,6 +14,7 @@ import { getWordsPerMinute, parseCaptionText } from '@/lib/dev-english/video/tra
 import { parseVideoId } from '@/lib/dev-english/video/youtube';
 import { Choice, Panel, PrimaryButton, SecondaryButton, StepTitle, inputClass } from '../ui';
 import { SHORTCUT_SCOPE } from '../useShortcuts';
+import { LearningButton } from './LearningButton';
 import { Insights } from './Insights';
 import { LineStudy } from './LineStudy';
 import { NoteList } from './NoteList';
@@ -135,7 +136,10 @@ function Study({ videoId, linkedTime }: { videoId: string; linkedTime: number })
         <Link href="/dev-english/videos" className="inline-flex items-center gap-2 py-1 text-sm text-slate-400 hover:text-slate-200">
           <ArrowLeft className="h-4 w-4" /> Video cho dev
         </Link>
-        <h1 className="text-xl font-bold leading-snug text-slate-100 sm:text-2xl" lang="en">{title}</h1>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <h1 className="min-w-0 text-xl font-bold leading-snug text-slate-100 sm:text-2xl" lang="en">{title}</h1>
+          <LearningButton id={videoId} title={transcript?.title ?? ''} author={transcript?.author ?? ''} />
+        </div>
         {transcript && (
           <p className="text-sm text-slate-400">
             {transcript.author}

@@ -1,12 +1,14 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
 import { formatTime, parseVideoId } from '../dev-english/video/youtube.ts';
-import { parseFeed } from '../dev-english/video/feed.ts';
+import { pickVideos } from '../dev-english/video/caption-job.ts';
+import { addChannel, parseChannelInput, removeChannel } from '../dev-english/video/channels.ts';
+import { parseFeed, parseFeedName } from '../dev-english/video/feed.ts';
 import { parseRange } from '../dev-english/video/range.ts';
 import { findLineAt, getWordsPerMinute, parseCaptionText, parseJson3, splitParts } from '../dev-english/video/transcript.ts';
 import { buildGapLines } from '../dev-english/video/practice.ts';
 import { findGrammar, findPhrases, findRepeated } from '../dev-english/video/insights.ts';
-import { createNote, deleteNote, findDueCards, findItem, saveNote, updateVideo } from '../dev-english/video/notes.ts';
+import { createNote, deleteNote, findDueCards, findItem, saveNote, setLearning, updateVideo } from '../dev-english/video/notes.ts';
 import { getOverallPercent, isLocalRequest, isOwnPage } from '../dev-english/video/library-server.ts';
 import { pickEnglish } from '../dev-english/video/captions-server.ts';
 import { agreement, parseAiRows, splitSeconds } from '../dev-english/video/ai-captions.ts';
@@ -132,6 +134,66 @@ describe('Dev English video: transcript', () => {
   it('finds the sentence at a time', () => {
     const lines = [line('a', 1), line('b', 4), line('c', 7)];
     assert.deepStrictEqual([0, 1, 5, 99].map((time) => findLineAt(lines, time)), [-1, 0, 1, 2]);
+  });
+});
+
+describe('Dev English video: channels, marks and the caption job', () => {
+  const ID = 'UCc98QQw1D-y38wg6mO3w4MQ';
+
+  it('understands every form of a channel link', () => {
+    const path = (value) => ({ kind: 'path', path: value });
+    const cases = {
+      [ID]: { kind: 'id', id: ID },
+      [`https://www.youtube.com/channel/${ID}/videos`]: { kind: 'id', id: ID },
+      '@danvega': path('/@danvega'),
+      danvega: path('/@danvega'),
+      'youtube.com/@Java.Brains': path('/@Java.Brains'),
+      'https://m.youtube.com/@danvega/videos?x=1': path('/@danvega'),
+      'https://www.youtube.com/c/Fireship': path('/c/Fireship'),
+      'https://youtu.be/6dutPp422mE': { kind: 'video', videoId: '6dutPp422mE' },
+      'https://evil.example/@danvega': null,
+      'https://www.youtube.com/feed/trending': null,
+      'youtube.com': null,
+      '': null,
+    };
+    for (const [input, expected] of Object.entries(cases)) assert.deepStrictEqual(parseChannelInput(input), expected, input);
+  });
+
+  it('adds and removes channels, and keeps them when progress is read again', () => {
+    const added = addChannel(createEmptyProgress(), 'UCaaaaaaaaaaaaaaaaaaaaaa', { name: 'New', addedAt: '2026-12-28T00:00:00.000Z' });
+    assert.deepStrictEqual(parseProgress(JSON.stringify(added)).channels, added.channels);
+    assert.deepStrictEqual(removeChannel(added, 'UCaaaaaaaaaaaaaaaaaaaaaa').channels, {});
+    // One of the built-in channels is not added twice.
+    assert.deepStrictEqual(addChannel(createEmptyProgress(), ID, { name: 'Dan', addedAt: '2026-12-28T00:00:00.000Z' }).channels, {});
+  });
+
+  it('marks a video as being learned, and forgets one that was never opened', () => {
+    const info = { title: 'T', author: 'A' };
+    const marked = setLearning(createEmptyProgress(), 'v', true, info);
+    assert.strictEqual(parseProgress(JSON.stringify(marked)).videos.v.learning, true);
+    assert.deepStrictEqual(setLearning(marked, 'v', false, info).videos, {});
+    const watched = updateVideo(marked, 'v', () => ({ time: 30 }));
+    assert.strictEqual(watched.videos.v.learning, true);
+    assert.strictEqual(setLearning(watched, 'v', false, info).videos.v.time, 30);
+  });
+
+  it('takes the name of the channel from its feed', () => {
+    assert.strictEqual(parseFeedName('<feed><title>Tom &amp; Co</title><entry><title>Video</title></entry></feed>'), 'Tom & Co');
+  });
+
+  it('picks the newest videos without captions and leaves hopeless ones alone', () => {
+    const now = Date.parse('2026-12-28T00:00:00Z');
+    const video = (id, day) => ({ id, title: id, author: '', publishedAt: `2026-12-${day}T00:00:00Z` });
+    const job = (status, attempts, minutesAgo) => ({ status, attempts, ai_seconds: 0, updated_at: new Date(now - minutesAgo * 60_000).toISOString() });
+    const jobs = new Map([
+      ['long', job('skipped', 1, 9999)],
+      ['justFailed', job('failed', 1, 5)],
+      ['failedYesterday', job('failed', 1, 1440)],
+      ['failedThrice', job('failed', 3, 1440)],
+      ['cutOff', job('running', 1, 30)],
+    ]);
+    const videos = [video('old', '01'), video('new', '27'), video('new', '27'), video('has', '26'), ...[...jobs.keys()].map((id) => video(id, '10'))];
+    assert.deepStrictEqual(pickVideos(videos, new Set(['has']), jobs, now).map(({ id }) => id), ['new', 'failedYesterday', 'cutOff', 'old']);
   });
 });
 

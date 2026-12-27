@@ -43,7 +43,7 @@ export function getCardItemId(id: string): string {
 }
 
 export function createEmptyProgress(): DevEnglishProgress {
-  return { version: 1, cards: {}, sessions: {}, mistakeDrills: {}, notes: {}, videos: {}, updatedAt: new Date(0).toISOString() };
+  return { version: 1, cards: {}, sessions: {}, mistakeDrills: {}, notes: {}, videos: {}, channels: {}, updatedAt: new Date(0).toISOString() };
 }
 
 export function createSessionRecord(now: Date): SessionRecord {
@@ -97,10 +97,20 @@ function readVideos(value: unknown): DevEnglishProgress['videos'] {
       time: typeof video.time === 'number' ? video.time : 0,
       duration: typeof video.duration === 'number' ? video.duration : 0,
       parts: isRecord(video.parts) ? (video.parts as VideoRecord['parts']) : {},
+      ...(video.learning === true && { learning: true }),
       updatedAt: video.updatedAt,
     };
   }
   return videos;
+}
+
+function readChannels(value: unknown): DevEnglishProgress['channels'] {
+  const channels: DevEnglishProgress['channels'] = {};
+  for (const [id, channel] of Object.entries(isRecord(value) ? value : {})) {
+    if (!isRecord(channel) || typeof channel.name !== 'string' || typeof channel.addedAt !== 'string') continue;
+    channels[id] = { name: channel.name, addedAt: channel.addedAt };
+  }
+  return channels;
 }
 
 /** Read saved progress. Anything unreadable is dropped instead of breaking the page. */
@@ -151,6 +161,7 @@ export function parseProgress(raw: string | null): DevEnglishProgress {
     mistakeDrills,
     notes: readNotes(data.notes),
     videos: readVideos(data.videos),
+    channels: readChannels(data.channels),
     updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : empty.updatedAt,
   };
 }
@@ -161,8 +172,8 @@ export function parseBackup(raw: string): DevEnglishProgress | null {
   return isProgressEmpty(progress) ? null : progress;
 }
 
-export function isProgressEmpty({ cards, sessions, notes, videos }: DevEnglishProgress): boolean {
-  return [cards, sessions, notes, videos].every((group) => Object.keys(group).length === 0);
+export function isProgressEmpty({ cards, sessions, notes, videos, channels }: DevEnglishProgress): boolean {
+  return [cards, sessions, notes, videos, channels].every((group) => Object.keys(group).length === 0);
 }
 
 export function updateSession(

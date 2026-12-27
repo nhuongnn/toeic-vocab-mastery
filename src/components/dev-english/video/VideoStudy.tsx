@@ -97,7 +97,7 @@ function useTranscript(videoId: string) {
 function Study({ videoId, linkedTime }: { videoId: string; linkedTime: number }) {
   const { progress, update } = useDevEnglishProgress();
   const record = progress.videos[videoId];
-  const [startAt] = useState(() => linkedTime || (record && record.time < record.duration - 10 ? record.time : 0));
+  const [startAt] = useState(() => linkedTime || (record && (!record.duration || record.time < record.duration - 10) ? record.time : 0));
   const { state, retry, paste } = useTranscript(videoId);
   const controls = useVideoLibrary();
   const isSaved = controls.library?.saved.some((video) => video.id === videoId) ?? false;
@@ -294,7 +294,8 @@ function PasteCaptions({
       <StepTitle title="Chưa có phụ đề" note={reason ?? 'YouTube không trả về phụ đề tiếng Anh cho video này. Bạn vẫn xem được video.'} />
       <SecondaryButton onClick={onRetry}>Thử lấy lại</SecondaryButton>
       <p className="text-sm leading-relaxed text-slate-300">
-        Hoặc tự thêm: trên YouTube, mở phần mô tả, bấm &quot;Show transcript&quot;, chép toàn bộ rồi dán vào đây. File .srt hay .vtt
+        Trên bản web, YouTube thường không cho lấy phụ đề. Mở video này một lần trong app chạy trên máy của bạn, rồi quay lại
+        bấm nút trên. Hoặc tự thêm: trên YouTube, mở phần mô tả, bấm &quot;Show transcript&quot;, chép toàn bộ rồi dán vào đây. File .srt hay .vtt
         cũng được.
       </p>
       <textarea

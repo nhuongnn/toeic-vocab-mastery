@@ -516,7 +516,7 @@ Những điều học được:
 
 Hạn chế:
 
-- **Phụ đề trên bản web chưa được kiểm tra.** YouTube có thể chặn máy chủ của Vercel. Khi đó dán phụ đề chép từ YouTube, hoặc mở file .srt, .vtt.
+- **YouTube không trả phụ đề cho máy chủ Vercel** (thử 3 video ngày 27/12/2026, không video nào có). Vì vậy app trên máy lưu phụ đề vào bảng Supabase `dev_english_transcripts`, bản web đọc từ đó. Video chưa từng mở trên máy thì phải dán phụ đề, hoặc mở file .srt, .vtt.
 - Phụ đề tự động có thể sai vài từ. Khi điền từ có nút bỏ câu có phụ đề sai.
 - Ngữ pháp tìm bằng mẫu câu nên đôi khi nhận nhầm.
 - Tiến độ trên `localhost` và trên web là hai nơi khác nhau. Chuyển bằng file sao lưu; khôi phục sẽ thay toàn bộ chứ không gộp.

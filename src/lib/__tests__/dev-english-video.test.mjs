@@ -195,6 +195,18 @@ describe('Dev English video: channels, marks and the caption job', () => {
     const videos = [video('old', '01'), video('new', '27'), video('new', '27'), video('has', '26'), ...[...jobs.keys()].map((id) => video(id, '10'))];
     assert.deepStrictEqual(pickVideos(videos, new Set(['has']), jobs, now).map(({ id }) => id), ['new', 'failedYesterday', 'cutOff', 'old']);
   });
+
+  it('leaves out videos older than 30 days', () => {
+    const now = Date.parse('2026-12-27T23:00:00Z');
+    const video = (id, publishedAt) => ({ id, title: id, author: 'A', publishedAt });
+    const videos = [
+      video('february', '2026-02-18T16:00:00+00:00'),
+      video('justOver', '2026-11-27T22:59:00+00:00'),
+      video('justInside', '2026-11-27T23:01:00+00:00'),
+      video('today', '2026-12-27T15:00:00+00:00'),
+    ];
+    assert.deepStrictEqual(pickVideos(videos, new Set(), new Map(), now).map(({ id }) => id), ['today', 'justInside']);
+  });
 });
 
 describe('Dev English video: captions by AI', () => {

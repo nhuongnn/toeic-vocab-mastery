@@ -19,6 +19,8 @@ const JOBS = 'dev_english_caption_jobs';
 const DAILY_AI_SECONDS = 2 * 60 * 60;
 const DAY_MS = 20 * 60 * 60 * 1000;
 const MAX_ATTEMPTS = 3;
+/** Channels that post rarely list videos from months ago. AI's daily share is for the new ones. */
+const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 /** Requests to Gemini may start until here. The last one can take 100 seconds and the route ends at 300. */
 const WORK_MS = 185_000;
 /** YouTube started to refuse after about 30 videos in 90 seconds. */
@@ -37,12 +39,12 @@ export interface JobRow {
   updated_at: string;
 }
 
-/** Newest first, without videos that have captions, are hopeless, or are being worked on. */
+/** Newest first, without videos that are over 30 days old, have captions, are hopeless, or are being worked on. */
 export function pickVideos(videos: FeedVideo[], captioned: Set<string>, jobs: Map<string, JobRow>, now: number): FeedVideo[] {
   const seen = new Set<string>();
   return videos
-    .filter(({ id }) => {
-      if (seen.has(id) || captioned.has(id)) return false;
+    .filter(({ id, publishedAt }) => {
+      if (seen.has(id) || captioned.has(id) || now - Date.parse(publishedAt) > MAX_AGE_MS) return false;
       seen.add(id);
       const job = jobs.get(id);
       if (!job) return true;

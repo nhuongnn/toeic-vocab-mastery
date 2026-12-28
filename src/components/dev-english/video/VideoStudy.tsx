@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, FileMusic, Headphones, Repeat } from 'lucide-react';
 import type { VideoTranscript } from '@/types/dev-english';
 import { useAuth } from '@/contexts/AuthContext';
 import { useDevEnglishProgress } from '@/hooks/useDevEnglishProgress';
@@ -12,28 +12,27 @@ import { updateVideo } from '@/lib/dev-english/video/notes';
 import { readTranscript, storeTranscript } from '@/lib/dev-english/video/transcript-store';
 import { getWordsPerMinute, parseCaptionText } from '@/lib/dev-english/video/transcript';
 import { parseVideoId } from '@/lib/dev-english/video/youtube';
-import { Choice, Panel, PrimaryButton, SecondaryButton, StepTitle, inputClass } from '../ui';
+import { Panel, PrimaryButton, SecondaryButton, StepTitle, inputClass } from '../ui';
 import { SHORTCUT_SCOPE } from '../useShortcuts';
 import { LearningButton } from './LearningButton';
 import { Insights } from './Insights';
 import { LineStudy } from './LineStudy';
-import { ListenOnly } from './ListenOnly';
 import { NoteList } from './NoteList';
 import { PartPractice } from './PartPractice';
 import { SavedVideoControls } from './SavedVideoControls';
-import { useAudioFile } from './useAudioFile';
+import { IconButton, Segments, quietIconClass } from './controls';
 import { getFileUrl, useVideoLibrary } from './useVideoLibrary';
 import { useVideoPlayer, type VideoPlayer } from './useVideoPlayer';
 
 const TABS = [
   { id: 'watch', label: 'Xem' },
-  { id: 'practice', label: 'Luyện từng đoạn' },
+  { id: 'practice', label: 'Luyện đoạn' },
   { id: 'insights', label: 'Đáng học' },
   { id: 'notes', label: 'Đã lưu' },
 ] as const;
 type Tab = (typeof TABS)[number]['id'];
 
-const RATES = [0.75, 1, 1.25];
+const RATES = [0.75, 1, 1.25].map((rate) => ({ id: rate, label: `${String(rate).replace('.', ',')}x` }));
 const SAVE_EVERY_MS = 5000;
 /** Gemini's times are off by up to a second. Hearing a neighbouring word beats losing one. */
 const AI_PAD_SECONDS = 0.4;
@@ -112,9 +111,7 @@ function Study({ videoId, linkedTime }: { videoId: string; linkedTime: number })
   const [libraryLate, setLibraryLate] = useState(false);
   const [tab, setTab] = useState<Tab>('watch');
   const [listening, setListening] = useState(false);
-  const audio = useAudioFile(videoId);
   const savedUrl = isSaved ? getFileUrl(videoId) : null;
-  const soundUrl = audio.url ?? savedUrl;
   const transcript = state?.transcript ?? null;
   const lines = transcript?.lines ?? [];
   const title = transcript?.title || record?.title || 'Video YouTube';
@@ -142,7 +139,7 @@ function Study({ videoId, linkedTime }: { videoId: string; linkedTime: number })
         <Link href="/dev-english/videos" className="inline-flex items-center gap-2 py-1 text-sm text-slate-400 hover:text-slate-200">
           <ArrowLeft className="h-4 w-4" /> Video cho dev
         </Link>
-        <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex items-start justify-between gap-2">
           <h1 className="min-w-0 text-xl font-bold leading-snug text-slate-100 sm:text-2xl" lang="en">{title}</h1>
           <LearningButton id={videoId} title={transcript?.title ?? ''} author={transcript?.author ?? ''} />
         </div>
@@ -159,38 +156,51 @@ function Study({ videoId, linkedTime }: { videoId: string; linkedTime: number })
       {controls.library || libraryLate ? (
         <PlayerArea
           videoId={videoId}
-          url={listening && soundUrl ? soundUrl : savedUrl}
-          soundOnly={listening && soundUrl !== null}
+          url={savedUrl}
+          soundOnly={listening && isSaved}
           title={title}
           author={transcript?.author || record?.author || ''}
           startAt={startAt}
           pad={transcript?.source === 'ai' ? AI_PAD_SECONDS : 0}
           onTime={rememberTime}
-          below={
-            <div className="space-y-4">
-              <ListenOnly
-                audio={audio}
-                duration={transcript?.duration || record?.duration || 0}
-                downloadUrl={isSaved ? `/api/dev-english/videos/library/${videoId}/audio` : null}
-                canListen={soundUrl !== null}
-                listening={listening && soundUrl !== null}
-                onChange={setListening}
-              />
+          error={controls.error}
+          actions={
+            <>
+              {isSaved && (
+                <>
+                  <IconButton
+                    label="Chỉ nghe"
+                    hint="khoá màn hình vẫn phát"
+                    aria-pressed={listening}
+                    on={listening}
+                    onClick={() => setListening(!listening)}
+                  >
+                    <Headphones aria-hidden="true" className="h-4 w-4" />
+                  </IconButton>
+                  <a
+                    href={`/api/dev-english/videos/library/${videoId}/audio`}
+                    download
+                    aria-label="Tải file âm thanh"
+                    title="Tải file âm thanh"
+                    className={quietIconClass}
+                  >
+                    <FileMusic aria-hidden="true" className="h-4 w-4" />
+                  </a>
+                </>
+              )}
               <SavedVideoControls id={videoId} controls={controls} />
-              {controls.error && <p role="alert" className="text-sm text-rose-400">{controls.error}</p>}
-            </div>
+            </>
           }
         >
-          {(player) => (
-            <div className="min-w-0 space-y-5">
-              <nav aria-label="Cách học" className="flex flex-wrap gap-2">
-                {TABS.map(({ id, label }) => (
-                  <Choice key={id} selected={tab === id} onClick={() => setTab(id)}>
-                    {label}
-                    {id === 'notes' && notes.length > 0 && ` (${notes.length})`}
-                  </Choice>
-                ))}
-              </nav>
+          {(player, below) => (
+            <div className="min-w-0 space-y-4">
+              <Segments
+                label="Cách học"
+                fill
+                options={TABS.map(({ id, label }) => ({ id, label: id === 'notes' && notes.length ? `${label} (${notes.length})` : label }))}
+                value={tab}
+                onChange={setTab}
+              />
               {tab === 'notes' ? (
                 notes.length ? (
                   <NoteList notes={notes} onPlay={(note) => player.playRange(note.start, note.end)} />
@@ -221,9 +231,9 @@ function Study({ videoId, linkedTime }: { videoId: string; linkedTime: number })
                 />
               ) : (
                 <>
-                  {tab === 'watch' && <LineStudy player={player} videoId={videoId} videoTitle={title} lines={lines} />}
+                  {tab === 'watch' && <LineStudy player={player} below={below} videoId={videoId} videoTitle={title} lines={lines} />}
                   {tab === 'practice' && (
-                    <PartPractice player={player} videoId={videoId} videoTitle={title} lines={lines} record={record} />
+                    <PartPractice player={player} below={below} videoId={videoId} videoTitle={title} lines={lines} record={record} />
                   )}
                   {tab === 'insights' && <Insights player={player} videoId={videoId} videoTitle={title} lines={lines} />}
                 </>
@@ -253,7 +263,8 @@ function PlayerArea({
   startAt,
   pad,
   onTime,
-  below,
+  actions,
+  error,
   children,
 }: {
   videoId: string;
@@ -264,8 +275,11 @@ function PlayerArea({
   startAt: number;
   pad: number;
   onTime: (time: number) => void;
-  below: React.ReactNode;
-  children: (player: VideoPlayer) => React.ReactNode;
+  /** Shown at the end of the bar under the video. */
+  actions: React.ReactNode;
+  error: string | null;
+  /** `below` is the place under the video, for controls that belong next to it. */
+  children: (player: VideoPlayer, below: HTMLElement | null) => React.ReactNode;
 }) {
   const { hostRef, player } = useVideoPlayer(
     videoId,
@@ -274,6 +288,7 @@ function PlayerArea({
     { title, author, artwork: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` },
     pad
   );
+  const [below, setBelow] = useState<HTMLElement | null>(null);
   const onTimeRef = useRef(onTime);
   useEffect(() => {
     onTimeRef.current = onTime;
@@ -292,7 +307,7 @@ function PlayerArea({
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-      <div className="space-y-4 lg:sticky lg:top-20">
+      <div className="space-y-2 lg:sticky lg:top-20">
         <div ref={hostRef} className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black [&_iframe]:h-full [&_iframe]:w-full" />
         {player.problem && (
           <p role="alert" className="text-sm leading-relaxed text-rose-400">
@@ -302,17 +317,24 @@ function PlayerArea({
             </a>
           </p>
         )}
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm text-slate-400">Tốc độ</span>
-          {RATES.map((rate) => (
-            <Choice key={rate} selected={player.rate === rate} onClick={() => player.setRate(rate)}>
-              {String(rate).replace('.', ',')}x
-            </Choice>
-          ))}
+        <div ref={setBelow} className="empty:hidden" />
+        <div className="flex flex-wrap items-center gap-1">
+          <Segments label="Tốc độ" options={RATES} value={player.rate} onChange={player.setRate} />
+          <IconButton
+            label="Lặp lại video"
+            hint="hết video thì phát lại từ đầu"
+            aria-pressed={player.repeat}
+            on={player.repeat}
+            onClick={() => player.setRepeat(!player.repeat)}
+            className="ml-1"
+          >
+            <Repeat aria-hidden="true" className="h-4 w-4" />
+          </IconButton>
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-1">{actions}</div>
         </div>
-        {below}
+        {error && <p role="alert" className="text-sm text-rose-400">{error}</p>}
       </div>
-      {children(player)}
+      {children(player, below)}
     </div>
   );
 }

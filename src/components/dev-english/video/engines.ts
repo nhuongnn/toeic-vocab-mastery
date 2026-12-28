@@ -16,6 +16,8 @@ export type EngineProblem = 'blocked' | 'missing' | 'offline';
 export interface EngineEvents {
   onReady: () => void;
   onPlaying: (playing: boolean) => void;
+  /** The video was played to its end. */
+  onEnded: () => void;
   onProblem: (problem: EngineProblem) => void;
   /** The position moved. Unlike a timer, this also comes on time while the screen is off. */
   onTime?: () => void;
@@ -96,6 +98,7 @@ function loadApi(): Promise<YouTubeApi> {
   return api;
 }
 
+const ENDED = 0;
 const PLAYING = 1;
 const BUFFERING = 3;
 
@@ -121,7 +124,9 @@ export function createYouTubeEngine(host: HTMLElement, videoId: string, startAt:
             if (!destroyed) events.onReady();
           },
           onStateChange: ({ data }) => {
-            if (!destroyed && data !== BUFFERING) events.onPlaying(data === PLAYING);
+            if (destroyed) return;
+            if (data !== BUFFERING) events.onPlaying(data === PLAYING);
+            if (data === ENDED) events.onEnded();
           },
           // 101 and 150: the owner does not allow the video on other sites.
           onError: ({ data }) => {
@@ -223,7 +228,10 @@ export function createFileEngine(
     events.onPlaying(true);
   });
   on('pause', () => events.onPlaying(false));
-  on('ended', () => events.onPlaying(false));
+  on('ended', () => {
+    events.onPlaying(false);
+    events.onEnded();
+  });
   on('error', () => events.onProblem('missing'));
   video.src = url;
   host.append(video);

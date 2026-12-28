@@ -281,7 +281,7 @@ export interface VideoRecord {
   /** Where the learner stopped, in seconds. */
   time: number;
   duration: number;
-  /** Keyed by the index of the part. */
+  /** Keyed by the index of the part, or by its times for a part the learner chose: see own-parts.ts. */
   parts: Record<string, VideoPartRecord>;
   /** The learner marked it as one to work on. */
   learning?: boolean;

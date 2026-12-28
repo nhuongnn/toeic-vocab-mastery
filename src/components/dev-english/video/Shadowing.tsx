@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Mic, Square, Volume2 } from 'lucide-react';
 import type { VideoLine } from '@/types/dev-english';
-import { SecondaryButton } from '../ui';
+import { SmallButton } from './controls';
 import type { VideoPlayer } from './useVideoPlayer';
 
 /** Long enough for any sentence, in case the learner forgets to stop. */
@@ -71,23 +71,23 @@ export function Shadowing({ player, line }: { player: VideoPlayer; line: VideoLi
       <p className="text-sm leading-relaxed text-slate-400">
         Nghe câu gốc 1–2 lần, nói theo cả nhịp và chỗ nối âm, rồi so hai bản. Bản ghi chỉ nằm trên trang này.
       </p>
-      <div className="flex flex-wrap gap-3">
-        <SecondaryButton disabled={recording} onClick={() => player.playRange(line.start, line.end)}>
+      <div className="flex flex-wrap gap-2">
+        <SmallButton disabled={recording} onClick={() => player.playRange(line.start, line.end)}>
           <Volume2 className="h-4 w-4" /> Câu gốc
-        </SecondaryButton>
+        </SmallButton>
         {recording ? (
-          <SecondaryButton onClick={() => recorderRef.current?.stop()}>
+          <SmallButton onClick={() => recorderRef.current?.stop()}>
             <Square className="h-4 w-4 text-rose-400" /> Dừng ghi
-          </SecondaryButton>
+          </SmallButton>
         ) : (
-          <SecondaryButton onClick={() => void record()}>
+          <SmallButton onClick={() => void record()}>
             <Mic className="h-4 w-4" /> {url ? 'Ghi lại' : 'Ghi âm'}
-          </SecondaryButton>
+          </SmallButton>
         )}
         {url && !recording && (
-          <SecondaryButton onClick={() => player.playRange(line.start, line.end, { onEnd: playMine })}>
+          <SmallButton onClick={() => player.playRange(line.start, line.end, { onEnd: playMine })}>
             So hai bản
-          </SecondaryButton>
+          </SmallButton>
         )}
       </div>
       {error && <p role="alert" className="text-sm text-rose-400">{error}</p>}

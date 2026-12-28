@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Plus, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Plus, X } from 'lucide-react';
 import type { FeedVideo, VideoRecord } from '@/types/dev-english';
 import { videoChannels } from '@/data/dev-english/video-channels';
 import { useDevEnglishProgress } from '@/hooks/useDevEnglishProgress';
@@ -11,10 +11,11 @@ import { useMounted } from '@/hooks/useMounted';
 import { MAX_ADDED_CHANNELS, addChannel, removeChannel } from '@/lib/dev-english/video/channels';
 import { removeTranscript } from '@/lib/dev-english/video/transcript-store';
 import { formatTime, parseVideoId } from '@/lib/dev-english/video/youtube';
-import { Choice, PrimaryButton, SecondaryButton, inputClass } from '../ui';
+import { PrimaryButton, SecondaryButton, inputClass } from '../ui';
 import { CaptionMark, useCaptionSources } from './CaptionMark';
 import { LearningButton } from './LearningButton';
 import { SavedVideoControls } from './SavedVideoControls';
+import { Chip, IconButton } from './controls';
 import { useVideoLibrary } from './useVideoLibrary';
 
 const MAX_RECENT = 6;
@@ -25,7 +26,7 @@ const LINK = 'text-base font-semibold text-slate-100 hover:underline focus-visib
 export function VideosHome() {
   const mounted = useMounted();
   return (
-    <div className="mx-auto max-w-5xl space-y-10 px-4 py-6 sm:px-6 sm:py-8">
+    <div className="mx-auto max-w-5xl space-y-8 px-4 py-6 sm:px-6 sm:py-8">
       <header className="space-y-4">
         <Link href="/dev-english" className="inline-flex items-center gap-2 py-1 text-sm text-slate-400 hover:text-slate-200">
           <ArrowLeft className="h-4 w-4" /> Tiếng Anh cho dev
@@ -59,17 +60,19 @@ function OpenAny() {
         if (id) router.push(`/dev-english/videos/watch?v=${id}`);
       }}
     >
-      <label htmlFor="video-link" className="block text-lg font-bold text-slate-100">Mở video bất kỳ</label>
-      <div className="flex flex-col gap-3 sm:flex-row">
+      <label htmlFor="video-link" className="sr-only">Mở video bất kỳ</label>
+      <div className="relative max-w-xl">
         <input
           id="video-link"
           value={text}
           onChange={(event) => setText(event.target.value)}
-          placeholder="Dán link YouTube"
+          placeholder="Dán link YouTube để mở video bất kỳ"
           autoComplete="off"
-          className={inputClass}
+          className={`${inputClass} pr-14`}
         />
-        <PrimaryButton type="submit" disabled={!text.trim()} className="shrink-0">Mở video</PrimaryButton>
+        <IconButton label="Mở video" type="submit" disabled={!text.trim()} on={Boolean(text.trim())} className="absolute inset-y-0 right-2 my-auto">
+          <ArrowRight aria-hidden="true" className="h-4 w-4" />
+        </IconButton>
       </div>
       {failed && <p role="alert" className="text-sm text-rose-400">Đây không phải link của một video YouTube.</p>}
     </form>
@@ -93,7 +96,7 @@ function Saved() {
       ) : (
         <ul className="divide-y divide-slate-800 overflow-hidden rounded-2xl border border-slate-800 bg-slate-900">
           {rows.map(({ id, title, detail }) => (
-            <li key={id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-3">
+            <li key={id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2.5">
               <div className="min-w-0">
                 <Link href={`/dev-english/videos/watch?v=${id}`} className={LINK} lang="en">{title || id}</Link>
                 {detail && <p className="text-sm text-slate-400">{detail}</p>}
@@ -164,7 +167,7 @@ function VideoList({
         {videos.slice(0, showAll ? undefined : max).map(([id, { title, author, time, duration, parts }]) => {
           const done = Object.values(parts).filter((part) => part.after).length;
           return (
-            <li key={id} className="flex items-center justify-between gap-2 px-4 py-3">
+            <li key={id} className="flex items-center justify-between gap-1 px-4 py-2.5">
               <div className="min-w-0 flex-1 space-y-0.5">
                 <Link href={`/dev-english/videos/watch?v=${id}`} className={LINK} lang="en">{title || id}</Link>
                 <p className="text-sm text-slate-400">
@@ -175,24 +178,22 @@ function VideoList({
                 </p>
                 <CaptionMark id={id} sources={sources} />
               </div>
-              <LearningButton id={id} title={title} author={author} compact />
-              <button
-                type="button"
-                aria-label={`Bỏ ${title || id} khỏi danh sách`}
+              <LearningButton id={id} title={title} author={author} />
+              <IconButton
+                label={`Bỏ ${title || id} khỏi danh sách`}
                 title="Bỏ khỏi danh sách. Các cụm đã lưu vẫn còn"
                 onClick={() => forget(id)}
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-800 hover:text-slate-200"
               >
-                <X className="h-4 w-4" />
-              </button>
+                <X aria-hidden="true" className="h-4 w-4" />
+              </IconButton>
             </li>
           );
         })}
       </ul>
       {videos.length > max && (
-        <SecondaryButton aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
+        <Chip on={showAll} aria-expanded={showAll} aria-pressed={undefined} onClick={() => setShowAll(!showAll)}>
           {showAll ? 'Thu gọn' : `Xem tất cả (${videos.length} video)`}
-        </SecondaryButton>
+        </Chip>
       )}
     </>
   );
@@ -208,22 +209,17 @@ function Channels() {
   const channels = [...videoChannels.map(({ id, name, noteVi }) => ({ id, name, noteVi, isAdded: false })), ...added];
   const channel = channels.find(({ id }) => id === chosen) ?? channels[0];
   return (
-    <section className="space-y-4">
+    <section className="space-y-3">
       <h2 className="text-lg font-bold text-slate-100">Video mới theo kênh</h2>
-      <div className="flex flex-wrap gap-2">
+      <div className="-ml-2.5 flex flex-wrap items-center gap-1">
         {channels.map(({ id, name }) => (
-          <Choice key={id} selected={id === channel.id} onClick={() => setChosen(id)}>
+          <Chip key={id} on={id === channel.id} onClick={() => setChosen(id)}>
             {name}
-          </Choice>
+          </Chip>
         ))}
-        <button
-          type="button"
-          aria-expanded={isAdding}
-          onClick={() => setIsAdding(!isAdding)}
-          className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-indigo-400 hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
-        >
-          <Plus aria-hidden="true" className="h-4 w-4" /> Thêm kênh
-        </button>
+        <Chip on={isAdding} aria-expanded={isAdding} aria-pressed={undefined} onClick={() => setIsAdding(!isAdding)}>
+          <Plus aria-hidden="true" className="h-3.5 w-3.5" /> Thêm kênh
+        </Chip>
       </div>
       {isAdding && (
         <AddChannel
@@ -356,13 +352,11 @@ function Feed({ channelId }: { channelId: string }) {
               className="aspect-video w-full rounded-xl bg-slate-800 object-cover"
             />
             <span className="block text-base font-semibold leading-snug text-slate-100 group-hover:underline" lang="en">{title}</span>
-            <span className="block text-sm text-slate-400">
-              {new Date(publishedAt).toLocaleDateString('vi-VN', { dateStyle: 'medium' })}
-            </span>
           </Link>
-          <div className="flex min-h-10 items-center justify-between gap-2">
+          <div className="flex min-h-10 items-center gap-3">
+            <span className="text-sm text-slate-400">{new Date(publishedAt).toLocaleDateString('vi-VN')}</span>
             <CaptionMark id={id} sources={sources} />
-            <span className="ml-auto"><LearningButton id={id} title={title} author={author} compact /></span>
+            <span className="ml-auto"><LearningButton id={id} title={title} author={author} /></span>
           </div>
         </li>
       ))}

@@ -1,12 +1,13 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Check, Volume2 } from 'lucide-react';
+import { Check, Plus, Scissors, Volume2, X } from 'lucide-react';
 import type { Understood, VideoLine, VideoPartRecord, VideoRecord } from '@/types/dev-english';
 import { useDevEnglishProgress } from '@/hooks/useDevEnglishProgress';
 import { checkGap, getGapHint, type GapCheck } from '@/lib/dev-english/gaps';
 import { splitGaps } from '@/lib/dev-english/text';
 import { updateVideo } from '@/lib/dev-english/video/notes';
+import { getOwnKey, listOwnParts } from '@/lib/dev-english/video/own-parts';
 import { buildGapLines } from '@/lib/dev-english/video/practice';
 import { getWordsPerMinute, splitParts, type VideoPart } from '@/lib/dev-english/video/transcript';
 import { formatTime } from '@/lib/dev-english/video/youtube';
@@ -15,10 +16,14 @@ import { CheckedLine, WordNotes } from '../ListeningStep';
 import { Choice, KeyHints, Panel, PrimaryButton, SecondaryButton, StepTitle, Verdict, keepFocus } from '../ui';
 import { useShortcuts } from '../useShortcuts';
 import { LineStudy } from './LineStudy';
+import { PartPicker } from './PartPicker';
+import { IconButton, Segments, SmallButton } from './controls';
 import type { VideoPlayer } from './useVideoPlayer';
 
 interface Props {
   player: VideoPlayer;
+  /** The place under the video. */
+  below: HTMLElement | null;
   videoId: string;
   videoTitle: string;
   lines: VideoLine[];
@@ -32,35 +37,48 @@ const UNDERSTOOD: { id: Understood; label: string }[] = [
 ];
 const getLabel = (id: Understood) => UNDERSTOOD.find((entry) => entry.id === id)?.label.toLowerCase();
 
-const STEPS = ['Nghe không chữ', 'Điền từ', 'Xem chữ', 'Nghe lại'];
+const STEPS = ['1. Nghe', '2. Điền từ', '3. Xem chữ', '4. Nghe lại'];
 
-/** The four listening steps of the lessons, on a minute of any video. */
-export function PartPractice({ player, videoId, videoTitle, lines, record }: Props) {
-  const parts = useMemo(() => splitParts(lines), [lines]);
-  const [open, setOpen] = useState<number | null>(null);
+/** The four listening steps of the lessons, on a minute of any video or on a part the learner chose. */
+export function PartPractice({ player, below, videoId, videoTitle, lines, record }: Props) {
+  const parts = useMemo(() => splitParts(lines).map((part, at) => ({ key: String(at), part })), [lines]);
+  const own = listOwnParts(lines, Object.keys(record?.parts ?? {}));
+  const [open, setOpen] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
   const { update } = useDevEnglishProgress();
+  const save = (key: string, change: VideoPartRecord) =>
+    update((current) => updateVideo(current, videoId, ({ parts: saved }) => ({ parts: { ...saved, [key]: { ...saved[key], ...change } } })));
+  const forget = (key: string) =>
+    update((current) =>
+      updateVideo(current, videoId, ({ parts: saved }) => {
+        const rest = { ...saved };
+        delete rest[key];
+        return { parts: rest };
+      })
+    );
 
-  if (open !== null) {
+  const at = parts.findIndex(({ key }) => key === open);
+  const opened = at >= 0 ? parts[at] : own.find(({ key }) => key === open);
+  if (opened) {
+    const { key, part } = opened;
+    const next = at >= 0 ? parts[at + 1] : undefined;
     return (
       <Part
-        key={open}
+        key={key}
         player={player}
+        below={below}
         videoId={videoId}
         videoTitle={videoTitle}
         lines={lines}
-        part={parts[open]}
-        title={`Đoạn ${open + 1}/${parts.length}`}
-        record={record?.parts[open]}
-        onSave={(change) =>
-          update((current) =>
-            updateVideo(current, videoId, ({ parts: saved }) => ({ parts: { ...saved, [open]: { ...saved[open], ...change } } }))
-          )
-        }
+        part={part}
+        title={at >= 0 ? `Đoạn ${at + 1}/${parts.length}` : `Đoạn ${formatSpan(lines, part)}`}
+        record={record?.parts[key]}
+        onSave={(change) => save(key, change)}
         onClose={() => {
           player.pause();
           setOpen(null);
         }}
-        onNext={open + 1 < parts.length ? () => setOpen(open + 1) : undefined}
+        onNext={next && (() => setOpen(next.key))}
       />
     );
   }
@@ -68,40 +86,98 @@ export function PartPractice({ player, videoId, videoTitle, lines, record }: Pro
   return (
     <div className="space-y-4">
       <p className="text-base leading-relaxed text-slate-300">
-        Mỗi đoạn khoảng một phút, đi qua 4 bước: nghe không chữ, điền từ bị đọc lướt, xem chữ, rồi nghe lại. Làm kỹ một, hai
-        đoạn mỗi ngày.
+        Mỗi đoạn đi qua 4 bước: nghe không chữ, điền từ bị đọc lướt, xem chữ, rồi nghe lại. Làm kỹ một, hai đoạn mỗi ngày.
       </p>
-      <ol className="divide-y divide-slate-800 overflow-hidden rounded-2xl border border-slate-800 bg-slate-900">
-        {parts.map((part, at) => {
-          const saved = record?.parts[at];
-          const slice = lines.slice(part.from, part.to);
-          const speed = getWordsPerMinute(slice);
-          return (
-            <li key={at}>
-              <button
-                type="button"
-                onClick={() => setOpen(at)}
-                className="flex w-full items-center gap-4 px-4 py-3 text-left hover:bg-slate-800/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-500"
-              >
-                <span
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
-                    saved?.after ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-300'
-                  }`}
-                >
-                  {saved?.after ? <Check className="h-4 w-4" aria-label="Đã xong" /> : at + 1}
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-base font-semibold text-slate-100">
-                    {formatTime(slice[0].start)} – {formatTime(slice[slice.length - 1].end)}
-                  </span>
-                  <span className="block text-sm text-slate-400">{describe(saved, speed)}</span>
-                </span>
-              </button>
+
+      <section className="space-y-2">
+        <div className="flex min-h-9 items-center justify-between gap-2">
+          <h2 className="text-base font-semibold text-slate-100">Đoạn tự chọn</h2>
+          {!picking && (
+            <SmallButton onClick={() => setPicking(true)}>
+              <Plus aria-hidden="true" className="h-4 w-4" /> Chọn đoạn
+            </SmallButton>
+          )}
+        </div>
+        {picking && (
+          <PartPicker
+            player={player}
+            lines={lines}
+            onClose={() => setPicking(false)}
+            onPick={(part) => {
+              const key = getOwnKey(lines, part);
+              player.pause();
+              save(key, {});
+              setPicking(false);
+              setOpen(key);
+            }}
+          />
+        )}
+        {own.length > 0 && (
+          <ol className={LIST}>
+            {own.map(({ key, part }) => (
+              <li key={key} className="flex items-center pr-2">
+                <PartButton lines={lines} part={part} record={record?.parts[key]} onOpen={() => setOpen(key)} />
+                <IconButton label={`Xoá đoạn ${formatSpan(lines, part)}`} onClick={() => forget(key)}>
+                  <X aria-hidden="true" className="h-4 w-4" />
+                </IconButton>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="text-base font-semibold text-slate-100">Đoạn chia sẵn, khoảng một phút</h2>
+        <ol className={LIST}>
+          {parts.map(({ key, part }, index) => (
+            <li key={key} className="flex">
+              <PartButton lines={lines} part={part} record={record?.parts[key]} number={index + 1} onOpen={() => setOpen(key)} />
             </li>
-          );
-        })}
-      </ol>
+          ))}
+        </ol>
+      </section>
     </div>
+  );
+}
+
+const LIST = 'divide-y divide-slate-800 overflow-hidden rounded-2xl border border-slate-800 bg-slate-900';
+
+function formatSpan(lines: VideoLine[], { from, to }: VideoPart): string {
+  return `${formatTime(lines[from].start)} – ${formatTime(lines[to - 1].end)}`;
+}
+
+function PartButton({
+  lines,
+  part,
+  record,
+  number,
+  onOpen,
+}: {
+  lines: VideoLine[];
+  part: VideoPart;
+  record: VideoPartRecord | undefined;
+  /** Missing for the learner's own parts. */
+  number?: number;
+  onOpen: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="flex min-w-0 flex-1 items-center gap-4 px-4 py-3 text-left hover:bg-slate-800/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-500"
+    >
+      <span
+        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
+          record?.after ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-300'
+        }`}
+      >
+        {record?.after ? <Check className="h-4 w-4" aria-label="Đã xong" /> : (number ?? <Scissors aria-hidden="true" className="h-4 w-4" />)}
+      </span>
+      <span className="min-w-0">
+        <span className="block text-base font-semibold text-slate-100">{formatSpan(lines, part)}</span>
+        <span className="block text-sm text-slate-400">{describe(record, getWordsPerMinute(lines.slice(part.from, part.to)))}</span>
+      </span>
+    </button>
   );
 }
 
@@ -123,7 +199,7 @@ interface PartProps extends Omit<Props, 'record'> {
   onNext?: () => void;
 }
 
-function Part({ player, videoId, videoTitle, lines, part, title, record, onSave, onClose, onNext }: PartProps) {
+function Part({ player, below, videoId, videoTitle, lines, part, title, record, onSave, onClose, onNext }: PartProps) {
   const [step, setStep] = useState(0);
   const slice = useMemo(() => lines.slice(part.from, part.to), [lines, part]);
   const gapLines = useMemo(() => buildGapLines(lines, part.from, part.to), [lines, part]);
@@ -141,13 +217,7 @@ function Part({ player, videoId, videoTitle, lines, part, title, record, onSave,
           Danh sách đoạn
         </button>
       </div>
-      <nav aria-label="Các bước" className="flex flex-wrap gap-2">
-        {STEPS.map((label, at) => (
-          <Choice key={label} selected={at === step} onClick={() => goTo(at)}>
-            {at + 1}. {label}
-          </Choice>
-        ))}
-      </nav>
+      <Segments label="Các bước" fill options={STEPS.map((label, at) => ({ id: at, label }))} value={step} onChange={goTo} />
 
       {step === 0 && (
         <Listen
@@ -176,7 +246,7 @@ function Part({ player, videoId, videoTitle, lines, part, title, record, onSave,
       {step === 2 && (
         <div className="space-y-4">
           <StepTitle title="Xem chữ và lặp lại" note="Chạm vào câu bạn nghe hụt để nghe lại. Lưu 1–3 cụm đáng dùng, và nhại lại một, hai câu." />
-          <LineStudy player={player} videoId={videoId} videoTitle={videoTitle} lines={slice} />
+          <LineStudy player={player} below={below} videoId={videoId} videoTitle={videoTitle} lines={slice} />
           <PrimaryButton onClick={() => goTo(3)}>Nghe lại cả đoạn</PrimaryButton>
         </div>
       )}

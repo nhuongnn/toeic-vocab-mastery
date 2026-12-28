@@ -27,6 +27,9 @@ export interface VideoPlayer {
   problem: EngineProblem | null;
   rate: number;
   setRate: (rate: number) => void;
+  /** Start again from the beginning each time the video ends. */
+  repeat: boolean;
+  setRepeat: (repeat: boolean) => void;
   /** Length of the video in seconds, 0 while unknown. */
   getDuration: () => number;
   /** Where the learner is. Stays inside the sentence that was just played, instead of slipping to the next. */
@@ -56,6 +59,7 @@ export function useVideoPlayer(videoId: string, source: FileSource | null, start
   const rangeRef = useRef<Range | null>(null);
   const positionRef = useRef(startAt);
   const rateRef = useRef(1);
+  const repeatRef = useRef(false);
   /** What was playing when the source changed: a finished download must not stop the learner. */
   const lastRef = useRef<{ source: string; playing: boolean } | null>(null);
   const infoRef = useRef(info);
@@ -66,6 +70,7 @@ export function useVideoPlayer(videoId: string, source: FileSource | null, start
   const [playing, setPlaying] = useState(false);
   const [problem, setProblem] = useState<EngineProblem | null>(null);
   const [rate, setRateState] = useState(1);
+  const [repeat, setRepeatState] = useState(false);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -87,6 +92,18 @@ export function useVideoPlayer(videoId: string, source: FileSource | null, start
         // Pressing play on the video itself after a sentence has ended means: go on.
         if (now && rangeRef.current?.ended) rangeRef.current = null;
       },
+      onEnded: () => {
+        const range = rangeRef.current;
+        // The last sentence may be timed to end after the video does.
+        if (range && !range.ended) {
+          finishRange(range);
+          if (range.loop) engine.play();
+        } else if (repeatRef.current) {
+          rangeRef.current = null;
+          engine.seek(0);
+          engine.play();
+        }
+      },
       onProblem: setProblem,
       onTime: () => follow(),
     };
@@ -94,6 +111,17 @@ export function useVideoPlayer(videoId: string, source: FileSource | null, start
       ? createFileEngine(host, { url, soundOnly }, positionRef.current, () => infoRef.current, events)
       : createYouTubeEngine(host, videoId, positionRef.current, events);
     engineRef.current = engine;
+
+    function finishRange(range: Range) {
+      if (range.loop) {
+        range.reached = false;
+        engine.seek(Math.max(0, range.start - range.pad));
+      } else {
+        range.ended = true;
+        engine.pause();
+        range.onEnd?.();
+      }
+    }
 
     function follow() {
       const time = engine.getTime();
@@ -103,16 +131,7 @@ export function useVideoPlayer(videoId: string, source: FileSource | null, start
         const inside = time >= from - SLACK_SECONDS && time < to;
         if (!range.reached) range.reached = inside;
         else if (time < from - SLACK_SECONDS || time > to + SLACK_SECONDS) rangeRef.current = null;
-        else if (time >= to) {
-          if (range.loop) {
-            range.reached = false;
-            engine.seek(from);
-          } else {
-            range.ended = true;
-            engine.pause();
-            range.onEnd?.();
-          }
-        }
+        else if (time >= to) finishRange(range);
       }
       positionRef.current = time;
     }
@@ -135,6 +154,10 @@ export function useVideoPlayer(videoId: string, source: FileSource | null, start
     rateRef.current = next;
     setRateState(next);
     engineRef.current?.setRate(next);
+  }, []);
+  const setRepeat = useCallback((next: boolean) => {
+    repeatRef.current = next;
+    setRepeatState(next);
   }, []);
   const getDuration = useCallback(() => engineRef.current?.getDuration() ?? 0, []);
   const getPosition = useCallback(() => {
@@ -160,8 +183,8 @@ export function useVideoPlayer(videoId: string, source: FileSource | null, start
   }, [pad]);
 
   const player = useMemo<VideoPlayer>(
-    () => ({ ready, playing, problem, rate, setRate, getDuration, getPosition, isRangeOver, play, pause, playFrom, playRange }),
-    [ready, playing, problem, rate, setRate, getDuration, getPosition, isRangeOver, play, pause, playFrom, playRange]
+    () => ({ ready, playing, problem, rate, setRate, repeat, setRepeat, getDuration, getPosition, isRangeOver, play, pause, playFrom, playRange }),
+    [ready, playing, problem, rate, setRate, repeat, setRepeat, getDuration, getPosition, isRangeOver, play, pause, playFrom, playRange]
   );
   return { hostRef, player };
 }

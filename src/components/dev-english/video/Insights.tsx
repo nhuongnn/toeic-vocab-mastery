@@ -13,8 +13,8 @@ import {
 import { splitWords } from '@/lib/dev-english/video/notes';
 import { readAllTranscripts } from '@/lib/dev-english/video/transcript-store';
 import { formatTime } from '@/lib/dev-english/video/youtube';
-import { SecondaryButton } from '../ui';
 import { NoteForm } from './NoteForm';
+import { SmallButton } from './controls';
 import type { VideoPlayer } from './useVideoPlayer';
 
 interface Props {
@@ -176,10 +176,10 @@ function Entry({ player, videoId, videoTitle, lines, kind, title, meaningVi, not
                     />
                   ) : (
                     <div className="flex flex-wrap gap-2">
-                      <SecondaryButton disabled={!player.ready} onClick={() => player.playRange(line.start, line.end)}>
+                      <SmallButton disabled={!player.ready} onClick={() => player.playRange(line.start, line.end)}>
                         <Volume2 className="h-4 w-4" /> Nghe ở {formatTime(line.start)}
-                      </SecondaryButton>
-                      <SecondaryButton onClick={() => setSaving(at)}>Lưu</SecondaryButton>
+                      </SmallButton>
+                      <SmallButton onClick={() => setSaving(at)}>Lưu</SmallButton>
                     </div>
                   )}
                 </li>

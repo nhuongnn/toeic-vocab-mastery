@@ -509,7 +509,7 @@ Làm ngày 27/12/2026. Kênh có sẵn: ByteByteGo, Dan Vega, Java Brains, Amigo
 | Tính năng | Cách làm | Căn cứ |
 |---|---|---|
 | Phụ đề theo từng câu, ẩn hiện được | Ghép phụ đề thành câu tối đa 16 từ, chạm để nghe lại, lặp câu, dừng sau mỗi câu | Phân tích tổng hợp: phụ đề cùng ngôn ngữ giúp hiểu và học từ (Montero Perez và cộng sự, 2013) |
-| Luyện từng đoạn khoảng 1 phút | Nghe không chữ, điền từ, xem chữ, nghe lại, tự chấm trước và sau | Dùng lại 4 bước đã hợp với người học ở tuần 3 |
+| Luyện đoạn, mỗi đoạn khoảng 1 phút | Nghe không chữ, điền từ, xem chữ, nghe lại, tự chấm trước và sau | Dùng lại 4 bước đã hợp với người học ở tuần 3 |
 | Nhại lại (shadowing) | Ghi âm rồi nghe lần lượt câu gốc và câu của mình. Bản ghi không gửi đi đâu | Hamada 2016: điểm điền từ khi nghe tăng sau một tháng, rõ nhất ở trình độ thấp. Chưa chắc giúp hiểu cả bài |
 | Lưu cụm và ôn lại | Vào chung bộ thẻ gõ của `/dev-english/review`, cũng bị chặn khi còn hơn 30 thẻ | Kim và Webb 2022: ôn giãn cách có tác động từ vừa tới lớn |
 | Tab "Đáng học" | Đếm cụm hay dùng, 13 nhóm ngữ pháp và từ lặp lại từ 3 lần, kèm số video khác đã xem có cùng mục | Cụm và ngữ pháp chọn theo mục 2 |
@@ -530,7 +530,10 @@ Hạn chế:
 - Chạy job đó ở `localhost` thì lấy được phụ đề gốc của YouTube, không tốn lượt AI: `curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/dev-english/videos/captions/run`.
 - Độ dài video lấy từ `countTokens` của Gemini (32 token âm thanh mỗi giây), vì YouTube không trả cho Vercel.
 - **Kênh tự thêm** (tối đa 10) và **dấu "Đang học"** nằm trong tiến độ, nên được đồng bộ và sao lưu cùng.
-- **Chỉ nghe (khi tắt màn hình)**: điện thoại dừng khung YouTube khi khóa màn hình và trang web không can thiệp được. Vì vậy app phát file âm thanh bằng thẻ `<audio>` riêng, có nút trên màn hình khóa (Media Session). File lấy từ video đã tải trên máy tính (`/library/[id]/audio`), chép sang điện thoại rồi thêm ở trang video; nó nằm trong IndexedDB `dev_english_audio` của trình duyệt đó, không đồng bộ. Chưa thử trên điện thoại thật.
+- **Chỉ nghe (khi tắt màn hình)**: điện thoại dừng khung YouTube khi khóa màn hình và trang web không can thiệp được. Nút "Chỉ nghe" phát file bằng thẻ `<audio>`, chỉ có với video đã tải trên máy. Việc thêm file âm thanh vào trình duyệt đã bỏ ngày 28/12/2026; nghe khi tắt màn hình trên điện thoại dùng app Android.
+- **Lặp lại video** (28/12/2026): hết video thì phát lại từ đầu. Nghe riêng một câu hay một đoạn vẫn dừng ở cuối câu, cuối đoạn đó.
+- **Đoạn tự chọn** (28/12/2026): trong "Luyện đoạn", người học chọn chỗ bắt đầu và kết thúc theo từng câu, rồi luyện đủ 4 bước. Lưu chung với các đoạn chia sẵn trong `parts`, khóa là thời gian ("65.3-130.25"), nên được đồng bộ cùng tiến độ.
+- **Từ nhấn** (28/12/2026): từ mang nội dung được in đậm, từ chính của mỗi cụm ý, số và từ phủ định có thêm màu và gạch chân. Đây là suy từ chữ theo quy tắc trọng âm câu (`src/lib/dev-english/video/stress.ts`), không đo từ âm thanh, nên không biết người nói cố ý nhấn khác thường ở đâu.
 - Phụ đề tự động có thể sai vài từ. Khi điền từ có nút bỏ câu có phụ đề sai.
 - Ngữ pháp tìm bằng mẫu câu nên đôi khi nhận nhầm.
 - Tiến độ trên `localhost` và trên web là hai nơi khác nhau. Đăng nhập cùng tài khoản ở cả hai nơi thì được gộp. Khôi phục từ file sẽ thay toàn bộ chứ không gộp.

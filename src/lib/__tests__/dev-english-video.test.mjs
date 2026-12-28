@@ -6,6 +6,8 @@ import { addChannel, parseChannelInput, removeChannel } from '../dev-english/vid
 import { parseFeed, parseFeedName } from '../dev-english/video/feed.ts';
 import { parseRange } from '../dev-english/video/range.ts';
 import { findLineAt, getWordsPerMinute, parseCaptionText, parseJson3, splitParts } from '../dev-english/video/transcript.ts';
+import { findStress } from '../dev-english/video/stress.ts';
+import { getOwnKey, listOwnParts, parseTime, pickLines } from '../dev-english/video/own-parts.ts';
 import { buildGapLines } from '../dev-english/video/practice.ts';
 import { findGrammar, findPhrases, findRepeated } from '../dev-english/video/insights.ts';
 import { createNote, deleteNote, findDueCards, findItem, saveNote, setLearning, updateVideo } from '../dev-english/video/notes.ts';
@@ -328,5 +330,50 @@ describe('Dev English video: notes', () => {
     assert.deepStrictEqual([old.notes, old.videos], [{}, {}]);
     const broken = parseProgress(JSON.stringify({ version: 1, notes: { x: { text: 1 }, y: null }, videos: { z: [] } }));
     assert.deepStrictEqual([broken.notes, broken.videos], [{}, {}]);
+  });
+});
+
+describe('Dev English video: stressed words', () => {
+  const pick = (text, ...kinds) => text.split(' ').filter((_, at) => kinds.includes(findStress(text)[at])).join(' ');
+
+  it('keeps the words that carry the content and drops the small ones', () => {
+    const text = 'It can build a working Linux desktop inside a browser tab in 10 minutes,';
+    assert.strictEqual(pick(text, 'content', 'focus'), 'build working Linux desktop inside browser tab 10 minutes,');
+    assert.strictEqual(pick(text, 'focus'), '10 minutes,');
+  });
+
+  it('finds the main word of each group, numbers and negatives', () => {
+    assert.strictEqual(pick("5.5 didn't finish and said the time limit was too short,", 'focus'), "5.5 didn't finish short,");
+    assert.strictEqual(pick('while 5.5 just gave up.', 'focus'), '5.5 up.');
+  });
+
+  it('marks something even in a sentence of small words, and nothing in an empty one', () => {
+    assert.strictEqual(pick('So you know what I mean?', 'focus'), 'mean?');
+    assert.deepStrictEqual(findStress(''), []);
+    assert.deepStrictEqual(findStress('— …'), ['weak', 'weak']);
+  });
+});
+
+describe('Dev English video: parts the learner chose', () => {
+  const lines = Array.from({ length: 10 }, (_, at) => line('words', at * 5, at * 5 + 4.5));
+
+  it('takes whole sentences, and at least one', () => {
+    assert.deepStrictEqual(pickLines(lines, 11, 30), { from: 2, to: 6 });
+    assert.deepStrictEqual(pickLines(lines, 40, 3), { from: 8, to: 9 });
+    assert.deepStrictEqual(pickLines(lines, 900, 999), { from: 9, to: 10 });
+  });
+
+  it('finds them again among the records, also with other captions', () => {
+    const key = getOwnKey(lines, { from: 2, to: 6 });
+    assert.strictEqual(key, '10-29.5');
+    const found = listOwnParts(lines, ['0', '1', key, '0-4.5', 'x-y']);
+    assert.deepStrictEqual(found.map(({ part }) => part), [{ from: 0, to: 1 }, { from: 2, to: 6 }]);
+    const shifted = lines.map((it) => ({ ...it, start: it.start + 0.4, end: it.end + 0.4 }));
+    assert.deepStrictEqual(listOwnParts(shifted, [key])[0].part, { from: 2, to: 6 });
+    assert.deepStrictEqual(listOwnParts([], [key]), []);
+  });
+
+  it('reads typed times', () => {
+    assert.deepStrictEqual(['1:05', '65', '1:02:05', '', 'abc', '1:'].map(parseTime), [65, 65, 3725, null, null, null]);
   });
 });

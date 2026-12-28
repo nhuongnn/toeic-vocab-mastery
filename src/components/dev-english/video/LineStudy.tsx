@@ -1,18 +1,23 @@
 'use client';
 
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
-import { BookmarkPlus, ChevronLeft, ChevronRight, Languages, Mic, Pause, Play, Repeat, RotateCcw } from 'lucide-react';
+import { BookmarkPlus, ChevronLeft, ChevronRight, Keyboard, Languages, Mic, Pause, Play, RotateCcw } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import type { VideoLine } from '@/types/dev-english';
 import { useTranslate } from '@/hooks/useTranslate';
 import { formatTime } from '@/lib/dev-english/video/youtube';
-import { Choice, KeyHints, SecondaryButton, keepFocus } from '../ui';
+import { KeyHints, keepFocus } from '../ui';
 import { useShortcuts } from '../useShortcuts';
 import { NoteForm } from './NoteForm';
 import { Shadowing } from './Shadowing';
+import { StressedText } from './StressedText';
+import { Chip, IconButton } from './controls';
 import { useActiveLine, type VideoPlayer } from './useVideoPlayer';
 
 interface Props {
   player: VideoPlayer;
+  /** Where the sentence and its controls go: under the video. */
+  below: HTMLElement | null;
   videoId: string;
   videoTitle: string;
   lines: VideoLine[];
@@ -20,13 +25,15 @@ interface Props {
   hideText?: boolean;
 }
 
-/** The sentence being said, with everything that can be done to it, above the whole transcript. */
-export function LineStudy({ player, videoId, videoTitle, lines, hideText = false }: Props) {
+/** The sentence being said, with everything that can be done to it, under the video, and the whole transcript. */
+export function LineStudy({ player, below, videoId, videoTitle, lines, hideText = false }: Props) {
   const active = useActiveLine(player, lines);
   const index = Math.max(0, active);
   const [hidden, setHidden] = useState(hideText);
   const [stepping, setStepping] = useState(false);
   const [looping, setLooping] = useState(false);
+  const [stressed, setStressed] = useState(true);
+  const [keysShown, setKeysShown] = useState(false);
   /** The tool or peeked text belongs to one sentence and goes away with it. */
   const [open, setOpen] = useState<{ index: number; tool: 'note' | 'shadow' | 'peek' } | null>(null);
   const [translated, setTranslated] = useState<{ index: number; text: string | null } | null>(null);
@@ -104,78 +111,116 @@ export function LineStudy({ player, videoId, videoTitle, lines, hideText = false
 
   const textShown = !hidden || tool !== null;
   return (
-    <div className="space-y-4">
-      <div className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
-        <div className="min-h-16 space-y-2">
-          {textShown ? (
-            <p className="text-lg leading-relaxed text-slate-100" lang="en">{shownLine.text}</p>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setOpen({ index: shown, tool: 'peek' })}
-              className="py-1 text-left text-base text-slate-400 underline hover:text-slate-200"
-            >
-              Chữ đang ẩn. Chạm để xem riêng câu này
-            </button>
-          )}
-          {translated?.index === shown && (
-            <p className="text-base text-slate-400" role="status">{translated.text ?? 'Đang dịch…'}</p>
-          )}
-        </div>
+    <>
+      {below &&
+        createPortal(
+          <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900 p-4">
+            <div className="min-h-16 space-y-2">
+              {textShown ? (
+                <p className="text-lg leading-relaxed text-slate-100" lang="en">
+                  {stressed ? <StressedText text={shownLine.text} /> : shownLine.text}
+                </p>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setOpen({ index: shown, tool: 'peek' })}
+                  className="py-1 text-left text-base text-slate-400 underline hover:text-slate-200"
+                >
+                  Chữ đang ẩn. Chạm để xem riêng câu này
+                </button>
+              )}
+              {translated?.index === shown && (
+                <p className="text-base text-slate-400" role="status">{translated.text ?? 'Đang dịch…'}</p>
+              )}
+            </div>
 
-        <div className="flex flex-wrap gap-2">
-          <SecondaryButton {...keepFocus} aria-label="Câu trước" onClick={() => move(-1)}>
-            <ChevronLeft className="h-4 w-4" />
-          </SecondaryButton>
-          <SecondaryButton {...keepFocus} onClick={toggle} disabled={!player.ready}>
-            {player.playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-            {player.playing ? 'Dừng' : 'Phát'}
-          </SecondaryButton>
-          <SecondaryButton {...keepFocus} aria-label="Câu sau" onClick={() => move(1)}>
-            <ChevronRight className="h-4 w-4" />
-          </SecondaryButton>
-          <SecondaryButton {...keepFocus} onClick={replay}>
-            <RotateCcw className="h-4 w-4" /> Nghe lại câu
-          </SecondaryButton>
-          <SecondaryButton onClick={() => void toggleTranslation()} aria-pressed={translated?.index === shown}>
-            <Languages className="h-4 w-4" /> Dịch
-          </SecondaryButton>
-          <SecondaryButton onClick={() => openTool('note')} aria-expanded={tool === 'note'}>
-            <BookmarkPlus className="h-4 w-4" /> Lưu cụm
-          </SecondaryButton>
-          <SecondaryButton onClick={() => openTool('shadow')} aria-expanded={tool === 'shadow'}>
-            <Mic className="h-4 w-4" /> Nhại lại
-          </SecondaryButton>
-        </div>
+            <div className="flex items-center justify-between gap-1">
+              <div className="flex items-center gap-0.5">
+                <IconButton {...keepFocus} label="Câu trước" hint="←" onClick={() => move(-1)}>
+                  <ChevronLeft aria-hidden="true" className="h-5 w-5" />
+                </IconButton>
+                <button
+                  type="button"
+                  {...keepFocus}
+                  onClick={toggle}
+                  disabled={!player.ready}
+                  aria-label={player.playing ? 'Dừng' : 'Phát'}
+                  title={`${player.playing ? 'Dừng' : 'Phát'} (Ctrl hoặc Space)`}
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-white transition-colors hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
+                >
+                  {player.playing ? <Pause aria-hidden="true" className="h-4 w-4" /> : <Play aria-hidden="true" className="h-4 w-4" />}
+                </button>
+                <IconButton {...keepFocus} label="Câu sau" hint="→" onClick={() => move(1)}>
+                  <ChevronRight aria-hidden="true" className="h-5 w-5" />
+                </IconButton>
+                <IconButton {...keepFocus} label="Nghe lại câu" hint="R" onClick={replay}>
+                  <RotateCcw aria-hidden="true" className="h-4 w-4" />
+                </IconButton>
+              </div>
+              <div className="flex items-center gap-0.5">
+                <IconButton
+                  label="Dịch"
+                  hint="T"
+                  aria-pressed={translated?.index === shown}
+                  on={translated?.index === shown}
+                  onClick={() => void toggleTranslation()}
+                  className="sm:px-2.5"
+                >
+                  <Languages aria-hidden="true" className="h-4 w-4" />
+                  <span className="hidden sm:inline">Dịch</span>
+                </IconButton>
+                <IconButton label="Lưu cụm" hint="N" aria-expanded={tool === 'note'} on={tool === 'note'} onClick={() => openTool('note')} className="sm:px-2.5">
+                  <BookmarkPlus aria-hidden="true" className="h-4 w-4" />
+                  <span className="hidden sm:inline">Lưu cụm</span>
+                </IconButton>
+                <IconButton label="Nhại lại" aria-expanded={tool === 'shadow'} on={tool === 'shadow'} onClick={() => openTool('shadow')} className="sm:px-2.5">
+                  <Mic aria-hidden="true" className="h-4 w-4" />
+                  <span className="hidden sm:inline">Nhại lại</span>
+                </IconButton>
+              </div>
+            </div>
 
-        {tool === 'note' && (
-          <NoteForm key={shown} videoId={videoId} videoTitle={videoTitle} line={shownLine} onClose={closeTool} />
+            {tool === 'note' && (
+              <NoteForm key={shown} videoId={videoId} videoTitle={videoTitle} line={shownLine} onClose={closeTool} />
+            )}
+            {tool === 'shadow' && <Shadowing key={shown} player={player} line={shownLine} />}
+
+            <div className="flex flex-wrap items-center gap-1 border-t border-slate-800 pt-3">
+              <Chip on={looping} onClick={toggleLoop} title="Lặp câu đang nghe (L)">Lặp câu</Chip>
+              <Chip on={stepping} onClick={() => setStepping(!stepping)} title="Dừng sau mỗi câu">Từng câu</Chip>
+              <Chip on={hidden} onClick={() => setHidden(!hidden)} title="Ẩn chữ (H)">Ẩn chữ</Chip>
+              <Chip on={stressed} onClick={() => setStressed(!stressed)} title="Làm nổi những từ mang nội dung, thường được nói nhấn">
+                Từ nhấn
+              </Chip>
+              <IconButton
+                label="Phím tắt"
+                aria-expanded={keysShown}
+                on={keysShown}
+                onClick={() => setKeysShown(!keysShown)}
+                className="ml-auto pointer-coarse:hidden"
+              >
+                <Keyboard aria-hidden="true" className="h-4 w-4" />
+              </IconButton>
+            </div>
+            {keysShown && (
+              <KeyHints
+                hints={[
+                  ['Ctrl / Space', 'phát, dừng'],
+                  ['← →', 'đổi câu'],
+                  ['R', 'nghe lại'],
+                  ['L', 'lặp'],
+                  ['T', 'dịch'],
+                  ['H', 'ẩn chữ'],
+                  ['N', 'lưu cụm'],
+                ]}
+              />
+            )}
+          </div>,
+          below
         )}
-        {tool === 'shadow' && <Shadowing key={shown} player={player} line={shownLine} />}
 
-        <div className="flex flex-wrap gap-2">
-          <Choice selected={hidden} onClick={() => setHidden(!hidden)}>Ẩn chữ</Choice>
-          <Choice selected={stepping} onClick={() => setStepping(!stepping)}>Dừng sau mỗi câu</Choice>
-          <Choice selected={looping} onClick={toggleLoop}>
-            <Repeat className="mr-1.5 inline h-4 w-4" />
-            Lặp câu
-          </Choice>
-        </div>
-        <KeyHints
-          hints={[
-            ['Ctrl / Space', 'phát, dừng'],
-            ['← →', 'đổi câu'],
-            ['R', 'nghe lại'],
-            ['L', 'lặp'],
-            ['T', 'dịch'],
-            ['H', 'ẩn chữ'],
-            ['N', 'lưu cụm'],
-          ]}
-        />
-      </div>
-
-      <LineList lines={lines} active={active < 0 ? null : (pinned ?? active)} hidden={hidden} onSelect={select} />
-    </div>
+      <LineList lines={lines} active={active < 0 ? null : (pinned ?? active)} hidden={hidden} stressed={stressed} onSelect={select} />
+    </>
   );
 }
 
@@ -183,11 +228,13 @@ const LineList = memo(function LineList({
   lines,
   active,
   hidden,
+  stressed,
   onSelect,
 }: {
   lines: VideoLine[];
   active: number | null;
   hidden: boolean;
+  stressed: boolean;
   onSelect: (index: number) => void;
 }) {
   const listRef = useRef<HTMLOListElement>(null);
@@ -208,10 +255,10 @@ const LineList = memo(function LineList({
     <ol
       ref={listRef}
       aria-label="Phụ đề"
-      className="relative max-h-[50vh] divide-y divide-slate-800/60 overflow-y-auto overscroll-contain rounded-2xl border border-slate-800 bg-slate-900"
+      className="relative max-h-[50vh] lg:max-h-[70vh] divide-y divide-slate-800/60 overflow-y-auto overscroll-contain rounded-2xl border border-slate-800 bg-slate-900"
     >
       {lines.map((line, at) => (
-        <Row key={at} line={line} index={at} active={at === active} hidden={hidden} onSelect={onSelect} />
+        <Row key={at} line={line} index={at} active={at === active} hidden={hidden} stressed={stressed} onSelect={onSelect} />
       ))}
     </ol>
   );
@@ -222,12 +269,14 @@ const Row = memo(function Row({
   index,
   active,
   hidden,
+  stressed,
   onSelect,
 }: {
   line: VideoLine;
   index: number;
   active: boolean;
   hidden: boolean;
+  stressed: boolean;
   onSelect: (index: number) => void;
 }) {
   return (
@@ -240,7 +289,7 @@ const Row = memo(function Row({
       >
         <span className="w-12 shrink-0 pt-0.5 text-sm tabular-nums text-slate-500">{formatTime(line.start)}</span>
         <span className={`text-base leading-relaxed ${active ? 'text-slate-100' : 'text-slate-300'}`} lang="en">
-          {hidden ? <span className="text-slate-500">{'•'.repeat(Math.min(24, Math.ceil(line.text.length / 3)))}</span> : line.text}
+          {hidden ? <span className="text-slate-500">{'•'.repeat(Math.min(24, Math.ceil(line.text.length / 3)))}</span> : stressed ? <StressedText text={line.text} /> : line.text}
         </span>
       </button>
     </li>

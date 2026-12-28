@@ -21,6 +21,8 @@ import { NoteList } from './NoteList';
 import { PartPractice } from './PartPractice';
 import { SavedVideoControls } from './SavedVideoControls';
 import { IconButton, Segments, quietIconClass } from './controls';
+import { VideoSummaryCard } from './SummaryCards';
+import { useSummary } from './useSummary';
 import { getFileUrl, useVideoLibrary } from './useVideoLibrary';
 import { useVideoPlayer, type VideoPlayer } from './useVideoPlayer';
 
@@ -34,6 +36,7 @@ type Tab = (typeof TABS)[number]['id'];
 
 const RATES = [0.75, 1, 1.25].map((rate) => ({ id: rate, label: `${String(rate).replace('.', ',')}x` }));
 const SAVE_EVERY_MS = 5000;
+const NO_LINES: VideoTranscript['lines'] = [];
 /** Gemini's times are off by up to a second. Hearing a neighbouring word beats losing one. */
 const AI_PAD_SECONDS = 0.4;
 
@@ -113,8 +116,9 @@ function Study({ videoId, linkedTime }: { videoId: string; linkedTime: number })
   const [listening, setListening] = useState(false);
   const savedUrl = isSaved ? getFileUrl(videoId) : null;
   const transcript = state?.transcript ?? null;
-  const lines = transcript?.lines ?? [];
+  const lines = transcript?.lines ?? NO_LINES;
   const title = transcript?.title || record?.title || 'Video YouTube';
+  const summary = useSummary(videoId, title, lines);
   const notes = Object.values(progress.notes)
     .filter((note) => note.videoId === videoId)
     .sort((a, b) => a.start - b.start);
@@ -231,9 +235,14 @@ function Study({ videoId, linkedTime }: { videoId: string; linkedTime: number })
                 />
               ) : (
                 <>
-                  {tab === 'watch' && <LineStudy player={player} below={below} videoId={videoId} videoTitle={title} lines={lines} />}
+                  {tab === 'watch' && (
+                    <>
+                      <VideoSummaryCard player={player} lines={lines} summary={summary} />
+                      <LineStudy player={player} below={below} videoId={videoId} videoTitle={title} lines={lines} />
+                    </>
+                  )}
                   {tab === 'practice' && (
-                    <PartPractice player={player} below={below} videoId={videoId} videoTitle={title} lines={lines} record={record} />
+                    <PartPractice player={player} below={below} videoId={videoId} videoTitle={title} lines={lines} record={record} summary={summary} />
                   )}
                   {tab === 'insights' && <Insights player={player} videoId={videoId} videoTitle={title} lines={lines} />}
                 </>

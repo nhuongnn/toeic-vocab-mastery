@@ -1,0 +1,61 @@
+import { useMemo, useRef, useState } from 'react';
+import type { VideoLine, VideoSummary } from '@/types/dev-english';
+import { useAuth } from '@/contexts/AuthContext';
+import { getGuestId } from '@/lib/ai/guest-id';
+import { getOwnKey } from '@/lib/dev-english/video/own-parts';
+import { addSummaries, joinLines, type SummaryAnswer } from '@/lib/dev-english/video/summary';
+import { readStoredSummary, storeSummary } from '@/lib/dev-english/video/summary-store';
+import { splitParts, type VideoPart } from '@/lib/dev-english/video/transcript';
+
+/** The gist of a video and of its parts, written by AI when the learner asks for it. */
+export function useSummary(videoId: string, title: string, lines: VideoLine[]) {
+  const { user } = useAuth();
+  const [summary, setSummary] = useState<VideoSummary>(() => readStoredSummary(videoId));
+  /** Two answers can arrive one after the other: the second must keep the first. */
+  const latest = useRef(summary);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const parts = useMemo(() => splitParts(lines), [lines]);
+
+  const ask = async (wanted: VideoPart[], whole: boolean) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/dev-english/videos/summary', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title,
+          whole,
+          parts: wanted.map((part) => joinLines(lines, part)),
+          userId: user?.id,
+          userEmail: user?.email,
+          guestId: user ? undefined : getGuestId(),
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as SummaryAnswer & { error?: string };
+      if (!res.ok) throw new Error(data.error || 'AI chưa tóm tắt được. Thử lại sau ít phút.');
+      latest.current = addSummaries(latest.current, wanted.map((part) => getOwnKey(lines, part)), data);
+      storeSummary(videoId, latest.current);
+      setSummary(latest.current);
+    } catch (err) {
+      setError(err instanceof TypeError || !(err instanceof Error) ? 'Mất kết nối. Thử lại nhé.' : err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return {
+    overall: summary.overall,
+    /** The ready-made parts. */
+    parts,
+    getPart: (part: VideoPart) => summary.parts[getOwnKey(lines, part)],
+    busy,
+    error,
+    /** The whole video with all its ready-made parts, in one AI turn. */
+    askAll: () => void ask(parts, true),
+    askPart: (part: VideoPart) => void ask([part], false),
+  };
+}
+
+export type SummaryControls = ReturnType<typeof useSummary>;

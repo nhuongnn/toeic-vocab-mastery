@@ -17,6 +17,8 @@ import { Choice, KeyHints, Panel, PrimaryButton, SecondaryButton, StepTitle, Ver
 import { useShortcuts } from '../useShortcuts';
 import { LineStudy } from './LineStudy';
 import { PartPicker } from './PartPicker';
+import { PartSummaryCard } from './SummaryCards';
+import type { SummaryControls } from './useSummary';
 import { IconButton, Segments, SmallButton } from './controls';
 import type { VideoPlayer } from './useVideoPlayer';
 
@@ -28,6 +30,7 @@ interface Props {
   videoTitle: string;
   lines: VideoLine[];
   record: VideoRecord | undefined;
+  summary: SummaryControls;
 }
 
 const UNDERSTOOD: { id: Understood; label: string }[] = [
@@ -40,7 +43,7 @@ const getLabel = (id: Understood) => UNDERSTOOD.find((entry) => entry.id === id)
 const STEPS = ['1. Nghe', '2. Điền từ', '3. Xem chữ', '4. Nghe lại'];
 
 /** The four listening steps of the lessons, on a minute of any video or on a part the learner chose. */
-export function PartPractice({ player, below, videoId, videoTitle, lines, record }: Props) {
+export function PartPractice({ player, below, videoId, videoTitle, lines, record, summary }: Props) {
   const parts = useMemo(() => splitParts(lines).map((part, at) => ({ key: String(at), part })), [lines]);
   const own = listOwnParts(lines, Object.keys(record?.parts ?? {}));
   const [open, setOpen] = useState<string | null>(null);
@@ -73,6 +76,7 @@ export function PartPractice({ player, below, videoId, videoTitle, lines, record
         part={part}
         title={at >= 0 ? `Đoạn ${at + 1}/${parts.length}` : `Đoạn ${formatSpan(lines, part)}`}
         record={record?.parts[key]}
+        summary={summary}
         onSave={(change) => save(key, change)}
         onClose={() => {
           player.pause();
@@ -199,7 +203,7 @@ interface PartProps extends Omit<Props, 'record'> {
   onNext?: () => void;
 }
 
-function Part({ player, below, videoId, videoTitle, lines, part, title, record, onSave, onClose, onNext }: PartProps) {
+function Part({ player, below, videoId, videoTitle, lines, part, title, record, summary, onSave, onClose, onNext }: PartProps) {
   const [step, setStep] = useState(0);
   const slice = useMemo(() => lines.slice(part.from, part.to), [lines, part]);
   const gapLines = useMemo(() => buildGapLines(lines, part.from, part.to), [lines, part]);
@@ -219,6 +223,7 @@ function Part({ player, below, videoId, videoTitle, lines, part, title, record, 
       </div>
       <Segments label="Các bước" fill options={STEPS.map((label, at) => ({ id: at, label }))} value={step} onChange={goTo} />
 
+      {step !== 1 && <PartSummaryCard part={part} summary={summary} />}
       {step === 0 && (
         <Listen
           key="before"

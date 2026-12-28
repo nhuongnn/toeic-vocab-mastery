@@ -245,6 +245,18 @@ export interface VideoTranscript {
   lines: VideoLine[];
 }
 
+/** The same content in both languages. */
+export interface Summary {
+  en: string;
+  vi: string;
+}
+
+export interface VideoSummary {
+  overall?: Summary;
+  /** Keyed by the times of the part, as getOwnKey writes them. */
+  parts: Record<string, Summary>;
+}
+
 export type VideoNoteKind = 'phrase' | 'grammar';
 
 /** Something saved from a video. It is reviewed exactly like a phrase of the lessons. */

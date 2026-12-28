@@ -9,6 +9,7 @@ import { videoChannels } from '@/data/dev-english/video-channels';
 import { useDevEnglishProgress } from '@/hooks/useDevEnglishProgress';
 import { useMounted } from '@/hooks/useMounted';
 import { MAX_ADDED_CHANNELS, addChannel, removeChannel } from '@/lib/dev-english/video/channels';
+import { removeStoredSummary } from '@/lib/dev-english/video/summary-store';
 import { removeTranscript } from '@/lib/dev-english/video/transcript-store';
 import { formatTime, parseVideoId } from '@/lib/dev-english/video/youtube';
 import { PrimaryButton, SecondaryButton, inputClass } from '../ui';
@@ -160,6 +161,7 @@ function VideoList({
       return { ...current, videos: rest, updatedAt: new Date().toISOString() };
     });
     void removeTranscript(id);
+    removeStoredSummary(id);
   };
   return (
     <>

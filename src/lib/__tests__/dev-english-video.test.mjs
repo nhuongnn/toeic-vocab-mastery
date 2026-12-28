@@ -8,6 +8,7 @@ import { parseRange } from '../dev-english/video/range.ts';
 import { findLineAt, getWordsPerMinute, parseCaptionText, parseJson3, splitParts } from '../dev-english/video/transcript.ts';
 import { findStress } from '../dev-english/video/stress.ts';
 import { getOwnKey, listOwnParts, parseTime, pickLines } from '../dev-english/video/own-parts.ts';
+import { addSummaries, joinLines, readSummaryAnswer, readSummaryRequest } from '../dev-english/video/summary.ts';
 import { buildGapLines } from '../dev-english/video/practice.ts';
 import { findGrammar, findPhrases, findRepeated } from '../dev-english/video/insights.ts';
 import { createNote, deleteNote, findDueCards, findItem, saveNote, setLearning, updateVideo } from '../dev-english/video/notes.ts';
@@ -375,5 +376,34 @@ describe('Dev English video: parts the learner chose', () => {
 
   it('reads typed times', () => {
     assert.deepStrictEqual(['1:05', '65', '1:02:05', '', 'abc', '1:'].map(parseTime), [65, 65, 3725, null, null, null]);
+  });
+});
+
+describe('Dev English video: summaries', () => {
+  const both = (text) => ({ en: text, vi: `${text} vi` });
+
+  it('refuses requests that are empty, damaged or too long', () => {
+    const good = { title: 'A', parts: ['one two'], whole: false };
+    assert.deepStrictEqual(readSummaryRequest({ ...good, userId: 'x' }), good);
+    for (const bad of [null, {}, { ...good, parts: [] }, { ...good, parts: [' '] }, { ...good, parts: [1] }, { ...good, parts: ['a'.repeat(200_001)] }]) {
+      assert.strictEqual(readSummaryRequest(bad), null);
+    }
+    assert.strictEqual(joinLines([line('a b'), line('c'), line('d')], { from: 0, to: 2 }), 'a b c');
+  });
+
+  it('matches parts by number, also when one is missing', () => {
+    const answer = readSummaryAnswer(
+      { overall: both('all'), parts: [{ part: 3, ...both('three') }, { part: 1, ...both('one') }, { part: 2, en: 'two' }, null] },
+      { parts: ['', '', ''], whole: true }
+    );
+    assert.deepStrictEqual(answer, { overall: both('all'), parts: [both('one'), null, both('three')] });
+    const known = addSummaries({ parts: { old: both('old'), a: both('before') } }, ['a', 'b', 'c'], answer);
+    assert.deepStrictEqual(known, { overall: both('all'), parts: { old: both('old'), a: both('one'), c: both('three') } });
+  });
+
+  it('is of no use without what was asked for', () => {
+    assert.strictEqual(readSummaryAnswer({ parts: [{ part: 1, ...both('one') }] }, { parts: [''], whole: true }), null);
+    assert.strictEqual(readSummaryAnswer({ parts: [] }, { parts: [''], whole: false }), null);
+    assert.strictEqual(readSummaryAnswer(null, { parts: [''], whole: false }), null);
   });
 });

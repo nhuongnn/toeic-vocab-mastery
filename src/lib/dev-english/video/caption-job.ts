@@ -67,7 +67,7 @@ async function readChannelIds(): Promise<string[]> {
   return [...ids];
 }
 
-async function readVideos(): Promise<FeedVideo[]> {
+export async function readVideos(): Promise<FeedVideo[]> {
   const feeds = await Promise.allSettled((await readChannelIds()).map(fetchChannel));
   return feeds.flatMap((feed) => {
     if (feed.status === 'fulfilled') return feed.value?.videos ?? [];

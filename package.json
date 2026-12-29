@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint .",
     "generate:images": "node scripts/generate-vocabulary-images.mjs",
-    "setup:videos": "node scripts/dev-english/setup-videos.mjs"
+    "setup:videos": "node scripts/dev-english/setup-videos.mjs",
+    "captions:fill": "node scripts/dev-english/fill-captions.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.32.0",

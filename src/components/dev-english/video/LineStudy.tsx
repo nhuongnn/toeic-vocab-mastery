@@ -46,6 +46,24 @@ function storeRest(seconds: number) {
   }
 }
 
+const LIST_KEY = 'dev_english_video_list';
+
+function readListShown(): boolean {
+  try {
+    return localStorage.getItem(LIST_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+function storeListShown(shown: boolean) {
+  try {
+    localStorage.setItem(LIST_KEY, shown ? 'on' : 'off');
+  } catch {
+    // Still used until the page is closed.
+  }
+}
+
 /** The sentence being said, with everything that can be done to it, under the video, and the whole transcript. */
 export function LineStudy({ player, below, videoId, videoTitle, lines, hideText = false }: Props) {
   const active = useActiveLine(player, lines);
@@ -57,6 +75,7 @@ export function LineStudy({ player, below, videoId, videoTitle, lines, hideText 
   const [held, setHeld] = useState(false);
   const [looping, setLooping] = useState(false);
   const [stressed, setStressed] = useState(true);
+  const [listShown, setListShown] = useState(readListShown);
   const [keysShown, setKeysShown] = useState(false);
   /** The tool or peeked text belongs to one sentence and goes away with it. */
   const [open, setOpen] = useState<{ index: number; tool: 'note' | 'shadow' | 'peek' } | null>(null);
@@ -124,6 +143,10 @@ export function LineStudy({ player, below, videoId, videoTitle, lines, hideText 
     );
     setTranslated((current) => (current?.index === shown ? { index: shown, text } : current));
   };
+  const toggleList = () => {
+    setListShown(!listShown);
+    storeListShown(!listShown);
+  };
   const openTool = (next: 'note' | 'shadow') => {
     if (tool === next) return closeTool();
     player.pause();
@@ -156,6 +179,7 @@ export function LineStudy({ player, below, videoId, videoTitle, lines, hideText 
     t: () => void toggleTranslation(),
     h: () => setHidden(!hidden),
     n: () => openTool('note'),
+    s: toggleList,
   });
 
   const textShown = !hidden || tool !== null;
@@ -258,6 +282,7 @@ export function LineStudy({ player, below, videoId, videoTitle, lines, hideText 
                 </select>
               )}
               <Chip on={hidden} onClick={() => setHidden(!hidden)} title="Ẩn chữ (H)">Ẩn chữ</Chip>
+              <Chip on={listShown} onClick={toggleList} title="Hiện danh sách câu phụ đề (S)">Danh sách câu</Chip>
               <Chip on={stressed} onClick={() => setStressed(!stressed)} title="Làm nổi những từ mang nội dung, thường được nói nhấn">
                 Từ nhấn
               </Chip>
@@ -280,6 +305,7 @@ export function LineStudy({ player, below, videoId, videoTitle, lines, hideText 
                   ['L', 'lặp'],
                   ['T', 'dịch'],
                   ['H', 'ẩn chữ'],
+                  ['S', 'danh sách câu'],
                   ['N', 'lưu cụm'],
                 ]}
               />
@@ -288,7 +314,9 @@ export function LineStudy({ player, below, videoId, videoTitle, lines, hideText 
           below
         )}
 
-      <LineList lines={lines} active={active < 0 ? null : (pinned ?? active)} hidden={hidden} stressed={stressed} onSelect={select} />
+      {listShown && (
+        <LineList lines={lines} active={active < 0 ? null : (pinned ?? active)} hidden={hidden} stressed={stressed} onSelect={select} />
+      )}
     </>
   );
 }

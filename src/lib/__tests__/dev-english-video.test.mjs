@@ -2,7 +2,8 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert';
 import { formatTime, parseVideoId } from '../dev-english/video/youtube.ts';
 import { pickVideos } from '../dev-english/video/caption-job.ts';
-import { addChannel, parseChannelInput, removeChannel } from '../dev-english/video/channels.ts';
+import { mergeProgress } from '../dev-english/sync.ts';
+import { addChannel, listChannels, parseChannelInput, removeChannel } from '../dev-english/video/channels.ts';
 import { parseFeed, parseFeedName } from '../dev-english/video/feed.ts';
 import { parseRange } from '../dev-english/video/range.ts';
 import { findLineAt, getWordsPerMinute, parseCaptionText, parseJson3, splitParts } from '../dev-english/video/transcript.ts';
@@ -168,6 +169,21 @@ describe('Dev English video: channels, marks and the caption job', () => {
     assert.deepStrictEqual(removeChannel(added, 'UCaaaaaaaaaaaaaaaaaaaaaa').channels, {});
     // One of the built-in channels is not added twice.
     assert.deepStrictEqual(addChannel(createEmptyProgress(), ID, { name: 'Dan', addedAt: '2026-12-28T00:00:00.000Z' }).channels, {});
+  });
+
+  it('deletes a built-in channel, also after saving and syncing, and brings it back', () => {
+    const now = new Date('2026-12-29T00:00:00.000Z');
+    const start = createEmptyProgress();
+    const without = removeChannel(start, ID, now);
+    const saved = parseProgress(JSON.stringify(without));
+    const { shown, added, deleted } = listChannels(saved);
+    assert.ok(!shown.some(({ id }) => id === ID));
+    assert.deepStrictEqual(added, []);
+    assert.deepStrictEqual(deleted.map(({ id }) => id), [ID]);
+    assert.strictEqual(listChannels(mergeProgress(start, saved, start)).deleted.length, 1);
+    const back = addChannel(saved, ID, { name: 'Dan', addedAt: '2026-12-29T01:00:00.000Z' });
+    assert.deepStrictEqual(back.channels, {});
+    assert.strictEqual(listChannels(mergeProgress(saved, back, saved)).deleted.length, 0);
   });
 
   it('marks a video as being learned, and forgets one that was never opened', () => {

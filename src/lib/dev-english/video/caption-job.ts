@@ -57,12 +57,14 @@ export function pickVideos(videos: FeedVideo[], captioned: Set<string>, jobs: Ma
 }
 
 async function readChannelIds(): Promise<string[]> {
-  const ids = new Set(videoChannels.map(({ id }) => id));
+  const builtIn = new Set(videoChannels.map(({ id }) => id));
+  const ids = new Set(builtIn);
   const { data, error } = await supabaseAdmin!.from('dev_english_progress').select('channels:data->channels');
   if (error) console.warn('[Dev English] Caption job cannot read added channels:', error.message);
   for (const { channels } of (data ?? []) as { channels: unknown }[]) {
     const added = Object.keys(channels && typeof channels === 'object' ? channels : {});
-    added.filter((id) => CHANNEL_ID.test(id)).slice(0, MAX_ADDED_CHANNELS).forEach((id) => ids.add(id));
+    // Those already there are built-in channels this learner deleted. They must not use up the learner's places.
+    added.filter((id) => CHANNEL_ID.test(id) && !builtIn.has(id)).slice(0, MAX_ADDED_CHANNELS).forEach((id) => ids.add(id));
   }
   return [...ids];
 }

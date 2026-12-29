@@ -29,13 +29,41 @@ export function parseChannelInput(input: string): ChannelInput | null {
   return null;
 }
 
+const isBuiltIn = (id: string) => videoChannels.some((channel) => channel.id === id);
+
+/** What the learner sees, what they added, and the built-in channels they deleted. */
+export function listChannels({ channels }: Pick<DevEnglishProgress, 'channels'>) {
+  const added = Object.entries(channels)
+    .filter(([id]) => !isBuiltIn(id))
+    .sort(([, a], [, b]) => a.addedAt.localeCompare(b.addedAt))
+    .map(([id, { name }]) => ({ id, name, noteVi: '' }));
+  const builtIn = videoChannels.map(({ id, name, noteVi }) => ({ id, name, noteVi }));
+  return {
+    shown: [...builtIn.filter(({ id }) => !channels[id]), ...added],
+    added,
+    deleted: builtIn.filter(({ id }) => channels[id]),
+  };
+}
+
+/** Also brings back a built-in channel that was deleted. */
 export function addChannel(progress: DevEnglishProgress, id: string, channel: AddedChannel): DevEnglishProgress {
-  if (videoChannels.some((known) => known.id === id)) return progress;
+  if (isBuiltIn(id)) return progress.channels[id] ? without(progress, id, channel.addedAt) : progress;
   return { ...progress, channels: { ...progress.channels, [id]: channel }, updatedAt: channel.addedAt };
 }
 
+/**
+ * A built-in channel cannot leave the list in the code, so an entry under its id marks it as deleted. A field
+ * of its own would be lost whenever the Android app, which does not know it, saves the progress.
+ */
 export function removeChannel(progress: DevEnglishProgress, id: string, now: Date = new Date()): DevEnglishProgress {
+  const builtIn = videoChannels.find((channel) => channel.id === id);
+  if (!builtIn) return without(progress, id, now.toISOString());
+  const mark: AddedChannel = { name: builtIn.name, addedAt: now.toISOString() };
+  return { ...progress, channels: { ...progress.channels, [id]: mark }, updatedAt: mark.addedAt };
+}
+
+function without(progress: DevEnglishProgress, id: string, updatedAt: string): DevEnglishProgress {
   const channels = { ...progress.channels };
   delete channels[id];
-  return { ...progress, channels, updatedAt: now.toISOString() };
+  return { ...progress, channels, updatedAt };
 }

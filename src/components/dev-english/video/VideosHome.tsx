@@ -4,11 +4,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, Plus, Trash2, X } from 'lucide-react';
-import type { FeedVideo, VideoRecord } from '@/types/dev-english';
+import type { AddedChannel, FeedVideo, VideoRecord } from '@/types/dev-english';
 import { videoChannels } from '@/data/dev-english/video-channels';
 import { useDevEnglishProgress } from '@/hooks/useDevEnglishProgress';
 import { useMounted } from '@/hooks/useMounted';
-import { MAX_ADDED_CHANNELS, addChannel, removeChannel } from '@/lib/dev-english/video/channels';
+import { MAX_ADDED_CHANNELS, addChannel, listChannels, removeChannel } from '@/lib/dev-english/video/channels';
 import { removeStoredSummary } from '@/lib/dev-english/video/summary-store';
 import { removeTranscript } from '@/lib/dev-english/video/transcript-store';
 import { formatTime, parseVideoId } from '@/lib/dev-english/video/youtube';
@@ -17,7 +17,7 @@ import { PrimaryButton, SecondaryButton, inputClass } from '../ui';
 import { CaptionMark, useCaptionSources } from './CaptionMark';
 import { LearningButton } from './LearningButton';
 import { SavedVideoControls } from './SavedVideoControls';
-import { Chip, IconButton } from './controls';
+import { Chip, IconButton, SmallButton } from './controls';
 import { useVideoLibrary } from './useVideoLibrary';
 
 const MAX_RECENT = 6;
@@ -253,50 +253,117 @@ function Channels() {
   const { progress, update } = useDevEnglishProgress();
   const [chosen, setChosen] = useState(videoChannels[0].id);
   const [isAdding, setIsAdding] = useState(false);
-  const added = Object.entries(progress.channels)
-    .sort(([, a], [, b]) => a.addedAt.localeCompare(b.addedAt))
-    .map(([id, { name }]) => ({ id, name, noteVi: '', isAdded: true }));
-  const channels = [...videoChannels.map(({ id, name, noteVi }) => ({ id, name, noteVi, isAdded: false })), ...added];
-  const channel = channels.find(({ id }) => id === chosen) ?? channels[0];
+  /** The channel the learner is asked about before it is deleted. */
+  const [asking, setAsking] = useState<string | null>(null);
+  const [removed, setRemoved] = useState<{ id: string; channel: AddedChannel } | null>(null);
+  const { shown, added, deleted } = listChannels(progress);
+  const channel = shown.find(({ id }) => id === chosen) ?? shown.at(0);
+  const add = (id: string, entry: AddedChannel) => {
+    update((current) => addChannel(current, id, entry));
+    setChosen(id);
+    setIsAdding(false);
+    setAsking(null);
+    setRemoved(null);
+  };
+  const remove = ({ id, name }: { id: string; name: string }) => {
+    setRemoved({ id, channel: progress.channels[id] ?? { name, addedAt: new Date().toISOString() } });
+    update((current) => removeChannel(current, id));
+    setAsking(null);
+  };
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-1">
         <select
           aria-label="Kênh"
-          value={channel.id}
-          onChange={(event) => setChosen(event.target.value)}
+          value={channel?.id ?? ''}
+          disabled={!channel}
+          onChange={(event) => {
+            setChosen(event.target.value);
+            setAsking(null);
+          }}
           className="h-10 min-w-0 max-w-xs flex-1 rounded-xl border border-slate-700 bg-slate-900 px-3 text-sm font-medium text-slate-100 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
         >
-          {channels.map(({ id, name }) => (
+          {!channel && <option value="">Chưa có kênh nào</option>}
+          {shown.map(({ id, name }) => (
             <option key={id} value={id}>{name}</option>
           ))}
         </select>
         <IconButton label="Thêm kênh" aria-expanded={isAdding} on={isAdding} onClick={() => setIsAdding(!isAdding)}>
           <Plus aria-hidden="true" className="h-4 w-4" />
         </IconButton>
-        {channel.isAdded && (
-          <IconButton label={`Bỏ kênh ${channel.name}`} onClick={() => update((current) => removeChannel(current, channel.id))}>
+        {channel && (
+          <IconButton
+            label={`Xoá kênh ${channel.name}`}
+            aria-expanded={asking === channel.id}
+            on={asking === channel.id}
+            onClick={() => {
+              setAsking(asking === channel.id ? null : channel.id);
+              setRemoved(null);
+            }}
+          >
             <Trash2 aria-hidden="true" className="h-4 w-4" />
           </IconButton>
         )}
       </div>
+      {channel && asking === channel.id && (
+        <div
+          role="group"
+          aria-label="Xác nhận xoá kênh"
+          onKeyDown={(event) => event.key === 'Escape' && setAsking(null)}
+          className="flex flex-wrap items-center gap-2"
+        >
+          <p className="mr-1 text-sm text-slate-200">Xoá kênh {channel.name} khỏi danh sách?</p>
+          <SmallButton autoFocus onClick={() => setAsking(null)}>Huỷ</SmallButton>
+          <SmallButton className="text-rose-400" onClick={() => remove(channel)}>Xoá</SmallButton>
+        </div>
+      )}
+      {removed && (
+        <p role="status" className="text-sm text-slate-300">
+          Đã xoá kênh {removed.channel.name}.{' '}
+          <button
+            type="button"
+            onClick={() => add(removed.id, removed.channel)}
+            className="font-medium text-indigo-400 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
+          >
+            Hoàn tác
+          </button>
+        </p>
+      )}
+      {isAdding && deleted.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1">
+          <span className="mr-1 text-sm text-slate-400">Kênh đã xoá:</span>
+          {deleted.map(({ id, name }) => (
+            <Chip
+              key={id}
+              on={false}
+              aria-pressed={undefined}
+              aria-label={`Thêm lại kênh ${name}`}
+              onClick={() => add(id, { name, addedAt: new Date().toISOString() })}
+            >
+              <Plus aria-hidden="true" className="h-3.5 w-3.5" /> {name}
+            </Chip>
+          ))}
+        </div>
+      )}
       {isAdding && (
         <AddChannel
           isFull={added.length >= MAX_ADDED_CHANNELS}
-          onAdded={(id, name) => {
-            update((current) => addChannel(current, id, { name, addedAt: new Date().toISOString() }));
-            setChosen(id);
-            setIsAdding(false);
-          }}
+          onAdded={(id, name) => add(id, { name, addedAt: new Date().toISOString() })}
         />
       )}
-      <p className="text-sm leading-relaxed text-slate-400">
-        {channel.noteVi && `${channel.noteVi}. `}
-        <a href={`https://www.youtube.com/channel/${channel.id}/videos`} target="_blank" rel="noreferrer" className="font-medium text-indigo-400 underline">
-          Tìm video cũ hơn trên YouTube
-        </a>
-      </p>
-      <Feed key={channel.id} channelId={channel.id} />
+      {channel ? (
+        <>
+          <p className="text-sm leading-relaxed text-slate-400">
+            {channel.noteVi && `${channel.noteVi}. `}
+            <a href={`https://www.youtube.com/channel/${channel.id}/videos`} target="_blank" rel="noreferrer" className="font-medium text-indigo-400 underline">
+              Tìm video cũ hơn trên YouTube
+            </a>
+          </p>
+          <Feed key={channel.id} channelId={channel.id} />
+        </>
+      ) : (
+        <p className="text-sm leading-relaxed text-slate-400">Bấm dấu cộng để thêm kênh.</p>
+      )}
     </div>
   );
 }
@@ -318,7 +385,7 @@ function AddChannel({ isFull, onAdded }: { isFull: boolean; onAdded: (id: string
       setBusy(false);
     }
   };
-  if (isFull) return <p className="text-sm text-slate-300">Đã đủ {MAX_ADDED_CHANNELS} kênh. Bỏ bớt một kênh để thêm kênh mới.</p>;
+  if (isFull) return <p className="text-sm text-slate-300">Đã đủ {MAX_ADDED_CHANNELS} kênh. Xoá bớt một kênh đã thêm để thêm kênh mới.</p>;
   return (
     <form
       className="space-y-2"

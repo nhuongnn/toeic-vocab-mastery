@@ -214,7 +214,7 @@ export interface DevEnglishProgress {
   notes: Record<string, VideoNote>;
   /** Watched videos, keyed by YouTube id. */
   videos: Record<string, VideoRecord>;
-  /** Added by the learner, keyed by YouTube channel id. */
+  /** Added by the learner, keyed by YouTube channel id. An entry for a built-in channel means it was deleted. */
   channels: Record<string, AddedChannel>;
   updatedAt: string;
 }

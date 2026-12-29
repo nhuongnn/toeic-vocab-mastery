@@ -25,12 +25,36 @@ interface Props {
   hideText?: boolean;
 }
 
+const REST_KEY = 'dev_english_video_rest';
+/** Seconds of silence after each sentence in step mode. 0 waits for the learner. */
+const RESTS = [0, 1, 2, 3, 5, 8, 10, 15, 20, 30];
+
+function readRest(): number {
+  try {
+    const stored = Number(localStorage.getItem(REST_KEY));
+    return RESTS.includes(stored) ? stored : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function storeRest(seconds: number) {
+  try {
+    localStorage.setItem(REST_KEY, String(seconds));
+  } catch {
+    // Still used until the page is closed.
+  }
+}
+
 /** The sentence being said, with everything that can be done to it, under the video, and the whole transcript. */
 export function LineStudy({ player, below, videoId, videoTitle, lines, hideText = false }: Props) {
   const active = useActiveLine(player, lines);
   const index = Math.max(0, active);
   const [hidden, setHidden] = useState(hideText);
   const [stepping, setStepping] = useState(false);
+  const [rest, setRest] = useState(readRest);
+  /** The learner stopped the wait for the next sentence. */
+  const [held, setHeld] = useState(false);
   const [looping, setLooping] = useState(false);
   const [stressed, setStressed] = useState(true);
   const [keysShown, setKeysShown] = useState(false);
@@ -48,14 +72,29 @@ export function LineStudy({ player, below, videoId, videoTitle, lines, hideText 
     (at: number) => {
       const next = lines[at];
       if (!next) return;
+      setHeld(false);
       if (looping || stepping) player.playRange(next.start, next.end, { loop: looping, tight: stepping });
       else player.playFrom(next.start);
     },
     [lines, looping, stepping, player]
   );
-  const replay = () => player.playRange(shownLine.start, shownLine.end, { loop: looping, tight: stepping });
+  const replay = () => {
+    setHeld(false);
+    player.playRange(shownLine.start, shownLine.end, { loop: looping, tight: stepping });
+  };
+  const resting =
+    stepping && rest > 0 && !held && !looping && pinned === null && !player.playing && index < lines.length - 1 && player.isRangeOver();
+  useEffect(() => {
+    if (!resting) return;
+    const timer = setTimeout(() => {
+      // The sentence may just have been started again, which the player reports a moment later.
+      if (player.isRangeOver()) playLine(index + 1);
+    }, rest * 1000);
+    return () => clearTimeout(timer);
+  }, [resting, rest, index, player, playLine]);
   const toggle = () => {
     if (player.playing) player.pause();
+    else if (resting) setHeld(true);
     else if (pinned !== null) replay();
     else if (stepping) playLine(player.isRangeOver() ? Math.min(index + 1, lines.length - 1) : index);
     else if (looping) replay();
@@ -69,6 +108,8 @@ export function LineStudy({ player, below, videoId, videoTitle, lines, hideText 
   };
   const toggleStepping = () => {
     setStepping(!stepping);
+    // A video that stands still must not start by itself.
+    setHeld(!player.playing);
     // A loop goes on until it is turned off, and an open tool plays its own sentence.
     if (!player.playing || looping || pinned !== null) return;
     if (!stepping) player.stopAfter(shownLine.start, shownLine.end);
@@ -152,11 +193,11 @@ export function LineStudy({ player, below, videoId, videoTitle, lines, hideText 
                   {...keepFocus}
                   onClick={toggle}
                   disabled={!player.ready}
-                  aria-label={player.playing ? 'Dừng' : 'Phát'}
-                  title={`${player.playing ? 'Dừng' : 'Phát'} (Ctrl hoặc Space)`}
+                  aria-label={player.playing || resting ? 'Dừng' : 'Phát'}
+                  title={`${player.playing || resting ? 'Dừng' : 'Phát'} (Ctrl hoặc Space)`}
                   className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-white transition-colors hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
                 >
-                  {player.playing ? <Pause aria-hidden="true" className="h-4 w-4" /> : <Play aria-hidden="true" className="h-4 w-4" />}
+                  {player.playing || resting ? <Pause aria-hidden="true" className="h-4 w-4" /> : <Play aria-hidden="true" className="h-4 w-4" />}
                 </button>
                 <IconButton {...keepFocus} label="Câu sau" hint="→" onClick={() => move(1)}>
                   <ChevronRight aria-hidden="true" className="h-5 w-5" />
@@ -196,6 +237,26 @@ export function LineStudy({ player, below, videoId, videoTitle, lines, hideText 
             <div className="flex flex-wrap items-center gap-1 border-t border-slate-800 pt-3">
               <Chip on={looping} onClick={toggleLoop} title="Lặp câu đang nghe (L)">Lặp câu</Chip>
               <Chip on={stepping} onClick={toggleStepping} title="Dừng sau mỗi câu">Từng câu</Chip>
+              {stepping && (
+                <select
+                  aria-label="Nghỉ sau mỗi câu"
+                  title={looping ? 'Chưa có tác dụng khi đang lặp câu' : 'Nghỉ bao lâu rồi tự phát câu sau'}
+                  value={rest}
+                  disabled={looping}
+                  onChange={(event) => {
+                    const seconds = Number(event.target.value);
+                    setRest(seconds);
+                    storeRest(seconds);
+                    // Gives the keys back to the player.
+                    event.target.blur();
+                  }}
+                  className="h-7 rounded-full border border-slate-700 bg-slate-900 px-2 text-xs font-medium text-slate-300 pointer-coarse:h-9 disabled:cursor-not-allowed disabled:opacity-40 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                >
+                  {RESTS.map((seconds) => (
+                    <option key={seconds} value={seconds}>{seconds ? `Nghỉ ${seconds} giây` : 'Chờ bấm Phát'}</option>
+                  ))}
+                </select>
+              )}
               <Chip on={hidden} onClick={() => setHidden(!hidden)} title="Ẩn chữ (H)">Ẩn chữ</Chip>
               <Chip on={stressed} onClick={() => setStressed(!stressed)} title="Làm nổi những từ mang nội dung, thường được nói nhấn">
                 Từ nhấn

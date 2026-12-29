@@ -48,12 +48,12 @@ export function LineStudy({ player, below, videoId, videoTitle, lines, hideText 
     (at: number) => {
       const next = lines[at];
       if (!next) return;
-      if (looping || stepping) player.playRange(next.start, next.end, { loop: looping });
+      if (looping || stepping) player.playRange(next.start, next.end, { loop: looping, tight: stepping });
       else player.playFrom(next.start);
     },
     [lines, looping, stepping, player]
   );
-  const replay = () => player.playRange(shownLine.start, shownLine.end, { loop: looping });
+  const replay = () => player.playRange(shownLine.start, shownLine.end, { loop: looping, tight: stepping });
   const toggle = () => {
     if (player.playing) player.pause();
     else if (pinned !== null) replay();
@@ -64,7 +64,15 @@ export function LineStudy({ player, below, videoId, videoTitle, lines, hideText 
   const toggleLoop = () => {
     setLooping(!looping);
     if (!looping) player.playRange(shownLine.start, shownLine.end, { loop: true });
+    else if (player.playing && stepping) player.stopAfter(shownLine.start, shownLine.end);
     else if (player.playing) player.play();
+  };
+  const toggleStepping = () => {
+    setStepping(!stepping);
+    // A loop goes on until it is turned off, and an open tool plays its own sentence.
+    if (!player.playing || looping || pinned !== null) return;
+    if (!stepping) player.stopAfter(shownLine.start, shownLine.end);
+    else player.play();
   };
   const toggleTranslation = async () => {
     if (translated?.index === shown) return setTranslated(null);
@@ -187,7 +195,7 @@ export function LineStudy({ player, below, videoId, videoTitle, lines, hideText 
 
             <div className="flex flex-wrap items-center gap-1 border-t border-slate-800 pt-3">
               <Chip on={looping} onClick={toggleLoop} title="Lặp câu đang nghe (L)">Lặp câu</Chip>
-              <Chip on={stepping} onClick={() => setStepping(!stepping)} title="Dừng sau mỗi câu">Từng câu</Chip>
+              <Chip on={stepping} onClick={toggleStepping} title="Dừng sau mỗi câu">Từng câu</Chip>
               <Chip on={hidden} onClick={() => setHidden(!hidden)} title="Ẩn chữ (H)">Ẩn chữ</Chip>
               <Chip on={stressed} onClick={() => setStressed(!stressed)} title="Làm nổi những từ mang nội dung, thường được nói nhấn">
                 Từ nhấn

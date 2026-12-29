@@ -7,8 +7,9 @@ interface Range {
   /** What was asked for. The position reported stays inside it. */
   start: number;
   end: number;
-  /** Extra seconds played before and after. */
-  pad: number;
+  /** Where the sound starts and stops: the sentence with some extra time around it. */
+  from: number;
+  to: number;
   loop: boolean;
   onEnd?: () => void;
   /** The player still reports the old time for a moment after a jump. */
@@ -18,6 +19,8 @@ interface Range {
 
 export interface RangeOptions {
   loop?: boolean;
+  /** Stop before the next sentence is heard, even if the last word may be cut short. */
+  tight?: boolean;
   onEnd?: () => void;
 }
 
@@ -41,11 +44,15 @@ export interface VideoPlayer {
   pause: () => void;
   playFrom: (seconds: number) => void;
   playRange: (start: number, end: number, options?: RangeOptions) => void;
+  /** Lets the sentence being played go on to its end, then stops. Stops now if it is already over. */
+  stopAfter: (start: number, end: number) => void;
 }
 
 const TICK_MS = 50;
 /** Further away than this, the learner has moved the video by hand. */
 const SLACK_SECONDS = 1.5;
+/** Captions often end a sentence just as the next one is heard, so a tight stop comes earlier, in the silence between. */
+const TIGHT_SECONDS = 0.2;
 
 /**
  * Plays a video inside the element that hostRef is given to. A file is used when there is one.
@@ -115,7 +122,7 @@ export function useVideoPlayer(videoId: string, source: FileSource | null, start
     function finishRange(range: Range) {
       if (range.loop) {
         range.reached = false;
-        engine.seek(Math.max(0, range.start - range.pad));
+        engine.seek(range.from);
       } else {
         range.ended = true;
         engine.pause();
@@ -127,7 +134,7 @@ export function useVideoPlayer(videoId: string, source: FileSource | null, start
       const time = engine.getTime();
       const range = rangeRef.current;
       if (range && !range.ended) {
-        const [from, to] = [Math.max(0, range.start - range.pad), range.end + range.pad];
+        const { from, to } = range;
         const inside = time >= from - SLACK_SECONDS && time < to;
         if (!range.reached) range.reached = inside;
         else if (time < from - SLACK_SECONDS || time > to + SLACK_SECONDS) rangeRef.current = null;
@@ -176,15 +183,26 @@ export function useVideoPlayer(videoId: string, source: FileSource | null, start
     engineRef.current?.seek(seconds);
     engineRef.current?.play();
   }, []);
-  const playRange = useCallback((start: number, end: number, { loop = false, onEnd }: RangeOptions = {}) => {
-    rangeRef.current = { start, end, pad, loop, onEnd, reached: false, ended: false };
-    engineRef.current?.seek(Math.max(0, start - pad));
+  const playRange = useCallback((start: number, end: number, { loop = false, tight = false, onEnd }: RangeOptions = {}) => {
+    const from = Math.max(0, start - pad);
+    const to = tight ? end - TIGHT_SECONDS : end + pad;
+    rangeRef.current = { start, end, from, to, loop, onEnd, reached: false, ended: false };
+    engineRef.current?.seek(from);
     engineRef.current?.play();
+  }, [pad]);
+  const stopAfter = useCallback((start: number, end: number) => {
+    const time = engineRef.current?.getTime() ?? positionRef.current;
+    const from = Math.max(0, start - pad);
+    const to = end - TIGHT_SECONDS;
+    const ended = time >= to;
+    const reached = !ended && time >= from - SLACK_SECONDS;
+    rangeRef.current = { start, end, from, to, loop: false, reached, ended };
+    if (ended) engineRef.current?.pause();
   }, [pad]);
 
   const player = useMemo<VideoPlayer>(
-    () => ({ ready, playing, problem, rate, setRate, repeat, setRepeat, getDuration, getPosition, isRangeOver, play, pause, playFrom, playRange }),
-    [ready, playing, problem, rate, setRate, repeat, setRepeat, getDuration, getPosition, isRangeOver, play, pause, playFrom, playRange]
+    () => ({ ready, playing, problem, rate, setRate, repeat, setRepeat, getDuration, getPosition, isRangeOver, play, pause, playFrom, playRange, stopAfter }),
+    [ready, playing, problem, rate, setRate, repeat, setRepeat, getDuration, getPosition, isRangeOver, play, pause, playFrom, playRange, stopAfter]
   );
   return { hostRef, player };
 }

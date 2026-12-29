@@ -3,12 +3,12 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft } from 'lucide-react';
 import { useDevEnglishProgress } from '@/hooks/useDevEnglishProgress';
 import { useMounted } from '@/hooks/useMounted';
 import { findDueCards } from '@/lib/dev-english/video/notes';
 import { REVIEW_BATCH, reviewCard } from '@/lib/dev-english/progress';
 import { ReviewCards } from './ReviewCards';
+import { SectionBar } from './SectionBar';
 import { Panel, PrimaryButton, SecondaryButton } from './ui';
 import { SHORTCUT_SCOPE } from './useShortcuts';
 
@@ -17,9 +17,7 @@ export function DevReview() {
   return (
     <div {...SHORTCUT_SCOPE} className="mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
       <header className="space-y-4">
-        <Link href="/dev-english" className="inline-flex items-center gap-2 py-1 text-sm text-slate-400 hover:text-slate-200">
-          <ArrowLeft className="h-4 w-4" /> Tiếng Anh cho dev
-        </Link>
+        <SectionBar current="review" />
         <h1 className="text-2xl font-bold text-slate-100 sm:text-3xl">Ôn thẻ đến hạn</h1>
       </header>
       {mounted ? <DueCards /> : <div className="min-h-64" aria-busy="true" />}

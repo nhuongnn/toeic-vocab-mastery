@@ -1,4 +1,5 @@
 import React from 'react';
+import { ChevronRight } from 'lucide-react';
 
 type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement>;
 
@@ -70,6 +71,33 @@ export function KeyHints({ hints }: { hints: [keys: string, label: string][] }) 
 
 export function Panel({ className = '', ...props }: React.HTMLAttributes<HTMLElement>) {
   return <section className={`rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6 ${className}`} {...props} />;
+}
+
+/** A part of a long list that opens on demand. */
+export function Fold({
+  title,
+  note,
+  open,
+  children,
+}: {
+  title: React.ReactNode;
+  note?: React.ReactNode;
+  /** Open at first. */
+  open?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <details open={open} className="group">
+      <summary
+        className={`flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-lg py-2 [&::-webkit-details-marker]:hidden ${FOCUS}`}
+      >
+        <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-500 transition-transform group-open:rotate-90" />
+        <h2 className="min-w-0 flex-1 text-base font-semibold text-slate-100">{title}</h2>
+        {note && <span className="shrink-0 text-sm tabular-nums text-slate-400">{note}</span>}
+      </summary>
+      <div className="pb-4 pt-2">{children}</div>
+    </details>
+  );
 }
 
 export const inputClass =

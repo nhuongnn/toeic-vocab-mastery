@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState } from 'react';
-import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import type { MistakeTopicId } from '@/types/dev-english';
 import { mistakeTopics } from '@/data/dev-english';
@@ -9,6 +8,7 @@ import { useDevEnglishProgress } from '@/hooks/useDevEnglishProgress';
 import { useMounted } from '@/hooks/useMounted';
 import { groupMistakes } from '@/lib/dev-english/mistakes';
 import { DrillSet } from './DrillSet';
+import { SectionBar } from './SectionBar';
 import { Panel, PrimaryButton } from './ui';
 import { SHORTCUT_SCOPE } from './useShortcuts';
 
@@ -75,9 +75,7 @@ export function DevMistakes() {
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
       <header className="space-y-4">
-        <Link href="/dev-english" className="inline-flex items-center gap-2 py-1 text-sm text-slate-400 hover:text-slate-200">
-          <ArrowLeft className="h-4 w-4" /> Tiếng Anh cho dev
-        </Link>
+        <SectionBar current="mistakes" />
         <div className="space-y-1">
           <h1 className="text-2xl font-bold text-slate-100 sm:text-3xl">Lỗi hay gặp khi chat</h1>
           <p className="text-base leading-relaxed text-slate-400">

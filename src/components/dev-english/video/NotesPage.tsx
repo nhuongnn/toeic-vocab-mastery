@@ -2,9 +2,9 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft } from 'lucide-react';
 import { useDevEnglishProgress } from '@/hooks/useDevEnglishProgress';
 import { useMounted } from '@/hooks/useMounted';
+import { SectionBar } from '../SectionBar';
 import { Choice } from '../ui';
 import { NoteList } from './NoteList';
 
@@ -25,9 +25,7 @@ export function NotesPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
       <header className="space-y-4">
-        <Link href="/dev-english/videos" className="inline-flex items-center gap-2 py-1 text-sm text-slate-400 hover:text-slate-200">
-          <ArrowLeft className="h-4 w-4" /> Video cho dev
-        </Link>
+        <SectionBar current="notes" back={{ href: '/dev-english/videos', label: 'Video' }} />
         <div className="space-y-2">
           <h1 className="text-2xl font-bold text-slate-100 sm:text-3xl">Sổ ghi từ video</h1>
           <p className="text-base leading-relaxed text-slate-300">

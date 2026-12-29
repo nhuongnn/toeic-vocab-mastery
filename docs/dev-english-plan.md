@@ -489,7 +489,7 @@ Làm ngày 21/12/2026, trước khi người học bắt đầu tuần 4.
 | Một tin có 3 lỗi chỉ tính là 1 | Đếm số chỗ phải sửa (`countErrors`) |
 | Không biết khi nào người học cần trợ giúp | Lưu `hinted` khi xem chữ đầu. Trong chat nghe, tin được đọc bằng chữ tính là đã mở |
 | Phiên âm kiểu Việt ("đờ", "đờm") | Đổi sang IPA |
-| Tiến độ chỉ nằm trong một trình duyệt | Đăng nhập để đồng bộ, hoặc tải file sao lưu ở trang chính |
+| Tiến độ chỉ nằm trong một trình duyệt | Đăng nhập để đồng bộ, hoặc tải file sao lưu ở trang Tiến độ |
 
 **Số lỗi khi chat không so được với số cũ.** Cùng 28 tin của tuần 3, cách đếm mới cho 8,5 lỗi trên 100 từ. Dùng số này làm mốc khi so với tuần 4.
 
@@ -531,7 +531,8 @@ Hạn chế:
 - **Video cũ hơn 30 ngày** thì job không lấy. Chạy `npm run captions:fill` trên máy mình để lưu phụ đề gốc của YouTube cho mọi video trong danh sách còn thiếu, không dùng AI, không cần mở app (thêm `-- --dry-run` để chỉ xem danh sách). Ngày 29/12/2026 đã lấy đủ 18 video còn thiếu.
 - Độ dài video lấy từ `countTokens` của Gemini (32 token âm thanh mỗi giây), vì YouTube không trả cho Vercel.
 - **Kênh tự thêm** (tối đa 10) và **dấu "Đang học"** nằm trong tiến độ, nên được đồng bộ và sao lưu cùng.
-- **Trang danh sách chia tab** (29/12/2026): Video mới theo kênh (mở sẵn), Đang học, Đã xem gần đây, và Đã tải về máy (chỉ trên `localhost`). Quay lại từ một video thì vẫn ở tab đang chọn, tải lại trang thì về tab đầu. Sổ ghi nằm ở góc trên.
+- **Trang danh sách chia tab** (29/12/2026): Theo kênh (mở sẵn, chọn kênh bằng một ô chọn), Đang học, Gần đây, và Đã tải (chỉ trên `localhost`). Quay lại từ một video thì vẫn ở tab đang chọn, tải lại trang thì về tab đầu. Sổ ghi nằm trong nút Menu.
+- **Một nút Menu cho cả phần Dev English** (29/12/2026, `SectionBar.tsx`): trang chính chỉ còn buổi học tiếp theo và các tuần, tuần đang học mở sẵn. Số liệu, lộ trình và sao lưu nằm ở trang Tiến độ (`/dev-english/progress`). Trang Cụm từ gấp theo từng buổi.
 - **Chỉ nghe (khi tắt màn hình)**: điện thoại dừng khung YouTube khi khóa màn hình và trang web không can thiệp được. Nút "Chỉ nghe" phát file bằng thẻ `<audio>`, chỉ có với video đã tải trên máy. Việc thêm file âm thanh vào trình duyệt đã bỏ ngày 28/12/2026; nghe khi tắt màn hình trên điện thoại dùng app Android.
 - **Lặp lại video** (28/12/2026): hết video thì phát lại từ đầu. Nghe riêng một câu hay một đoạn vẫn dừng ở cuối câu, cuối đoạn đó.
 - **Đoạn tự chọn** (28/12/2026): trong "Luyện đoạn", người học chọn chỗ bắt đầu và kết thúc theo từng câu, rồi luyện đủ 4 bước. Lưu chung với các đoạn chia sẵn trong `parts`, khóa là thời gian ("65.3-130.25"), nên được đồng bộ cùng tiến độ.
@@ -573,7 +574,7 @@ Trước khi viết code cần đọc hướng dẫn trong `node_modules/next/di
 | Link audio gốc bị đổi | Script kiểm tra link định kỳ, mỗi buổi có một đoạn dự phòng |
 | Nội dung chat gửi tới Gemini | Nhắc không dán code hay thông tin mật của công ty |
 | Thẻ ôn dồn lại | Tạm dừng mục mới khi còn hơn 30 thẻ đến hạn, mỗi mục chỉ có một thẻ |
-| Mất tiến độ khi xóa dữ liệu web hoặc đổi máy | Đăng nhập để đồng bộ qua Supabase; vẫn có file sao lưu ở trang chính |
+| Mất tiến độ khi xóa dữ liệu web hoặc đổi máy | Đăng nhập để đồng bộ qua Supabase; vẫn có file sao lưu ở trang Tiến độ |
 
 ## 10. Nguồn tham khảo
 

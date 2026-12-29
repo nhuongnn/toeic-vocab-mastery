@@ -1,8 +1,6 @@
 'use client';
 
 import React, { useState } from 'react';
-import Link from 'next/link';
-import { ArrowLeft } from 'lucide-react';
 import type { DevEnglishProgress, SessionRecord } from '@/types/dev-english';
 import { devSessions, getDevSession, getSessionLabel } from '@/data/dev-english';
 import { useDevEnglishProgress, type UpdateDevEnglish } from '@/hooks/useDevEnglishProgress';
@@ -23,6 +21,7 @@ import { ChatStep } from './ChatStep';
 import { LearnStep } from './LearnStep';
 import { ListeningStep } from './ListeningStep';
 import { ReviewCards } from './ReviewCards';
+import { SectionBar } from './SectionBar';
 import { WrapStep } from './WrapStep';
 import { Panel, PrimaryButton, StepTitle } from './ui';
 import { SHORTCUT_SCOPE } from './useShortcuts';
@@ -63,9 +62,7 @@ function Player({ sessionId }: { sessionId: string }) {
   return (
     <div {...SHORTCUT_SCOPE} className="mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
       <header className="space-y-4">
-        <Link href="/dev-english" className="inline-flex items-center gap-2 py-1 text-sm text-slate-400 hover:text-slate-200">
-          <ArrowLeft className="h-4 w-4" /> Tiếng Anh cho dev
-        </Link>
+        <SectionBar />
         <div className="space-y-1">
           <h1 className="text-2xl font-bold text-slate-100 sm:text-3xl">
             {getSessionLabel(session)}: {session.titleVi}

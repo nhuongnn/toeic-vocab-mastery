@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { ArrowLeft, FileMusic, Headphones, Repeat } from 'lucide-react';
+import { FileMusic, Headphones, Repeat } from 'lucide-react';
 import type { VideoTranscript } from '@/types/dev-english';
 import { useAuth } from '@/contexts/AuthContext';
 import { useDevEnglishProgress } from '@/hooks/useDevEnglishProgress';
@@ -12,6 +12,7 @@ import { updateVideo } from '@/lib/dev-english/video/notes';
 import { readTranscript, storeTranscript } from '@/lib/dev-english/video/transcript-store';
 import { getWordsPerMinute, parseCaptionText } from '@/lib/dev-english/video/transcript';
 import { parseVideoId } from '@/lib/dev-english/video/youtube';
+import { SectionBar } from '../SectionBar';
 import { Panel, PrimaryButton, SecondaryButton, StepTitle, inputClass } from '../ui';
 import { SHORTCUT_SCOPE } from '../useShortcuts';
 import { LearningButton } from './LearningButton';
@@ -140,9 +141,7 @@ function Study({ videoId, linkedTime }: { videoId: string; linkedTime: number })
   return (
     <div {...SHORTCUT_SCOPE} className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6">
       <header className="space-y-2">
-        <Link href="/dev-english/videos" className="inline-flex items-center gap-2 py-1 text-sm text-slate-400 hover:text-slate-200">
-          <ArrowLeft className="h-4 w-4" /> Video cho dev
-        </Link>
+        <SectionBar back={{ href: '/dev-english/videos', label: 'Video' }} />
         <div className="flex items-start justify-between gap-2">
           <h1 className="min-w-0 text-xl font-bold leading-snug text-slate-100 sm:text-2xl" lang="en">{title}</h1>
           <LearningButton id={videoId} title={transcript?.title ?? ''} author={transcript?.author ?? ''} />

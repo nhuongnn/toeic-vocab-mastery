@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ArrowRight, Plus, X } from 'lucide-react';
+import { ArrowRight, Plus, Trash2, X } from 'lucide-react';
 import type { FeedVideo, VideoRecord } from '@/types/dev-english';
 import { videoChannels } from '@/data/dev-english/video-channels';
 import { useDevEnglishProgress } from '@/hooks/useDevEnglishProgress';
@@ -12,6 +12,7 @@ import { MAX_ADDED_CHANNELS, addChannel, removeChannel } from '@/lib/dev-english
 import { removeStoredSummary } from '@/lib/dev-english/video/summary-store';
 import { removeTranscript } from '@/lib/dev-english/video/transcript-store';
 import { formatTime, parseVideoId } from '@/lib/dev-english/video/youtube';
+import { SectionBar } from '../SectionBar';
 import { PrimaryButton, SecondaryButton, inputClass } from '../ui';
 import { CaptionMark, useCaptionSources } from './CaptionMark';
 import { LearningButton } from './LearningButton';
@@ -29,12 +30,7 @@ export function VideosHome() {
   return (
     <div className="mx-auto max-w-5xl space-y-5 px-4 py-6 sm:px-6 sm:py-8">
       <header>
-        <div className="flex flex-wrap items-center justify-between gap-x-4">
-          <Link href="/dev-english" className="inline-flex items-center gap-2 py-1 text-sm text-slate-400 hover:text-slate-200">
-            <ArrowLeft className="h-4 w-4" /> Tiếng Anh cho dev
-          </Link>
-          {mounted && <NotesLink />}
-        </div>
+        <SectionBar current="videos" />
         <h1 className="sr-only">Video cho dev</h1>
       </header>
       <OpenAny />
@@ -105,20 +101,11 @@ function Saved({ controls }: { controls: ReturnType<typeof useVideoLibrary> }) {
   );
 }
 
-function NotesLink() {
-  const { progress } = useDevEnglishProgress();
-  return (
-    <Link href="/dev-english/notes" className="py-1 text-sm font-medium text-indigo-400 underline">
-      Sổ ghi ({Object.keys(progress.notes).length} mục)
-    </Link>
-  );
-}
-
 const TABS = [
-  { id: 'channels', label: 'Video mới theo kênh' },
+  { id: 'channels', label: 'Theo kênh' },
   { id: 'learning', label: 'Đang học' },
-  { id: 'recent', label: 'Đã xem gần đây' },
-  { id: 'saved', label: 'Đã tải về máy' },
+  { id: 'recent', label: 'Gần đây' },
+  { id: 'saved', label: 'Đã tải' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
 
@@ -273,15 +260,25 @@ function Channels() {
   const channel = channels.find(({ id }) => id === chosen) ?? channels[0];
   return (
     <div className="space-y-3">
-      <div className="-ml-2.5 flex flex-wrap items-center gap-1">
-        {channels.map(({ id, name }) => (
-          <Chip key={id} on={id === channel.id} onClick={() => setChosen(id)}>
-            {name}
-          </Chip>
-        ))}
-        <Chip on={isAdding} aria-expanded={isAdding} aria-pressed={undefined} onClick={() => setIsAdding(!isAdding)}>
-          <Plus aria-hidden="true" className="h-3.5 w-3.5" /> Thêm kênh
-        </Chip>
+      <div className="flex items-center gap-1">
+        <select
+          aria-label="Kênh"
+          value={channel.id}
+          onChange={(event) => setChosen(event.target.value)}
+          className="h-10 min-w-0 max-w-xs flex-1 rounded-xl border border-slate-700 bg-slate-900 px-3 text-sm font-medium text-slate-100 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+        >
+          {channels.map(({ id, name }) => (
+            <option key={id} value={id}>{name}</option>
+          ))}
+        </select>
+        <IconButton label="Thêm kênh" aria-expanded={isAdding} on={isAdding} onClick={() => setIsAdding(!isAdding)}>
+          <Plus aria-hidden="true" className="h-4 w-4" />
+        </IconButton>
+        {channel.isAdded && (
+          <IconButton label={`Bỏ kênh ${channel.name}`} onClick={() => update((current) => removeChannel(current, channel.id))}>
+            <Trash2 aria-hidden="true" className="h-4 w-4" />
+          </IconButton>
+        )}
       </div>
       {isAdding && (
         <AddChannel
@@ -294,23 +291,10 @@ function Channels() {
         />
       )}
       <p className="text-sm leading-relaxed text-slate-400">
-        {channel.noteVi && `${channel.noteVi}. `}Cần video cũ hơn, hãy{' '}
+        {channel.noteVi && `${channel.noteVi}. `}
         <a href={`https://www.youtube.com/channel/${channel.id}/videos`} target="_blank" rel="noreferrer" className="font-medium text-indigo-400 underline">
-          mở kênh trên YouTube
-        </a>{' '}
-        rồi dán link ở trên.
-        {channel.isAdded && (
-          <>
-            {' '}
-            <button
-              type="button"
-              onClick={() => update((current) => removeChannel(current, channel.id))}
-              className="font-medium text-rose-400 underline"
-            >
-              Bỏ kênh {channel.name}
-            </button>
-          </>
-        )}
+          Tìm video cũ hơn trên YouTube
+        </a>
       </p>
       <Feed key={channel.id} channelId={channel.id} />
     </div>

@@ -314,8 +314,9 @@ function PlayerArea({
   }, [playing, getPosition]);
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-      <div className="space-y-2 lg:sticky lg:top-20">
+    // Without the list of sentences there is one column, as wide as the window's height allows with the controls in sight.
+    <div className="group/study grid items-start gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:has-[[data-list-hidden]]:mx-auto lg:has-[[data-list-hidden]]:max-w-[max(48rem,calc((100dvh-20rem)*16/9))] lg:has-[[data-list-hidden]]:grid-cols-1">
+      <div className="space-y-2 lg:sticky lg:top-20 lg:group-has-[[data-list-hidden]]/study:static">
         <div ref={hostRef} className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black [&_iframe]:h-full [&_iframe]:w-full" />
         {player.problem && (
           <p role="alert" className="text-sm leading-relaxed text-rose-400">

@@ -538,7 +538,7 @@ Hạn chế:
 - **Lặp lại video** (28/12/2026): hết video thì phát lại từ đầu. Nghe riêng một câu hay một đoạn vẫn dừng ở cuối câu, cuối đoạn đó.
 - **Đoạn tự chọn** (28/12/2026): trong "Luyện đoạn", người học chọn chỗ bắt đầu và kết thúc theo từng câu, rồi luyện đủ 4 bước. Lưu chung với các đoạn chia sẵn trong `parts`, khóa là thời gian ("65.3-130.25"), nên được đồng bộ cùng tiến độ.
 - **Tóm tắt bằng AI** (28/12/2026): ý chính cả video và từng đoạn chia sẵn, bằng tiếng Anh dễ và tiếng Việt, trong một lượt AI (`/api/dev-english/videos/summary`). Đoạn tự chọn tóm tắt riêng. Phần tóm tắt đóng sẵn để người học nghe trước. Lưu trong `localStorage` của từng trình duyệt, không đồng bộ. Viết từ phụ đề, nên phụ đề sai thì tóm tắt có thể sai theo.
-- **Ẩn, hiện danh sách câu** (29/12/2026): nút "Danh sách câu" dưới video (phím S) ẩn cả danh sách phụ đề, câu đang nghe vẫn hiện dưới video. Lựa chọn được nhớ trong `localStorage` của trình duyệt.
+- **Ẩn, hiện danh sách câu** (29/12/2026): nút "Danh sách câu" dưới video (phím S) ẩn cả danh sách phụ đề, câu đang nghe vẫn hiện dưới video. Trên màn hình rộng, video khi đó rộng ra và các tab nằm bên dưới. Lựa chọn được nhớ trong `localStorage` của trình duyệt.
 - **Từ nhấn** (28/12/2026): từ mang nội dung được in đậm, từ chính của mỗi cụm ý, số và từ phủ định có thêm màu và gạch chân. Đây là suy từ chữ theo quy tắc trọng âm câu (`src/lib/dev-english/video/stress.ts`), không đo từ âm thanh, nên không biết người nói cố ý nhấn khác thường ở đâu.
 - Phụ đề tự động có thể sai vài từ. Khi điền từ có nút bỏ câu có phụ đề sai.
 - Ngữ pháp tìm bằng mẫu câu nên đôi khi nhận nhầm.

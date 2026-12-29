@@ -314,8 +314,11 @@ export function LineStudy({ player, below, videoId, videoTitle, lines, hideText 
           below
         )}
 
-      {listShown && (
+      {listShown ? (
         <LineList lines={lines} active={active < 0 ? null : (pinned ?? active)} hidden={hidden} stressed={stressed} onSelect={select} />
+      ) : (
+        // Tells the layout around the player to give the video the free width.
+        <span hidden data-list-hidden />
       )}
     </>
   );

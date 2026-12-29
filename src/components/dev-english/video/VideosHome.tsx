@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowRight, Plus, X } from 'lucide-react';
@@ -27,22 +27,18 @@ const LINK = 'text-base font-semibold text-slate-100 hover:underline focus-visib
 export function VideosHome() {
   const mounted = useMounted();
   return (
-    <div className="mx-auto max-w-5xl space-y-8 px-4 py-6 sm:px-6 sm:py-8">
-      <header className="space-y-4">
-        <Link href="/dev-english" className="inline-flex items-center gap-2 py-1 text-sm text-slate-400 hover:text-slate-200">
-          <ArrowLeft className="h-4 w-4" /> Tiếng Anh cho dev
-        </Link>
-        <div className="space-y-2">
-          <h1 className="text-2xl font-bold text-slate-100 sm:text-3xl">Video cho dev</h1>
-          <p className="max-w-2xl text-base leading-relaxed text-slate-300">
-            Nghe dev thật nói trên YouTube, xem lại từng câu, lưu cụm hay dùng và ôn lại những ngày sau.
-          </p>
+    <div className="mx-auto max-w-5xl space-y-5 px-4 py-6 sm:px-6 sm:py-8">
+      <header>
+        <div className="flex flex-wrap items-center justify-between gap-x-4">
+          <Link href="/dev-english" className="inline-flex items-center gap-2 py-1 text-sm text-slate-400 hover:text-slate-200">
+            <ArrowLeft className="h-4 w-4" /> Tiếng Anh cho dev
+          </Link>
+          {mounted && <NotesLink />}
         </div>
+        <h1 className="sr-only">Video cho dev</h1>
       </header>
       <OpenAny />
-      {mounted && <Saved />}
-      {mounted && <History />}
-      {mounted && <Channels />}
+      {mounted && <VideoTabs />}
     </div>
   );
 }
@@ -80,17 +76,15 @@ function OpenAny() {
   );
 }
 
-function Saved() {
-  const controls = useVideoLibrary();
+function Saved({ controls }: { controls: ReturnType<typeof useVideoLibrary> }) {
   const { library, error } = controls;
-  if (!library?.enabled) return null;
+  if (!library) return null;
   const rows = [
     ...library.downloads.map(({ id, title }) => ({ id, title, detail: '' })),
     ...library.saved.map(({ id, title, author, duration }) => ({ id, title, detail: `${author}, ${formatTime(duration)}` })),
   ];
   return (
-    <section className="space-y-3">
-      <h2 className="text-lg font-bold text-slate-100">Đã tải về máy</h2>
+    <div className="space-y-3">
       {error && <p role="alert" className="text-sm text-rose-400">{error}</p>}
       {rows.length === 0 ? (
         <p className="text-sm leading-relaxed text-slate-400">Chưa có video nào. Mở một video rồi bấm &quot;Tải về máy&quot; để xem khi không có mạng.</p>
@@ -107,39 +101,106 @@ function Saved() {
           ))}
         </ul>
       )}
-    </section>
+    </div>
   );
 }
 
-function History() {
+function NotesLink() {
+  const { progress } = useDevEnglishProgress();
+  return (
+    <Link href="/dev-english/notes" className="py-1 text-sm font-medium text-indigo-400 underline">
+      Sổ ghi ({Object.keys(progress.notes).length} mục)
+    </Link>
+  );
+}
+
+const TABS = [
+  { id: 'channels', label: 'Video mới theo kênh' },
+  { id: 'learning', label: 'Đang học' },
+  { id: 'recent', label: 'Đã xem gần đây' },
+  { id: 'saved', label: 'Đã tải về máy' },
+] as const;
+type TabId = (typeof TABS)[number]['id'];
+
+/** Kept until the page is reloaded, so coming back from a video shows the same list. */
+let lastTab: TabId | null = null;
+
+function VideoTabs() {
   const { progress } = useDevEnglishProgress();
   const videos = Object.entries(progress.videos).sort(([, a], [, b]) => b.updatedAt.localeCompare(a.updatedAt));
   const sources = useCaptionSources(videos.slice(0, MAX_MARKED).map(([id]) => id));
-  const noteCount = Object.keys(progress.notes).length;
   const learning = videos.filter(([, { learning: marked }]) => marked);
-  if (videos.length === 0 && noteCount === 0) return null;
+  const recent = videos.filter(([, { learning: marked }]) => !marked);
+  const [chosen, setChosen] = useState<TabId>(() => lastTab ?? TABS[0].id);
+  const controls = useVideoLibrary();
+  // Videos can only be saved on the learner's machine. An open tab stays while that is being asked again.
+  const hasSaved = controls.library ? controls.library.enabled : chosen === 'saved';
+  const tabs = TABS.filter(({ id }) => id !== 'saved' || hasSaved);
+  const active = tabs.some(({ id }) => id === chosen) ? chosen : TABS[0].id;
+  const buttons = useRef<Partial<Record<TabId, HTMLButtonElement | null>>>({});
+
+  useEffect(() => {
+    lastTab = active;
+  }, [active]);
+  const onKeyDown = (event: React.KeyboardEvent) => {
+    const at = tabs.findIndex(({ id }) => id === active);
+    const next = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1 }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    const { id } = tabs[(next + tabs.length) % tabs.length];
+    setChosen(id);
+    buttons.current[id]?.focus();
+  };
+  // Hidden panels stay in the page, so the chosen channel and its videos are still there on return.
+  const panel = (id: TabId) => ({ role: 'tabpanel', id: `videos-panel-${id}`, 'aria-labelledby': `videos-tab-${id}`, hidden: id !== active });
+
   return (
-    <>
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-x-4">
-          <h2 className="text-lg font-bold text-slate-100">Đang học</h2>
-          <Link href="/dev-english/notes" className="py-2 text-sm font-medium text-indigo-400 underline">
-            Sổ ghi ({noteCount} mục)
-          </Link>
-        </div>
+    <div className="space-y-5">
+      <div role="tablist" aria-label="Danh sách video" onKeyDown={onKeyDown} className="flex overflow-x-auto border-b border-slate-800 sm:gap-2">
+        {tabs.map(({ id, label }) => (
+          <button
+            key={id}
+            ref={(button) => {
+              buttons.current[id] = button;
+            }}
+            type="button"
+            role="tab"
+            id={`videos-tab-${id}`}
+            aria-selected={id === active}
+            aria-controls={`videos-panel-${id}`}
+            tabIndex={id === active ? 0 : -1}
+            onClick={() => setChosen(id)}
+            className={`h-11 shrink-0 grow whitespace-nowrap border-b-2 px-1 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-500 sm:grow-0 sm:px-3 sm:text-sm ${
+              id === active ? 'border-indigo-500 text-indigo-400' : 'border-transparent text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div {...panel('channels')}>
+        <Channels />
+      </div>
+      <div {...panel('learning')}>
         {learning.length > 0 ? (
           <VideoList videos={learning} sources={sources} />
         ) : (
           <p className="text-sm leading-relaxed text-slate-400">Bấm dấu trang ở một video để giữ video đó ở đây.</p>
         )}
-      </section>
-      {videos.length > learning.length && (
-        <section className="space-y-3">
-          <h2 className="text-lg font-bold text-slate-100">Đã xem gần đây</h2>
-          <VideoList videos={videos.filter(([, { learning: marked }]) => !marked)} sources={sources} max={MAX_RECENT} />
-        </section>
+      </div>
+      <div {...panel('recent')} className="space-y-3">
+        {recent.length > 0 ? (
+          <VideoList videos={recent} sources={sources} max={MAX_RECENT} />
+        ) : (
+          <p className="text-sm leading-relaxed text-slate-400">Video bạn đã mở mà không đánh dấu đang học sẽ nằm ở đây.</p>
+        )}
+      </div>
+      {hasSaved && (
+        <div {...panel('saved')}>
+          <Saved controls={controls} />
+        </div>
       )}
-    </>
+    </div>
   );
 }
 
@@ -211,8 +272,7 @@ function Channels() {
   const channels = [...videoChannels.map(({ id, name, noteVi }) => ({ id, name, noteVi, isAdded: false })), ...added];
   const channel = channels.find(({ id }) => id === chosen) ?? channels[0];
   return (
-    <section className="space-y-3">
-      <h2 className="text-lg font-bold text-slate-100">Video mới theo kênh</h2>
+    <div className="space-y-3">
       <div className="-ml-2.5 flex flex-wrap items-center gap-1">
         {channels.map(({ id, name }) => (
           <Chip key={id} on={id === channel.id} onClick={() => setChosen(id)}>
@@ -253,7 +313,7 @@ function Channels() {
         )}
       </p>
       <Feed key={channel.id} channelId={channel.id} />
-    </section>
+    </div>
   );
 }
 

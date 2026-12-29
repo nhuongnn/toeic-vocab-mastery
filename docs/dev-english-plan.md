@@ -531,6 +531,7 @@ Hạn chế:
 - **Video cũ hơn 30 ngày** thì job không lấy. Chạy `npm run captions:fill` trên máy mình để lưu phụ đề gốc của YouTube cho mọi video trong danh sách còn thiếu, không dùng AI, không cần mở app (thêm `-- --dry-run` để chỉ xem danh sách). Ngày 29/12/2026 đã lấy đủ 18 video còn thiếu.
 - Độ dài video lấy từ `countTokens` của Gemini (32 token âm thanh mỗi giây), vì YouTube không trả cho Vercel.
 - **Kênh tự thêm** (tối đa 10) và **dấu "Đang học"** nằm trong tiến độ, nên được đồng bộ và sao lưu cùng.
+- **Trang danh sách chia tab** (29/12/2026): Video mới theo kênh (mở sẵn), Đang học, Đã xem gần đây, và Đã tải về máy (chỉ trên `localhost`). Quay lại từ một video thì vẫn ở tab đang chọn, tải lại trang thì về tab đầu. Sổ ghi nằm ở góc trên.
 - **Chỉ nghe (khi tắt màn hình)**: điện thoại dừng khung YouTube khi khóa màn hình và trang web không can thiệp được. Nút "Chỉ nghe" phát file bằng thẻ `<audio>`, chỉ có với video đã tải trên máy. Việc thêm file âm thanh vào trình duyệt đã bỏ ngày 28/12/2026; nghe khi tắt màn hình trên điện thoại dùng app Android.
 - **Lặp lại video** (28/12/2026): hết video thì phát lại từ đầu. Nghe riêng một câu hay một đoạn vẫn dừng ở cuối câu, cuối đoạn đó.
 - **Đoạn tự chọn** (28/12/2026): trong "Luyện đoạn", người học chọn chỗ bắt đầu và kết thúc theo từng câu, rồi luyện đủ 4 bước. Lưu chung với các đoạn chia sẵn trong `parts`, khóa là thời gian ("65.3-130.25"), nên được đồng bộ cùng tiến độ.

@@ -75,6 +75,7 @@ export function mergeProgress(base: DevEnglishProgress | null, local: DevEnglish
     notes: mergeGroup(was.notes, local.notes, remote.notes, newest),
     videos: mergeGroup(was.videos, local.videos, remote.videos, latestVideo),
     channels: mergeGroup(was.channels, local.channels, remote.channels, newest),
+    blogs: mergeGroup(was.blogs, local.blogs, remote.blogs, newest),
     updatedAt: remoteIsNewer ? remote.updatedAt : local.updatedAt,
   };
 }
@@ -92,12 +93,16 @@ export async function syncProgress(userId: string, store: LocalProgress, remote:
     const base = saved?.userId === userId ? saved : null;
     let revision = await remote.readRevision();
     let theirs: DevEnglishProgress | null = null;
+    let lacksBlogs = false;
     if (revision !== null && revision === base?.revision) theirs = base.data;
     else if (revision !== null) {
       const row = await remote.read();
       if (!row) continue;
       revision = row.revision;
       theirs = readRemote(row.data);
+      // The Android app does not know the blogs and drops them when it saves. That is not a deletion.
+      lacksBlogs = !(row.data as { blogs?: unknown }).blogs;
+      if (lacksBlogs && base) theirs = { ...theirs, blogs: base.data.blogs };
     }
 
     const mine = store.read();
@@ -109,7 +114,7 @@ export async function syncProgress(userId: string, store: LocalProgress, remote:
     if (revision === null) {
       if (!(await remote.insert(merged))) continue;
       revision = 1;
-    } else if (!isSame(merged, theirs)) {
+    } else if (!isSame(merged, theirs) || (lacksBlogs && Object.keys(merged.blogs).length > 0)) {
       if (!(await remote.replace(merged, revision))) continue;
       revision++;
     }

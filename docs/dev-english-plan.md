@@ -270,6 +270,8 @@ Sam trả lời tiếp như đồng nghiệp bình thường: *"Ah, classic. Did
 | `/dev-english/videos` | Mở video YouTube bất kỳ bằng link, video mới của 6 kênh, video đã tải, video đang xem |
 | `/dev-english/videos/watch?v=…` | Xem và luyện nghe một video (giai đoạn 1e) |
 | `/dev-english/notes` | Từ, cụm và ngữ pháp đã lưu từ video |
+| `/dev-english/blogs` | Bài mới của các engineering blog, chọn theo từng trang (giai đoạn 1f) |
+| `/dev-english/blogs/read?u=…` | Đọc một bài: bản gốc, bản dịch, tóm tắt, hỏi AI |
 | `/dev-english/phrasebook` | Tra cụm theo tình huống, có nút copy, dùng ngay khi làm việc |
 
 ### Chat
@@ -544,6 +546,22 @@ Hạn chế:
 - Ngữ pháp tìm bằng mẫu câu nên đôi khi nhận nhầm.
 - Tiến độ trên `localhost` và trên web là hai nơi khác nhau. Đăng nhập cùng tài khoản ở cả hai nơi thì được gộp. Khôi phục từ file sẽ thay toàn bộ chứ không gộp.
 - Tải video không được điều khoản của YouTube cho phép nếu YouTube không cung cấp nút tải. Chỉ dùng để tự học, không chia sẻ file.
+
+### Giai đoạn 1f: đọc engineering blog (xong)
+
+Làm ngày 30/12/2026. Blog có sẵn: Netflix, Uber, Spotify, Grab, Anthropic, OpenAI, nằm trong `src/data/dev-english/blogs.ts`.
+
+- **Danh sách bài** (`/api/dev-english/blogs/posts`): đọc RSS hoặc Atom, mới nhất trước. Uber và Anthropic không có feed nên đọc thẳng trang danh sách. OpenAI lọc theo mục Engineering trong feed chung. Số bài bằng số bài trang đó đưa ra (Spotify 5, Netflix và Grab 10, Uber 12); bài cũ hơn mở bằng link. Máy chủ dùng lại danh sách trong 15 phút, và lâu hơn khi trang đó từ chối.
+- **Thêm, xoá blog**: tối đa 30 blog tự thêm. Dán link trang blog hoặc link RSS, app tự tìm feed. Xoá được cả blog có sẵn, có Hoàn tác và thêm lại từ nút dấu cộng. Nằm trong `blogs` của tiến độ nên được đồng bộ và sao lưu cùng.
+- **App Android chưa biết `blogs`** và bỏ mất trường này khi lưu. `sync.ts` coi việc thiếu cả trường là "không biết" chứ không phải "đã xoá", nên trình duyệt đã từng đồng bộ sẽ ghi lại.
+- **Đọc bài** (`/api/dev-english/blogs/article`): Readability tìm phần bài, rồi đổi thành các khối Markdown, code và ảnh. HTML của trang không được giữ lại, nên không có gì trong đó chạy được. Trang bài của Netflix từ chối máy chủ, nên nội dung lấy từ feed.
+- **Trang từ chối máy chủ**: Uber và Netflix thỉnh thoảng trả lỗi 429. App không tìm cách vượt qua; người học bấm nút dán, chép bài từ trang gốc rồi dán vào. Heading, code và ảnh được giữ lại, dịch, tóm tắt và hỏi AI vẫn dùng được.
+- **Dịch** (`…/translate`): chia bài thành phần khoảng 5.000 chữ cái, dịch 4 phần một lúc, phần nào xong hiện ngay. Cả bài tính một lượt AI. Code và ảnh không gửi đi dịch. Đoạn nào lỗi thì bấm "Dịch tiếp", chỉ gửi đoạn còn thiếu.
+- **Tóm tắt** (`…/summary`): tiếng Anh và tiếng Việt trong một lượt AI, theo khung vấn đề, kiến trúc, trade-off, kết quả, điểm áp dụng được.
+- **Hỏi AI** (`…/ask`): gửi cả bài cùng 20 tin gần nhất, mỗi câu một lượt AI.
+- Quy tắc văn phong chung cho cả ba nằm ở `VOICE` trong `src/lib/dev-english/blog/ai-server.ts`: không đơn giản hoá, không dịch từng từ, giữ nguyên thuật ngữ tiếng Anh.
+- Bài đã mở, bản dịch, tóm tắt và hỏi đáp lưu trong IndexedDB của từng trình duyệt, không đồng bộ.
+- Địa chỉ do người dùng nhập được kiểm tra lúc kết nối (`safe-fetch.ts`): chỉ https, không vào mạng nội bộ của máy chủ.
 
 ### Giai đoạn 2: đo lường và đồng bộ
 

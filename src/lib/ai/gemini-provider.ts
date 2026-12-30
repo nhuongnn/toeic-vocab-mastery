@@ -93,7 +93,16 @@ export async function generateContentGemini(params: {
  */
 export async function* streamGemini(
   messages: Array<Pick<ChatMessage, 'role' | 'content'>>,
-  systemPrompt: string
+  systemPrompt: string,
+  {
+    stopWhenCut = false,
+    ...config
+  }: {
+    temperature?: number;
+    abortSignal?: AbortSignal;
+    /** Throw when an answer breaks off. Otherwise the next model starts over, right after the unfinished text. */
+    stopWhenCut?: boolean;
+  } = {}
 ): AsyncGenerator<string, void, unknown> {
   const apiKey = getGeminiApiKey();
 
@@ -138,6 +147,7 @@ export async function* streamGemini(
   let lastError: unknown = null;
 
   for (const currentModel of modelsToTry) {
+    let hasYieldedAny = false;
     try {
       const responseStream = await ai.models.generateContentStream({
         model: currentModel,
@@ -145,10 +155,10 @@ export async function* streamGemini(
         config: {
           systemInstruction: systemPrompt,
           temperature: 0.7,
+          ...config,
         },
       });
 
-      let hasYieldedAny = false;
       for await (const chunk of responseStream) {
         const text = chunk.text;
         if (text) {
@@ -161,6 +171,7 @@ export async function* streamGemini(
         return;
       }
     } catch (err: unknown) {
+      if (stopWhenCut && hasYieldedAny) throw err;
       lastError = err;
       const msg = err instanceof Error ? err.message : String(err);
       console.warn(

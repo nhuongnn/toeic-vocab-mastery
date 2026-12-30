@@ -216,6 +216,8 @@ export interface DevEnglishProgress {
   videos: Record<string, VideoRecord>;
   /** Added by the learner, keyed by YouTube channel id. An entry for a built-in channel means it was deleted. */
   channels: Record<string, AddedChannel>;
+  /** Added by the learner, keyed by the address the posts are read from. A removed built-in blog stays here as such. */
+  blogs: Record<string, FollowedBlog>;
   updatedAt: string;
 }
 
@@ -285,6 +287,44 @@ export interface VideoPartRecord {
 export interface AddedChannel {
   name: string;
   addedAt: string;
+}
+
+/** An engineering blog the learner added, or a built-in one they removed. */
+export interface FollowedBlog {
+  name: string;
+  /** The page people read. */
+  url: string;
+  addedAt: string;
+  removed?: true;
+}
+
+export interface BlogPost {
+  url: string;
+  title: string;
+  /** ISO time, or empty when the blog does not say. */
+  publishedAt: string;
+  excerpt: string;
+}
+
+/** A piece of an article. Text is Markdown. Code and images are never sent to be translated. */
+export type ArticleBlock =
+  | { type: 'text'; md: string }
+  | { type: 'code'; code: string }
+  | { type: 'image'; src: string; alt: string };
+
+export interface BlogArticle {
+  /** Empty for a pasted article without a link. */
+  url: string;
+  title: string;
+  author: string;
+  site: string;
+  publishedAt: string;
+  blocks: ArticleBlock[];
+}
+
+export interface ArticleMessage {
+  role: 'user' | 'assistant';
+  content: string;
 }
 
 export interface VideoRecord {

@@ -8,7 +8,7 @@ export const maxDuration = 300;
 const MAX_RUNS = 20;
 
 /**
- * Vercel Cron calls this every day at 23:00 UTC, which is 6:00 in Vietnam, and sends CRON_SECRET by itself.
+ * Vercel Schedules calls this every hour (see vercel.json) and sends CRON_SECRET by itself.
  * The answer comes at once and the work goes on after it.
  */
 export async function GET(request: NextRequest) {
@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
   }
   const run = Number(request.nextUrl.searchParams.get('run')) || 1;
   const startedAt = Date.now();
-  // The address Vercel Cron calls can be behind a login. The public one is not.
+  // The address Vercel Schedules calls can be behind a login. The public one is not.
   const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
   const origin = host ? `https://${host}` : request.nextUrl.origin;
   after(async () => {

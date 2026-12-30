@@ -1,4 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "crons": [{ "path": "/api/dev-english/videos/captions/run", "schedule": "0 23 * * *" }]
+  "schedules": {
+    "dev-english-captions": {
+      "schedule": "0 * * * *",
+      "path": "/api/dev-english/videos/captions/run",
+      "requestMethod": "GET"
+    }
+  }
 }

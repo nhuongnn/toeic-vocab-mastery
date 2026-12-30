@@ -22,13 +22,18 @@ async function readList(source: string): Promise<PostList> {
 
 /** Blogs turn away a server that asks too often, so a list is used again for a while, and longer when they do. */
 const FRESH_MS = 15 * 60_000;
+/** Pressing refresh again and again must not reach the blog each time. */
+const REFRESH_MS = 60_000;
 const MAX_KEPT = 40;
 const kept = new Map<string, { at: number; list: PostList }>();
 
-/** The posts of a blog, newest first. `source` is the id of the blog: see data/dev-english/blogs.ts. */
-export async function loadPosts(source: string): Promise<PostList> {
+/**
+ * The posts of a blog, newest first. `source` is the id of the blog: see data/dev-english/blogs.ts.
+ * `refresh` asks the blog itself, and fails when it does not answer.
+ */
+export async function loadPosts(source: string, refresh = false): Promise<PostList> {
   const last = kept.get(source);
-  if (last && Date.now() - last.at < FRESH_MS) return last.list;
+  if (last && Date.now() - last.at < (refresh ? REFRESH_MS : FRESH_MS)) return last.list;
   try {
     const list = await readList(source);
     if (list.posts.length === 0) throw new BlogError('missing', `no posts at ${source}`);
@@ -37,7 +42,7 @@ export async function loadPosts(source: string): Promise<PostList> {
     if (kept.size > MAX_KEPT) kept.delete([...kept.keys()][0]);
     return list;
   } catch (err) {
-    if (last) return last.list;
+    if (last && !refresh) return last.list;
     throw err;
   }
 }

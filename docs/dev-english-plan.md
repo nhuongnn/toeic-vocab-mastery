@@ -551,7 +551,7 @@ Hạn chế:
 
 Làm ngày 30/12/2026. Blog có sẵn: Netflix, Uber, Spotify, Grab, Anthropic, OpenAI, nằm trong `src/data/dev-english/blogs.ts`.
 
-- **Danh sách bài** (`/api/dev-english/blogs/posts`): đọc RSS hoặc Atom, mới nhất trước. Uber và Anthropic không có feed nên đọc thẳng trang danh sách. OpenAI lọc theo mục Engineering trong feed chung. Số bài bằng số bài trang đó đưa ra (Spotify 5, Netflix và Grab 10, Uber 12); bài cũ hơn mở bằng link. Máy chủ dùng lại danh sách trong 15 phút, và lâu hơn khi trang đó từ chối.
+- **Danh sách bài** (`/api/dev-english/blogs/posts`): đọc RSS hoặc Atom, mới nhất trước. Uber và Anthropic không có feed nên đọc thẳng trang danh sách. OpenAI lọc theo mục Engineering trong feed chung. Số bài bằng số bài trang đó đưa ra (Spotify 5, Netflix và Grab 10, Uber 12); bài cũ hơn mở bằng link. Danh sách được lấy khi mở trang, dùng lại tối đa khoảng 30 phút (CDN 15 phút, máy chủ 15 phút), và lâu hơn khi trang đó từ chối. Nút làm mới hỏi thẳng trang gốc, tối đa mỗi phút một lần.
 - **Thêm, xoá blog**: tối đa 30 blog tự thêm. Dán link trang blog hoặc link RSS, app tự tìm feed. Xoá được cả blog có sẵn, có Hoàn tác và thêm lại từ nút dấu cộng. Nằm trong `blogs` của tiến độ nên được đồng bộ và sao lưu cùng.
 - **App Android chưa biết `blogs`** và bỏ mất trường này khi lưu. `sync.ts` coi việc thiếu cả trường là "không biết" chứ không phải "đã xoá", nên trình duyệt đã từng đồng bộ sẽ ghi lại.
 - **Đọc bài** (`/api/dev-english/blogs/article`): Readability tìm phần bài, rồi đổi thành các khối Markdown, code và ảnh. HTML của trang không được giữ lại, nên không có gì trong đó chạy được. Trang bài của Netflix từ chối máy chủ, nên nội dung lấy từ feed.

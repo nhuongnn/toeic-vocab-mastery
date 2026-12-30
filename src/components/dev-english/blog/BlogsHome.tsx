@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, ClipboardPaste, ExternalLink, Plus, Trash2, X } from 'lucide-react';
+import { ArrowRight, ClipboardPaste, ExternalLink, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import type { BlogPost } from '@/types/dev-english';
 import type { EngineeringBlog } from '@/data/dev-english/blogs';
 import { useDevEnglishProgress } from '@/hooks/useDevEnglishProgress';
@@ -71,6 +71,10 @@ function OpenAny() {
 
 /** Kept until the page is reloaded, so coming back from an article shows the same blog. */
 let lastBlog: string | null = null;
+/** Lists the learner refreshed. The shared copy of a list can be older for a while. */
+let lastRefreshed: Record<string, BlogPost[]> = {};
+
+type PostsAnswer = { posts?: BlogPost[]; error?: string };
 
 type Open = 'add' | 'remove' | 'paste' | null;
 
@@ -80,7 +84,28 @@ function Blogs() {
   const [chosen, setChosen] = useState<string | null>(lastBlog);
   const [open, setOpen] = useState<Open>(null);
   const [undo, setUndo] = useState<EngineeringBlog | null>(null);
+  const [refreshed, setRefreshed] = useState(lastRefreshed);
+  const [refreshing, setRefreshing] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ id: string; text: string } | null>(null);
   const blog = shown.find(({ id }) => id === chosen) ?? shown.at(0);
+  const refresh = async (id: string) => {
+    setRefreshing(id);
+    setNotice(null);
+    let text = 'Mất kết nối. Danh sách chưa được làm mới.';
+    try {
+      const res = await fetch(`/api/dev-english/blogs/posts?blog=${encodeURIComponent(id)}&refresh=1`, { cache: 'no-store' });
+      const { posts, error } = (await res.json().catch(() => ({}))) as PostsAnswer;
+      if (res.ok && posts) {
+        lastRefreshed = { ...lastRefreshed, [id]: posts };
+        setRefreshed(lastRefreshed);
+        text = 'Danh sách đã được làm mới.';
+      } else text = error || 'Chưa làm mới được danh sách.';
+    } catch {
+      // The text above already says so.
+    }
+    setNotice({ id, text });
+    setRefreshing(null);
+  };
   const toggle = (part: Open) => {
     setOpen(open === part ? null : part);
     setUndo(null);
@@ -111,6 +136,11 @@ function Blogs() {
             <option key={id} value={id}>{name}</option>
           ))}
         </select>
+        {blog && (
+          <IconButton label="Làm mới danh sách bài" disabled={refreshing !== null} onClick={() => void refresh(blog.id)}>
+            <RefreshCw aria-hidden="true" className={`h-4 w-4 ${refreshing === blog.id ? 'motion-safe:animate-spin' : ''}`} />
+          </IconButton>
+        )}
         <IconButton label="Thêm blog" aria-expanded={open === 'add'} on={open === 'add'} onClick={() => toggle('add')}>
           <Plus aria-hidden="true" className="h-4 w-4" />
         </IconButton>
@@ -129,6 +159,7 @@ function Blogs() {
           </>
         )}
       </div>
+      {notice && notice.id === blog?.id && <p role="status" className="text-sm text-slate-400">{notice.text}</p>}
       {open === 'remove' && blog && (
         <div role="group" aria-label="Xác nhận xoá blog" onKeyDown={(event) => event.key === 'Escape' && setOpen(null)} className="flex flex-wrap items-center gap-2">
           <p className="mr-1 text-sm text-slate-200">Xoá blog {blog.name} khỏi danh sách?</p>
@@ -154,7 +185,7 @@ function Blogs() {
       {open === 'add' && <AddBlog removed={removed} shown={shown} isFull={added.length >= MAX_ADDED_BLOGS} onAdded={add} />}
       {open === 'paste' && blog && <PasteArticle blogId={blog.id} site={blog.name} />}
       {blog ? (
-        <Posts key={blog.id} blog={blog} onPaste={open === 'paste' ? undefined : () => setOpen('paste')} />
+        <Posts key={blog.id} blog={blog} refreshed={refreshed[blog.id]} onPaste={open === 'paste' ? undefined : () => setOpen('paste')} />
       ) : (
         <p className="text-sm text-slate-400">Bấm dấu cộng để thêm blog.</p>
       )}
@@ -237,8 +268,9 @@ function AddBlog({
 
 type Feed = { state: 'loading' } | { state: 'ready'; posts: BlogPost[] } | { state: 'failed'; error: string };
 
-function Posts({ blog, onPaste }: { blog: EngineeringBlog; onPaste?: () => void }) {
-  const [feed, setFeed] = useState<Feed>({ state: 'loading' });
+function Posts({ blog, refreshed, onPaste }: { blog: EngineeringBlog; refreshed?: BlogPost[]; onPaste?: () => void }) {
+  const [loaded, setFeed] = useState<Feed>({ state: 'loading' });
+  const feed: Feed = refreshed ? { state: 'ready', posts: refreshed } : loaded;
   const [pasted, setPasted] = useState<StoredArticle[]>([]);
   const [attempt, setAttempt] = useState(0);
   const [showAll, setShowAll] = useState(false);
@@ -254,7 +286,7 @@ function Posts({ blog, onPaste }: { blog: EngineeringBlog; onPaste?: () => void 
     const controller = new AbortController();
     fetch(`/api/dev-english/blogs/posts?blog=${encodeURIComponent(blog.id)}`, { signal: controller.signal })
       .then(async (res) => {
-        const data = (await res.json().catch(() => ({}))) as { posts?: BlogPost[]; error?: string };
+        const data = (await res.json().catch(() => ({}))) as PostsAnswer;
         setFeed(res.ok && data.posts ? { state: 'ready', posts: data.posts } : { state: 'failed', error: data.error || 'Chưa lấy được danh sách bài.' });
       })
       .catch(() => {

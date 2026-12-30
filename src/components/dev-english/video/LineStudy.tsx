@@ -26,21 +26,25 @@ interface Props {
 }
 
 const REST_KEY = 'dev_english_video_rest';
-/** Seconds of silence after each sentence in step mode. 0 waits for the learner. */
+/** Seconds of silence after each stop in step mode. 0 waits for the learner. */
 const RESTS = [0, 1, 2, 3, 5, 8, 10, 15, 20, 30];
+const STEP_KEY = 'dev_english_video_step';
+/** How many sentences are played before each stop in step mode. */
+const STEP_SIZES = [1, 2, 3, 4, 5, 6, 8, 10];
 
-function readRest(): number {
+/** The stored number, or the first choice when there is none. */
+function readChoice(key: string, choices: number[]): number {
   try {
-    const stored = Number(localStorage.getItem(REST_KEY));
-    return RESTS.includes(stored) ? stored : 0;
+    const stored = Number(localStorage.getItem(key));
+    return choices.includes(stored) ? stored : choices[0];
   } catch {
-    return 0;
+    return choices[0];
   }
 }
 
-function storeRest(seconds: number) {
+function storeChoice(key: string, value: number) {
   try {
-    localStorage.setItem(REST_KEY, String(seconds));
+    localStorage.setItem(key, String(value));
   } catch {
     // Still used until the page is closed.
   }
@@ -70,7 +74,10 @@ export function LineStudy({ player, below, videoId, videoTitle, lines, hideText 
   const index = Math.max(0, active);
   const [hidden, setHidden] = useState(hideText);
   const [stepping, setStepping] = useState(false);
-  const [rest, setRest] = useState(readRest);
+  const [rest, setRest] = useState(() => readChoice(REST_KEY, RESTS));
+  const [stepSize, setStepSize] = useState(() => readChoice(STEP_KEY, STEP_SIZES));
+  /** The sentences played together in step mode, by index. */
+  const [group, setGroup] = useState<{ first: number; last: number } | null>(null);
   /** The learner stopped the wait for the next sentence. */
   const [held, setHeld] = useState(false);
   const [looping, setLooping] = useState(false);
@@ -87,22 +94,40 @@ export function LineStudy({ player, below, videoId, videoTitle, lines, hideText 
   const shownLine = lines[shown];
   const tool = open?.index === shown ? open.tool : null;
 
+  const lastIndex = lines.length - 1;
+  /** The group the shown sentence is in, or the one that would start with it. */
+  const shownGroup =
+    group && group.first <= shown && shown <= group.last ? group : { first: shown, last: Math.min(shown + stepSize - 1, lastIndex) };
+
   const playLine = useCallback(
     (at: number) => {
       const next = lines[at];
       if (!next) return;
       setHeld(false);
-      if (looping || stepping) player.playRange(next.start, next.end, { loop: looping, tight: stepping });
-      else player.playFrom(next.start);
+      if (looping) player.playRange(next.start, next.end, { loop: true, tight: stepping });
+      else if (stepping) {
+        const last = Math.min(at + stepSize - 1, lines.length - 1);
+        setGroup({ first: at, last });
+        player.playRange(next.start, lines[last].end, { tight: true });
+      } else player.playFrom(next.start);
     },
-    [lines, looping, stepping, player]
+    [lines, looping, stepping, stepSize, player]
   );
+  /** Plays from a sentence of the shown group to the end of that group. */
+  const playGroupFrom = (at: number) => {
+    setHeld(false);
+    setGroup(shownGroup);
+    player.playRange(lines[at].start, lines[shownGroup.last].end, { tight: true });
+  };
+  /** An open tool and a loop are about one sentence only. */
+  const inGroups = stepping && !looping && pinned === null;
   const replay = () => {
+    if (inGroups) return playGroupFrom(shownGroup.first);
     setHeld(false);
     player.playRange(shownLine.start, shownLine.end, { loop: looping, tight: stepping });
   };
   const resting =
-    stepping && rest > 0 && !held && !looping && pinned === null && !player.playing && index < lines.length - 1 && player.isRangeOver();
+    inGroups && rest > 0 && !held && !player.playing && index < lastIndex && player.isRangeOver();
   useEffect(() => {
     if (!resting) return;
     const timer = setTimeout(() => {
@@ -115,23 +140,37 @@ export function LineStudy({ player, below, videoId, videoTitle, lines, hideText 
     if (player.playing) player.pause();
     else if (resting) setHeld(true);
     else if (pinned !== null) replay();
-    else if (stepping) playLine(player.isRangeOver() ? Math.min(index + 1, lines.length - 1) : index);
+    else if (stepping && player.isRangeOver()) playLine(Math.min(index + 1, lastIndex));
+    else if (inGroups) playGroupFrom(index);
     else if (looping) replay();
     else player.play();
+  };
+  /** Lets the video play on to the end of a new group that starts with the shown sentence. */
+  const stopAfterGroup = (size: number) => {
+    const last = Math.min(shown + size - 1, lastIndex);
+    setGroup({ first: shown, last });
+    player.stopAfter(shownLine.start, lines[last].end);
+  };
+  const changeStepSize = (size: number) => {
+    setStepSize(size);
+    storeChoice(STEP_KEY, size);
+    if (player.playing && inGroups) stopAfterGroup(size);
+    else setGroup(null);
   };
   const toggleLoop = () => {
     setLooping(!looping);
     if (!looping) player.playRange(shownLine.start, shownLine.end, { loop: true });
-    else if (player.playing && stepping) player.stopAfter(shownLine.start, shownLine.end);
+    else if (player.playing && stepping) stopAfterGroup(pinned === null ? stepSize : 1);
     else if (player.playing) player.play();
   };
   const toggleStepping = () => {
     setStepping(!stepping);
+    setGroup(null);
     // A video that stands still must not start by itself.
     setHeld(!player.playing);
     // A loop goes on until it is turned off, and an open tool plays its own sentence.
     if (!player.playing || looping || pinned !== null) return;
-    if (!stepping) player.stopAfter(shownLine.start, shownLine.end);
+    if (!stepping) stopAfterGroup(stepSize);
     else player.play();
   };
   const toggleTranslation = async () => {
@@ -182,6 +221,7 @@ export function LineStudy({ player, below, videoId, videoTitle, lines, hideText 
     s: toggleList,
   });
 
+  const replayCount = inGroups ? shownGroup.last - shownGroup.first + 1 : 1;
   const textShown = !hidden || tool !== null;
   return (
     <>
@@ -226,7 +266,7 @@ export function LineStudy({ player, below, videoId, videoTitle, lines, hideText 
                 <IconButton {...keepFocus} label="Câu sau" hint="→" onClick={() => move(1)}>
                   <ChevronRight aria-hidden="true" className="h-5 w-5" />
                 </IconButton>
-                <IconButton {...keepFocus} label="Nghe lại câu" hint="R" onClick={replay}>
+                <IconButton {...keepFocus} label={replayCount > 1 ? `Nghe lại ${replayCount} câu` : 'Nghe lại câu'} hint="R" onClick={replay}>
                   <RotateCcw aria-hidden="true" className="h-4 w-4" />
                 </IconButton>
               </div>
@@ -260,26 +300,31 @@ export function LineStudy({ player, below, videoId, videoTitle, lines, hideText 
 
             <div className="flex flex-wrap items-center gap-1 border-t border-slate-800 pt-3">
               <Chip on={looping} onClick={toggleLoop} title="Lặp câu đang nghe (L)">Lặp câu</Chip>
-              <Chip on={stepping} onClick={toggleStepping} title="Dừng sau mỗi câu">Từng câu</Chip>
+              <Chip on={stepping} onClick={toggleStepping} title={stepSize > 1 ? `Dừng sau mỗi ${stepSize} câu` : 'Dừng sau mỗi câu'}>Từng câu</Chip>
               {stepping && (
-                <select
-                  aria-label="Nghỉ sau mỗi câu"
-                  title={looping ? 'Chưa có tác dụng khi đang lặp câu' : 'Nghỉ bao lâu rồi tự phát câu sau'}
-                  value={rest}
-                  disabled={looping}
-                  onChange={(event) => {
-                    const seconds = Number(event.target.value);
-                    setRest(seconds);
-                    storeRest(seconds);
-                    // Gives the keys back to the player.
-                    event.target.blur();
-                  }}
-                  className="h-7 rounded-full border border-slate-700 bg-slate-900 px-2 text-xs font-medium text-slate-300 pointer-coarse:h-9 disabled:cursor-not-allowed disabled:opacity-40 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
-                >
-                  {RESTS.map((seconds) => (
-                    <option key={seconds} value={seconds}>{seconds ? `Nghỉ ${seconds} giây` : 'Chờ bấm Phát'}</option>
-                  ))}
-                </select>
+                <>
+                  <StepSelect
+                    label="Số câu mỗi lần phát"
+                    title="Phát bao nhiêu câu rồi dừng"
+                    value={stepSize}
+                    choices={STEP_SIZES}
+                    format={(count) => `Dừng sau ${count} câu`}
+                    disabled={looping}
+                    onChange={changeStepSize}
+                  />
+                  <StepSelect
+                    label="Nghỉ sau mỗi lần dừng"
+                    title="Nghỉ bao lâu rồi tự phát tiếp"
+                    value={rest}
+                    choices={RESTS}
+                    format={(seconds) => (seconds ? `Nghỉ ${seconds} giây` : 'Chờ bấm Phát')}
+                    disabled={looping}
+                    onChange={(seconds) => {
+                      setRest(seconds);
+                      storeChoice(REST_KEY, seconds);
+                    }}
+                  />
+                </>
               )}
               <Chip on={hidden} onClick={() => setHidden(!hidden)} title="Ẩn chữ (H)">Ẩn chữ</Chip>
               <Chip on={listShown} onClick={toggleList} title="Hiện danh sách câu phụ đề (S)">Danh sách câu</Chip>
@@ -321,6 +366,44 @@ export function LineStudy({ player, below, videoId, videoTitle, lines, hideText 
         <span hidden data-list-hidden />
       )}
     </>
+  );
+}
+
+/** A setting of step mode. Has no effect while one sentence is looped. */
+function StepSelect({
+  label,
+  title,
+  value,
+  choices,
+  format,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  title: string;
+  value: number;
+  choices: number[];
+  format: (choice: number) => string;
+  disabled: boolean;
+  onChange: (choice: number) => void;
+}) {
+  return (
+    <select
+      aria-label={label}
+      title={disabled ? 'Chưa có tác dụng khi đang lặp câu' : title}
+      value={value}
+      disabled={disabled}
+      onChange={(event) => {
+        onChange(Number(event.target.value));
+        // Gives the keys back to the player.
+        event.target.blur();
+      }}
+      className="h-7 rounded-full border border-slate-700 bg-slate-900 px-2 text-xs font-medium text-slate-300 pointer-coarse:h-9 disabled:cursor-not-allowed disabled:opacity-40 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+    >
+      {choices.map((choice) => (
+        <option key={choice} value={choice}>{format(choice)}</option>
+      ))}
+    </select>
   );
 }
 

@@ -90,7 +90,8 @@ export const Markdown = React.memo(function Markdown({ text }: { text: string })
   return parseMarkdown(text).map((part, at) => <Part key={at} part={part} />);
 });
 
-export function ArticleBlocks({ blocks, translation }: { blocks: ArticleBlock[]; translation?: Record<string, string> }) {
+/** `reading` is the block being read aloud. `data-block` tells where on the page each one is. */
+export function ArticleBlocks({ blocks, translation, reading = null }: { blocks: ArticleBlock[]; translation?: Record<string, string>; reading?: number | null }) {
   return blocks.map((block, at) => {
     if (block.type === 'code') return <Code key={at} text={block.code} />;
     if (block.type === 'image') {
@@ -101,7 +102,16 @@ export function ArticleBlocks({ blocks, translation }: { blocks: ArticleBlock[];
       );
     }
     const translated = translation?.[block.md];
-    if (!translation || translated) return <Markdown key={at} text={translated ?? block.md} />;
-    return <div key={at} lang="en" className="space-y-4 opacity-50"><Markdown text={block.md} /></div>;
+    const isWaiting = translation && !translated;
+    return (
+      <div
+        key={at}
+        data-block={at}
+        lang={isWaiting ? 'en' : undefined}
+        className={`space-y-4 ${isWaiting ? 'opacity-50' : ''} ${at === reading ? 'rounded-lg bg-indigo-500/10 shadow-[0_0_0_0.5rem] shadow-indigo-500/10' : ''}`}
+      >
+        <Markdown text={translated ?? block.md} />
+      </div>
+    );
   });
 }

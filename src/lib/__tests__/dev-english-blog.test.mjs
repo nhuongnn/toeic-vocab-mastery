@@ -9,6 +9,8 @@ import { parseInline, parseMarkdown } from '../dev-english/blog/markdown.ts';
 import { readArticle } from '../dev-english/blog/server.ts';
 import { fetchPage, isPublicAddress } from '../dev-english/blog/safe-fetch.ts';
 import { readChunkAnswer, readMessages, readTranslateRequest, splitChunks, takeLines } from '../dev-english/blog/ai.ts';
+import { BYTES_PER_SECOND, createSlicer, toWav } from '../dev-english/blog/sound.ts';
+import { TITLE, blockAt, VOICES, dropBefore, findBlock, findVoiceOption, listBlocks, readVoiceRequest, toParts, toSpoken } from '../dev-english/blog/speech.ts';
 import { createEmptyProgress, isProgressEmpty, parseProgress } from '../dev-english/progress.ts';
 import { syncProgress } from '../dev-english/sync.ts';
 
@@ -211,5 +213,80 @@ describe('Dev English blogs: the AI routes', () => {
     }
     assert.ok(isPublicAddress('8.8.8.8') && isPublicAddress('2606:4700::1111'));
     for (const url of ['https://127.0.0.1/', 'https://[::1]/', 'https://localhost/', 'https://0x7f000001/']) await assert.rejects(fetchPage(url), url);
+  });
+});
+
+describe('Dev English blogs: reading aloud', () => {
+  const text = (md) => ({ type: 'text', md });
+
+  it('says the words only, with a pause after headings and list entries', () => {
+    assert.strictEqual(toSpoken('## How it **works**'), 'How it works.');
+    assert.strictEqual(toSpoken('See [the `docs`](https://a.com/x), then https://a.com/y now.^12'), 'See the docs, then now.');
+    assert.strictEqual(toSpoken('- one\n- two!\n1. three'), 'one.\ntwo!\n1. three.');
+    assert.strictEqual(toSpoken('| p99 | 40 ms |\n| --- | --- |'), 'p99, 40 ms.');
+    assert.strictEqual(toSpoken('```\nconst a = 1;\n```'), '');
+  });
+
+  it('fills parts with whole blocks, skips code and pictures, and finds the way back to a block', () => {
+    const blocks = [text('a'.repeat(1500)), { type: 'code', code: 'x' }, text('b'.repeat(1500)), { type: 'image', src: 'https://a.com/i.png', alt: '' }, text('c'.repeat(1500))];
+    const parts = toParts({ title: 'Title', blocks, lang: 'en' });
+    assert.deepStrictEqual(parts.map((part) => part.blocks.map(({ at }) => at)), [[TITLE, 0, 2], [4]]);
+    assert.deepStrictEqual(listBlocks(parts), [TITLE, 0, 2, 4]);
+    for (const at of [0, 2, 4]) {
+      const { part, letter } = findBlock(parts, at);
+      assert.strictEqual(blockAt(parts[part], letter), at);
+      const rest = dropBefore(parts[part], letter);
+      assert.deepStrictEqual(rest.blocks[0], { at, from: 0 });
+      assert.ok(rest.text.startsWith({ 0: 'aaa', 2: 'bbb', 4: 'ccc' }[at]));
+    }
+    assert.strictEqual(findBlock(parts, 1).part, 0);
+    assert.strictEqual(findBlock(parts, 3).part, 1);
+    assert.strictEqual(findBlock(parts, 9), null);
+  });
+
+  it('cuts long text between sentences and loses nothing', () => {
+    const long = Array.from({ length: 300 }, (_, at) => `Sentence ${at} takes 2.5 ms.`).join(' ');
+    const parts = toParts({ title: '', blocks: [text(long), text('word '.repeat(2000))], lang: 'en' });
+    assert.ok(parts.length > 3 && parts.every((part) => part.text.length <= 3500));
+    assert.ok(parts[0].text.trim().endsWith('ms.'));
+    assert.strictEqual(parts.map((part) => part.text).join(' ').replace(/\s+/g, ' ').trim(), `${long} ${'word '.repeat(2000).trim()}.`);
+  });
+
+  it('cuts sound at the pauses and keeps every sample, also when bytes arrive in odd numbers', async () => {
+    // A tone with 0.4 s of silence every 3 s.
+    const samples = new Int16Array(24_000 * 60).map((_, at) => (at % 72_000 > 62_400 ? 0 : Math.round(8000 * Math.sin(at / 8))));
+    const bytes = new Uint8Array(samples.buffer);
+    const slicer = createSlicer();
+    const pieces = [];
+    for (let from = 0; from < bytes.length; from += 9_999) pieces.push(...slicer.push(bytes.slice(from, from + 9_999)));
+    const cuts = pieces.map((piece) => piece.length);
+    pieces.push(...slicer.end());
+    assert.deepStrictEqual(Buffer.concat(pieces), Buffer.from(bytes));
+    let end = 0;
+    for (const size of cuts) {
+      end += size / 2;
+      assert.ok(end % 72_000 > 62_400, `cut inside a tone at ${end / 24_000} s`);
+    }
+    assert.ok(cuts[0] < 6 * BYTES_PER_SECOND && Math.max(...cuts) <= 22 * BYTES_PER_SECOND);
+    assert.strictEqual(toWav(pieces[0]).size, pieces[0].length + 44);
+  });
+
+  it('reads what is not translated yet in English, apart from the Vietnamese', () => {
+    const parts = toParts({ title: 'T', blocks: [text('one'), text('two')], lang: 'vi', translation: { T: 'Tiêu đề', one: 'một' } });
+    assert.deepStrictEqual(parts.map(({ lang, text: said }) => [lang, said]), [['vi', 'Tiêu đề.\n\nmột.'], ['en', 'two.']]);
+  });
+
+  it('offers each accent as a woman and a man, and falls back to the usual voice', () => {
+    assert.deepStrictEqual(VOICES.vi.map(({ id }) => id), ['north-female', 'north-male', 'central-female', 'central-male', 'south-female', 'south-male']);
+    assert.deepStrictEqual([...new Set(VOICES.en.map(({ code }) => code))], ['en-US', 'en-GB', 'en-AU', 'en-IN']);
+    assert.strictEqual(findVoiceOption('vi', 'south-male').label, 'Miền Nam · Nam');
+    // A voice of the other language does not count.
+    assert.strictEqual(findVoiceOption('en', 'south-male').id, 'us-female');
+    assert.strictEqual(readVoiceRequest({ lang: 'en', text: 'a', voice: 'in-male' }).voice.id, 'in-male');
+  });
+
+  it('checks what is sent to the voice', () => {
+    assert.deepStrictEqual(readVoiceRequest({ lang: 'vi', text: ' chào ' }), { lang: 'vi', text: 'chào', voice: VOICES.vi[0], isContinued: false });
+    for (const bad of [null, {}, { lang: 'fr', text: 'a' }, { lang: 'en', text: ' ' }, { lang: 'en', text: 'x'.repeat(4001) }]) assert.strictEqual(readVoiceRequest(bad), null);
   });
 });

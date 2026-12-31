@@ -15,7 +15,7 @@ export async function GET(request: Request) {
 
   // Normalize text (trim, remove double spaces)
   const cleanText = text.trim().replace(/\s+/g, ' ');
-  const lang = accent === 'en-GB' ? 'en-GB' : accent === 'en-AU' ? 'en-AU' : 'en-US';
+  const lang = accent === 'en-GB' ? 'en-GB' : accent === 'en-AU' ? 'en-AU' : accent === 'en-IN' ? 'en-IN' : accent === 'vi-VN' ? 'vi' : 'en-US';
   const cacheKey = `${lang}:${cleanText}`;
 
   // Check cache

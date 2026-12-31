@@ -46,13 +46,16 @@ ${text}
 
 type Account = { userId?: string; userEmail?: string; guestId?: string };
 
-/** Checks that the learner may use the AI now. `done` counts one turn. */
-export async function openTurn(body: unknown): Promise<{ done: () => void } | NextResponse> {
+/**
+ * Checks that the learner may use the AI now. `done` counts one turn. A request that continues a turn
+ * already counted is free, and still goes through when that turn was the last one of the day.
+ */
+export async function openTurn(body: unknown, { isContinued = false } = {}): Promise<{ done: () => void } | NextResponse> {
   const fields = (body ?? {}) as Record<string, unknown>;
   const text = (value: unknown) => (typeof value === 'string' ? value : undefined);
   const account: Account = { userId: text(fields.userId), userEmail: text(fields.userEmail), guestId: text(fields.guestId) };
   const quota = await checkUserAIQuota(account);
-  if (!quota.allowed) return NextResponse.json({ error: quota.reason ?? 'Đã hết lượt AI hôm nay.' }, { status: 429 });
+  if (!quota.allowed && !isContinued) return NextResponse.json({ error: quota.reason ?? 'Đã hết lượt AI hôm nay.' }, { status: 429 });
   if (!canUseProvider('gemini') || !isGeminiConfigured()) return NextResponse.json({ error: 'AI đang tắt.' }, { status: 503 });
-  return { done: () => recordUserAIUsage({ ...account, provider: 'gemini' }) };
+  return { done: () => (isContinued ? undefined : recordUserAIUsage({ ...account, provider: 'gemini' })) };
 }

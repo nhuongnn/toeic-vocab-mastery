@@ -4,6 +4,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { getGuestId } from '@/lib/ai/guest-id';
 import { takeLines } from '@/lib/dev-english/blog/ai';
 import { toText } from '@/lib/dev-english/blog/blocks';
+import type { SpokenPart, VoiceOption } from '@/lib/dev-english/blog/speech';
 import { readStored, storeArticle, type StoredArticle } from '@/lib/dev-english/blog/store';
 
 const OFFLINE = 'Mất kết nối. Thử lại nhé.';
@@ -30,6 +31,8 @@ export function useArticle(id: string, blogId: string) {
   const [translating, setTranslating] = useState(IDLE);
   const [summarizing, setSummarizing] = useState(IDLE);
   const [asking, setAsking] = useState(IDLE);
+  /** Reading an article aloud takes many requests and counts as one AI turn. */
+  const isVoiceCounted = useRef(false);
 
   const show = useCallback((next: StoredArticle) => {
     latest.current = next;
@@ -64,7 +67,9 @@ export function useArticle(id: string, blogId: string) {
           if (!stored) setLoad({ state: 'failed', error: data.error || 'Chưa đọc được bài viết.', blocked: data.blocked === true });
           return;
         }
-        show({ translation: {}, chat: [], ...latest.current, id, blogId, article: data });
+        // The same object when nothing changed, so that reading aloud is not interrupted.
+        const isSame = JSON.stringify(latest.current?.article) === JSON.stringify(data);
+        show({ translation: {}, chat: [], ...latest.current, id, blogId, article: isSame && latest.current ? latest.current.article : data });
         void storeArticle(latest.current as StoredArticle);
         setLoad({ state: 'ready' });
       } catch (err) {
@@ -157,6 +162,14 @@ export function useArticle(id: string, blogId: string) {
     return Boolean(answer);
   };
 
+  /** The sound of one part as it is being made. */
+  const getVoice = async ({ lang, text }: SpokenPart, voice: VoiceOption): Promise<ReadableStream<Uint8Array>> => {
+    const res = await send('voice', { lang, text, voice: voice.id, isContinued: isVoiceCounted.current });
+    isVoiceCounted.current = true;
+    if (!res.body) throw new Error('Giọng AI đang bận.');
+    return res.body;
+  };
+
   return {
     entry,
     load,
@@ -170,6 +183,7 @@ export function useArticle(id: string, blogId: string) {
     summarize,
     asking,
     ask,
+    getVoice,
     clearChat: () => {
       change(() => ({ chat: [] }));
       save();

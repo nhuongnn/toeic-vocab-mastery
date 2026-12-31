@@ -558,6 +558,7 @@ Làm ngày 30/12/2026. Blog có sẵn: Netflix, Uber, Spotify, Grab, Anthropic, 
 - **Trang từ chối máy chủ**: Uber và Netflix thỉnh thoảng trả lỗi 429. App không tìm cách vượt qua; người học bấm nút dán, chép bài từ trang gốc rồi dán vào. Heading, code và ảnh được giữ lại, dịch, tóm tắt và hỏi AI vẫn dùng được.
 - **Dịch** (`…/translate`): chia bài thành phần khoảng 5.000 chữ cái, dịch 4 phần một lúc, phần nào xong hiện ngay. Cả bài tính một lượt AI. Code và ảnh không gửi đi dịch. Đoạn nào lỗi thì bấm "Dịch tiếp", chỉ gửi đoạn còn thiếu.
 - **Tóm tắt** (`…/summary`): tiếng Anh và tiếng Việt trong một lượt AI, theo khung vấn đề, kiến trúc, trade-off, kết quả, điểm áp dụng được.
+- **Cần học** (31/12/2026, `…/study`): từ vựng, cụm từ, cấu trúc câu và ngữ pháp trong bài, một lượt AI. AI chỉ được chọn thứ người bản xứ dùng thường xuyên, bỏ từ hiếm và thuật ngữ; từ vựng chọn từ danh sách từ lặp lại do app đếm sẵn. App tự tìm từng mục trong bài (`study.ts`) để đếm số lần và lấy câu ví dụ, nên ví dụ luôn là câu thật. Mục không có trong bài bị bỏ; từ vựng và ngữ pháp phải có ít nhất 2 chỗ. Số lần của cấu trúc và ngữ pháp chỉ tính các chỗ AI chỉ ra, nên app ghi là "ví dụ".
 - **Hỏi AI** (`…/ask`): gửi cả bài cùng 20 tin gần nhất, mỗi câu một lượt AI.
 - **Nghe bài** (31/12/2026, `…/voice`): đọc bản gốc, bản dịch hoặc tóm tắt, bắt đầu từ đoạn đang xem, tô sáng đoạn đang đọc. Bỏ qua code và ảnh. Ba giọng, giọng trước lỗi hoặc hết lượt thì giọng sau đọc tiếp từ chỗ đó:
   1. Gemini 3.8 Flash TTS, rồi Flash-Lite TTS. Gói miễn phí tính theo số request (10 lượt/ngày cho mỗi model, tính cho cả dự án), nên mỗi request đọc khoảng 3.500 chữ cái và phát ngay khi đang tạo. Cả bài tính một lượt AI trong hạn mức của app.
@@ -566,7 +567,7 @@ Làm ngày 30/12/2026. Blog có sẵn: Netflix, Uber, Spotify, Grab, Anthropic, 
 - **Chọn giọng** trên thanh nghe, nhớ riêng cho từng tiếng: Bắc, Trung (thử nghiệm), Nam; Mỹ, Anh, Úc, Ấn; mỗi vùng có nam và nữ. Anh, Úc, Ấn dùng giọng bản địa trong Voice Library của Gemini. Vùng miền tiếng Việt là lời yêu cầu trong `style` nên có thể lệch, vì thư viện không ghi vùng của giọng Việt. Giọng Google chỉ theo được vùng của tiếng Anh. Đổi giọng là tạo lại âm thanh, tốn thêm request.
 - Âm thanh Gemini của 25 phần gần nhất giữ trong Cache Storage của trình duyệt, nghe lại không tốn lượt. Đoạn đang đọc của giọng Gemini là ước lượng theo thời gian, có thể lệch vài giây.
 - Quy tắc văn phong chung cho cả ba nằm ở `VOICE` trong `src/lib/dev-english/blog/ai-server.ts`: không đơn giản hoá, không dịch từng từ, giữ nguyên thuật ngữ tiếng Anh.
-- Bài đã mở, bản dịch, tóm tắt và hỏi đáp lưu trong IndexedDB của từng trình duyệt, không đồng bộ.
+- Bài đã mở, bản dịch, tóm tắt, phần cần học và hỏi đáp lưu trong IndexedDB của từng trình duyệt, không đồng bộ.
 - Địa chỉ do người dùng nhập được kiểm tra lúc kết nối (`safe-fetch.ts`): chỉ https, không vào mạng nội bộ của máy chủ.
 
 ### Giai đoạn 2: đo lường và đồng bộ

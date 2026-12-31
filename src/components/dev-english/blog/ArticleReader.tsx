@@ -15,14 +15,26 @@ import { ArticleBlocks } from './ArticleText';
 import { AskPanel } from './AskPanel';
 import { PasteArticle } from './PasteArticle';
 import { ReadAloudBar } from './ReadAloudBar';
+import { StudyList } from './StudyList';
 import { formatDate } from './links';
 import { listTexts, useArticle, type ArticleControls } from './useArticle';
 import { useReadAloud } from './useReadAloud';
 
+/** Four views and two buttons share one row, also on a phone. */
+function Label({ short, long }: { short: string; long: string }) {
+  return (
+    <>
+      <span className="sm:hidden">{short}</span>
+      <span className="hidden sm:inline">{long}</span>
+    </>
+  );
+}
+
 const VIEWS = [
-  { id: 'original', label: 'Bản gốc' },
-  { id: 'vi', label: 'Tiếng Việt' },
+  { id: 'original', label: <Label short="Gốc" long="Bản gốc" /> },
+  { id: 'vi', label: <Label short="Dịch" long="Tiếng Việt" /> },
   { id: 'summary', label: 'Tóm tắt' },
+  { id: 'study', label: 'Cần học' },
 ] as const;
 type View = (typeof VIEWS)[number]['id'];
 type Language = (typeof LANGUAGES)[number]['id'];
@@ -60,11 +72,12 @@ function Reader({ id, blogId, date }: { id: string; blogId: string; date: string
   const [view, setView] = useState<View>('original');
   const [language, setLanguage] = useState<Language>('vi');
   const [isAsking, setIsAsking] = useState(false);
-  const { entry, load, retry, translate, summarize } = controls;
+  const { entry, load, retry, translate, summarize, collect } = controls;
   const article = entry?.article;
   const translation = view === 'vi' ? entry?.translation : undefined;
   const summary = entry?.summary?.[language];
   const parts = useMemo(() => {
+    if (view === 'study') return [];
     if (view === 'summary') return summary ? toParts({ title: '', blocks: parsePlainText(summary), lang: language }) : [];
     return article ? toParts({ ...article, lang: view === 'vi' ? 'vi' : 'en', translation }) : [];
   }, [view, article, translation, summary, language]);
@@ -107,6 +120,7 @@ function Reader({ id, blogId, date }: { id: string; blogId: string; date: string
     // Choosing the view is asking for it. After a failure there is a button instead.
     if (next === 'vi' && !controls.translating.error) void translate();
     if (next === 'summary' && !entry.summary && !controls.summarizing.error) void summarize();
+    if (next === 'study' && !entry.study && !controls.collecting.error) void collect();
   };
   const listen = () => {
     if (reader.status !== 'idle') return reader.stop();
@@ -153,6 +167,7 @@ function Reader({ id, blogId, date }: { id: string; blogId: string; date: string
           {view === 'original' && <ArticleBlocks blocks={article.blocks} reading={reading} />}
           {view === 'vi' && <Translation controls={controls} reading={reading} />}
           {view === 'summary' && <SummaryView controls={controls} reading={reading} language={language} setLanguage={setLanguage} />}
+          {view === 'study' && <StudyView controls={controls} />}
         </div>
       </article>
       {isAsking && <AskPanel controls={controls} onClose={() => setIsAsking(false)} />}
@@ -204,4 +219,11 @@ function SummaryView({
       <div lang={language} className="space-y-4"><ArticleBlocks blocks={parsePlainText(entry.summary[language])} reading={reading} /></div>
     </>
   );
+}
+
+function StudyView({ controls: { entry, collecting, collect } }: { controls: ArticleControls }) {
+  if (collecting.busy) return <p role="status" className="text-sm text-slate-400">AI đang chọn từ và mẫu câu, thường mất dưới nửa phút…</p>;
+  if (collecting.error) return <Failed error={collecting.error} label="Thử lại" onRetry={() => void collect()} />;
+  if (!entry?.study) return null;
+  return <StudyList items={entry.study} blocks={entry.article.blocks} />;
 }

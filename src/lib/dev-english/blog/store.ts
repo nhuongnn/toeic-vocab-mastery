@@ -1,4 +1,4 @@
-import type { ArticleMessage, BlogArticle, Summary } from '@/types/dev-english';
+import type { ArticleMessage, BlogArticle, StudyItem, Summary } from '@/types/dev-english';
 
 /** Articles opened in this browser with what the AI wrote about them, so that it is asked only once. */
 
@@ -12,6 +12,7 @@ export interface StoredArticle {
   /** From the Markdown of a block to its Vietnamese. A block that changes on the site is translated again. */
   translation: Record<string, string>;
   summary?: Summary;
+  study?: StudyItem[];
   chat: ArticleMessage[];
 }
 

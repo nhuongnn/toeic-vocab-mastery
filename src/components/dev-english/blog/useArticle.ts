@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ArticleMessage, BlogArticle, Summary } from '@/types/dev-english';
+import type { ArticleMessage, BlogArticle, StudyItem, Summary } from '@/types/dev-english';
 import { useAuth } from '@/contexts/AuthContext';
 import { getGuestId } from '@/lib/ai/guest-id';
 import { takeLines } from '@/lib/dev-english/blog/ai';
 import { toText } from '@/lib/dev-english/blog/blocks';
 import type { SpokenPart, VoiceOption } from '@/lib/dev-english/blog/speech';
+import { toStudyText } from '@/lib/dev-english/blog/study';
 import { readStored, storeArticle, type StoredArticle } from '@/lib/dev-english/blog/store';
 
 const OFFLINE = 'Mất kết nối. Thử lại nhé.';
@@ -20,7 +21,7 @@ const getError = (err: unknown) => (err instanceof TypeError || !(err instanceof
 /** What there is to translate, the title included. */
 export const listTexts = ({ title, blocks }: BlogArticle) => [...new Set([title, ...blocks.flatMap((block) => (block.type === 'text' ? [block.md] : []))])];
 
-/** One article with its translation, summary and talk. All of it is kept in this browser. */
+/** One article with its translation, summary, English to learn and talk. All of it is kept in this browser. */
 export function useArticle(id: string, blogId: string) {
   const { user } = useAuth();
   const [entry, setEntry] = useState<StoredArticle | null>(null);
@@ -30,6 +31,7 @@ export function useArticle(id: string, blogId: string) {
   const [attempt, setAttempt] = useState(0);
   const [translating, setTranslating] = useState(IDLE);
   const [summarizing, setSummarizing] = useState(IDLE);
+  const [collecting, setCollecting] = useState(IDLE);
   const [asking, setAsking] = useState(IDLE);
   /** Reading an article aloud takes many requests and counts as one AI turn. */
   const isVoiceCounted = useRef(false);
@@ -136,6 +138,23 @@ export function useArticle(id: string, blogId: string) {
     setSummarizing({ busy: false, error });
   };
 
+  /** Lists the English worth learning. */
+  const collect = async () => {
+    const current = latest.current;
+    if (!current || collecting.busy) return;
+    setCollecting({ busy: true, error: null });
+    let error: string | null = null;
+    try {
+      const res = await send('study', { title: current.article.title, text: toStudyText(current.article.blocks) });
+      const { items } = (await res.json()) as { items: StudyItem[] };
+      change(() => ({ study: items }));
+      save();
+    } catch (err) {
+      error = getError(err);
+    }
+    setCollecting({ busy: false, error });
+  };
+
   /** False when there is no answer. The question is then taken back, to be sent again. */
   const ask = async (question: string): Promise<boolean> => {
     const current = latest.current;
@@ -181,6 +200,8 @@ export function useArticle(id: string, blogId: string) {
     translate,
     summarizing,
     summarize,
+    collecting,
+    collect,
     asking,
     ask,
     getVoice,

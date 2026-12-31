@@ -253,6 +253,21 @@ export interface Summary {
   vi: string;
 }
 
+/** Words, set phrases, sentence frames such as "rather than + V-ing", and grammar. */
+export type StudyKind = 'word' | 'phrase' | 'pattern' | 'grammar';
+
+/** English worth learning from an article. */
+export interface StudyItem {
+  kind: StudyKind;
+  /** English, except for grammar, whose name is Vietnamese. */
+  title: string;
+  meaningVi: string;
+  /** When native speakers use it, and what to watch out for. */
+  useVi: string;
+  /** The pieces of the article that are this item, word for word. "..." stands for words in between. */
+  found: string[];
+}
+
 export interface VideoSummary {
   overall?: Summary;
   /** Keyed by the times of the part, as getOwnKey writes them. */

@@ -11,6 +11,7 @@ import { fetchPage, isPublicAddress } from '../dev-english/blog/safe-fetch.ts';
 import { readChunkAnswer, readMessages, readTranslateRequest, splitChunks, takeLines } from '../dev-english/blog/ai.ts';
 import { BYTES_PER_SECOND, createSlicer, toWav } from '../dev-english/blog/sound.ts';
 import { TITLE, blockAt, VOICES, dropBefore, findBlock, findVoiceOption, listBlocks, readVoiceRequest, toParts, toSpoken } from '../dev-english/blog/speech.ts';
+import { listRepeated, locateItems, readStudyItems, toStudyText } from '../dev-english/blog/study.ts';
 import { createEmptyProgress, isProgressEmpty, parseProgress } from '../dev-english/progress.ts';
 import { syncProgress } from '../dev-english/sync.ts';
 
@@ -288,5 +289,47 @@ describe('Dev English blogs: reading aloud', () => {
   it('checks what is sent to the voice', () => {
     assert.deepStrictEqual(readVoiceRequest({ lang: 'vi', text: ' chào ' }), { lang: 'vi', text: 'chào', voice: VOICES.vi[0], isContinued: false });
     for (const bad of [null, {}, { lang: 'fr', text: 'a' }, { lang: 'en', text: ' ' }, { lang: 'en', text: 'x'.repeat(4001) }]) assert.strictEqual(readVoiceRequest(bad), null);
+  });
+});
+
+describe('Dev English blogs: the English to learn', () => {
+  const item = (kind, title, ...found) => ({ kind, title, meaningVi: 'nghĩa', useVi: 'cách dùng', found });
+  const text = toStudyText([
+    { type: 'text', md: 'We **reduced** latency. It doesn’t scale, so we rolled\nout a fix.' },
+    { type: 'code', code: 'reduce(reduce)' },
+    { type: 'text', md: '- Reducing cost is not only cheap but also fast.\n- A map-reduce job.' },
+  ]);
+
+  it('counts whole words in the prose, in any form, and gives the real sentence', () => {
+    const [reduce] = locateItems([item('word', 'reduce', 'reduce', 'reduced', 'reducing')], text);
+    assert.deepStrictEqual(reduce.places, [
+      { before: 'We ', target: 'reduced', after: ' latency.' },
+      { before: '', target: 'Reducing', after: ' cost is not only cheap but also fast.' },
+    ]);
+  });
+
+  it('finds phrases across line breaks, apostrophes and words in between', () => {
+    const targets = (...found) => locateItems([item('phrase', 'x', ...found)], text).flatMap(({ places }) => places.map(({ target }) => target));
+    assert.deepStrictEqual(targets("doesn't scale"), ['doesn’t scale']);
+    assert.deepStrictEqual(targets('rolled', 'rolled out').map((each) => each.replace(/\s+/g, ' ')), ['rolled out']);
+    assert.deepStrictEqual(targets('not only ... but also'), ['not only cheap but also']);
+    assert.deepStrictEqual(targets('...', '(', ''), []);
+  });
+
+  it('drops what is not in the article, and words and grammar that do not come back', () => {
+    const items = [item('phrase', 'at scale', 'at scale'), item('word', 'cheap', 'cheap'), item('grammar', 'Bị động', 'is not'), item('pattern', 'so + clause', 'so we')];
+    assert.deepStrictEqual(locateItems(items, text).map(({ title }) => title), ['so + clause']);
+  });
+
+  it('lists the words that come back, forms together, the most frequent first', () => {
+    assert.deepStrictEqual(listRepeated('Ensure this. Ensuring that we ship, ship, SHIP it re-ship once. Rely, relies. Approach approval.'), ['ship', 'ensure, ensuring', 'rely, relies']);
+  });
+
+  it('reads the answer of the AI row by row', () => {
+    const { kind, ...row } = item('word', 'reduce', 'reduce');
+    const long = 'a whole sentence of the article that says far too much to be one item';
+    const words = [{ ...row, found: ['reduce', long, 3] }, row, null, { ...row, title: ' ' }, { ...row, title: 'b', found: 'b' }];
+    assert.deepStrictEqual(readStudyItems({ words, idioms: [row], grammar: 'x' }), [{ kind, ...row }]);
+    for (const bad of [null, {}, { words: 'x' }]) assert.deepStrictEqual(readStudyItems(bad), []);
   });
 });

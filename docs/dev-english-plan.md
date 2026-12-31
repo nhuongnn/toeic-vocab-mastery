@@ -567,7 +567,8 @@ Làm ngày 30/12/2026. Blog có sẵn: Netflix, Uber, Spotify, Grab, Anthropic, 
 - **Chọn giọng** trên thanh nghe, nhớ riêng cho từng tiếng: Bắc, Trung (thử nghiệm), Nam; Mỹ, Anh, Úc, Ấn; mỗi vùng có nam và nữ. Anh, Úc, Ấn dùng giọng bản địa trong Voice Library của Gemini. Vùng miền tiếng Việt là lời yêu cầu trong `style` nên có thể lệch, vì thư viện không ghi vùng của giọng Việt. Giọng Google chỉ theo được vùng của tiếng Anh. Đổi giọng là tạo lại âm thanh, tốn thêm request.
 - Âm thanh Gemini của 25 phần gần nhất giữ trong Cache Storage của trình duyệt, nghe lại không tốn lượt. Đoạn đang đọc của giọng Gemini là ước lượng theo thời gian, có thể lệch vài giây.
 - Quy tắc văn phong chung cho cả ba nằm ở `VOICE` trong `src/lib/dev-english/blog/ai-server.ts`: không đơn giản hoá, không dịch từng từ, giữ nguyên thuật ngữ tiếng Anh.
-- Bài đã mở, bản dịch, tóm tắt, phần cần học và hỏi đáp lưu trong IndexedDB của từng trình duyệt, không đồng bộ.
+- Bài đã mở, bản dịch, tóm tắt, phần cần học và hỏi đáp lưu trong IndexedDB của từng trình duyệt, không đồng bộ, trừ bài người học chọn lưu.
+- **Lưu bài** (31/12/2026, `saved.ts`): nút "Lưu bài" khi đọc, danh sách "Đã lưu" ở trang blog, xoá được và có Hoàn tác. Khi đăng nhập, bài nằm trong bảng Supabase `dev_english_articles` (RLS, mỗi bài một dòng) cùng mọi thứ AI đã viết. Chưa đăng nhập thì chỉ lưu trên trình duyệt, được gửi lên khi mở danh sách sau khi đăng nhập. Bài đã lưu không tải lại từ trang gốc, nên vẫn đọc được khi trang gốc gỡ bài.
 - Địa chỉ do người dùng nhập được kiểm tra lúc kết nối (`safe-fetch.ts`): chỉ https, không vào mạng nội bộ của máy chủ.
 
 ### Giai đoạn 2: đo lường và đồng bộ

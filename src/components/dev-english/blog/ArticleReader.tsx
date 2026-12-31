@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { ExternalLink, Headphones, MessageCircleQuestion } from 'lucide-react';
+import { Bookmark, BookmarkCheck, ExternalLink, Headphones, MessageCircleQuestion } from 'lucide-react';
 import { useDevEnglishProgress } from '@/hooks/useDevEnglishProgress';
 import { useMounted } from '@/hooks/useMounted';
 import { cleanUrl, listBlogs } from '@/lib/dev-english/blog/blogs';
@@ -141,7 +141,19 @@ function Reader({ id, blogId, date }: { id: string; blogId: string; date: string
                 <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" /> Trang gốc
               </a>
             )}
+            <button
+              type="button"
+              aria-pressed={controls.isSaved}
+              disabled={controls.saving.busy}
+              title={controls.isSaved ? 'Bỏ lưu bài này' : 'Lưu bài, cùng bản dịch, tóm tắt và hỏi đáp'}
+              onClick={() => void controls.toggleSaved()}
+              className="inline-flex items-center gap-1.5 text-indigo-400 hover:underline focus-visible:outline-2 focus-visible:outline-indigo-500 disabled:opacity-40 pointer-coarse:min-h-10"
+            >
+              {controls.isSaved ? <BookmarkCheck aria-hidden="true" className="h-3.5 w-3.5" /> : <Bookmark aria-hidden="true" className="h-3.5 w-3.5" />}
+              {controls.isSaved ? 'Đã lưu' : 'Lưu bài'}
+            </button>
           </p>
+          {controls.saving.error && <p role="alert" className="text-sm text-rose-400">{controls.saving.error}</p>}
         </header>
         <div ref={barRef} className="sticky top-16 z-20 -mx-4 space-y-2 bg-slate-950 px-4 py-2">
           <div className="flex items-center gap-2">

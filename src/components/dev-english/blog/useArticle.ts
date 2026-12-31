@@ -6,7 +6,9 @@ import { takeLines } from '@/lib/dev-english/blog/ai';
 import { toText } from '@/lib/dev-english/blog/blocks';
 import type { SpokenPart, VoiceOption } from '@/lib/dev-english/blog/speech';
 import { toStudyText } from '@/lib/dev-english/blog/study';
-import { readStored, storeArticle, type StoredArticle } from '@/lib/dev-english/blog/store';
+import { isSavedFor, joinArticle, keepSaved, withoutSaved } from '@/lib/dev-english/blog/saved';
+import { localArticles, readStored, storeArticle, type StoredArticle } from '@/lib/dev-english/blog/store';
+import { useRemoteArticles } from './useRemoteArticles';
 
 const OFFLINE = 'Mất kết nối. Thử lại nhé.';
 /** Earlier turns are left out of the question. */
@@ -21,9 +23,11 @@ const getError = (err: unknown) => (err instanceof TypeError || !(err instanceof
 /** What there is to translate, the title included. */
 export const listTexts = ({ title, blocks }: BlogArticle) => [...new Set([title, ...blocks.flatMap((block) => (block.type === 'text' ? [block.md] : []))])];
 
-/** One article with its translation, summary, English to learn and talk. All of it is kept in this browser. */
+/** One article with its translation, summary, English to learn and talk. All of it is kept in this browser, and in the account when saved. */
 export function useArticle(id: string, blogId: string) {
   const { user } = useAuth();
+  const remote = useRemoteArticles();
+  const userId = user?.id;
   const [entry, setEntry] = useState<StoredArticle | null>(null);
   /** Answers can arrive while others are on their way: each one is added to the newest state. */
   const latest = useRef<StoredArticle | null>(null);
@@ -33,6 +37,7 @@ export function useArticle(id: string, blogId: string) {
   const [summarizing, setSummarizing] = useState(IDLE);
   const [collecting, setCollecting] = useState(IDLE);
   const [asking, setAsking] = useState(IDLE);
+  const [saving, setSaving] = useState(IDLE);
   /** Reading an article aloud takes many requests and counts as one AI turn. */
   const isVoiceCounted = useRef(false);
 
@@ -42,13 +47,27 @@ export function useArticle(id: string, blogId: string) {
   }, []);
   const change = useCallback(
     (update: (current: StoredArticle) => Partial<StoredArticle>) => {
-      if (latest.current) show({ ...latest.current, ...update(latest.current) });
+      const current = latest.current;
+      // The account does not have the change yet.
+      if (current) show({ ...current, savedBy: current.savedBy === userId ? undefined : current.savedBy, ...update(current) });
     },
-    [show]
+    [show, userId]
   );
-  const save = () => {
-    if (latest.current) void storeArticle(latest.current);
-  };
+  /** Keeps the newest state here, and in the account when the learner saved the article. */
+  const save = useCallback(async () => {
+    const entry = latest.current;
+    if (!entry) return { isLocal: false, isSent: false };
+    if (!remote || !isSavedFor(entry, remote.userId)) return { isLocal: await storeArticle(entry), isSent: false };
+    // First here: sending takes a while, and the page can be closed.
+    await storeArticle(entry);
+    const kept = await keepSaved(entry, { ...localArticles, put: async (sent) => {
+      // Changed or no longer saved in the meantime: that state is kept by its own call.
+      if (latest.current !== entry) return true;
+      show(sent);
+      return storeArticle(sent);
+    } }, remote);
+    return kept;
+  }, [remote, show]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -58,28 +77,52 @@ export function useArticle(id: string, blogId: string) {
       if (stored) {
         show(stored);
         setLoad({ state: 'ready' });
-        if (stored.pastedAt) return;
       }
+      // Whether there is an account to look in is not known yet. This runs again when it is.
+      if (remote === undefined) return;
+      if (remote) {
+        try {
+          const theirs = await remote.read(id);
+          if (controller.signal.aborted) return;
+          const before = latest.current ?? undefined;
+          const joined = joinArticle(before, theirs, remote.userId);
+          if (joined && joined !== before) {
+            show(joined);
+            setLoad({ state: 'ready' });
+          }
+          // Sent only when the account lacks something.
+          if (joined?.savedAt && !joined.savedBy) void save();
+          else if (joined && joined !== before) void storeArticle(joined);
+        } catch (err) {
+          console.warn('[Dev English] Cannot read the saved article:', err instanceof Error ? err.message : err);
+          if (controller.signal.aborted) return;
+        }
+      }
+      // A saved article stays as it was saved, whatever the site does with it.
+      const known = latest.current;
+      if (known && (known.pastedAt || isSavedFor(known, remote?.userId))) return;
       try {
         if (!id.startsWith('https://')) throw new Error('Bài đã dán này không còn trong trình duyệt.');
         const res = await fetch(`/api/dev-english/blogs/article?${new URLSearchParams({ u: id, b: blogId })}`, { signal: controller.signal });
         const data = (await res.json().catch(() => ({}))) as BlogArticle & { error?: string; blocked?: boolean };
         if (controller.signal.aborted) return;
         if (!res.ok) {
-          if (!stored) setLoad({ state: 'failed', error: data.error || 'Chưa đọc được bài viết.', blocked: data.blocked === true });
+          if (!known) setLoad({ state: 'failed', error: data.error || 'Chưa đọc được bài viết.', blocked: data.blocked === true });
           return;
         }
+        // Saved while the page was loading: keep it as it was saved.
+        if (latest.current && isSavedFor(latest.current, remote?.userId)) return;
         // The same object when nothing changed, so that reading aloud is not interrupted.
         const isSame = JSON.stringify(latest.current?.article) === JSON.stringify(data);
         show({ translation: {}, chat: [], ...latest.current, id, blogId, article: isSame && latest.current ? latest.current.article : data });
         void storeArticle(latest.current as StoredArticle);
         setLoad({ state: 'ready' });
       } catch (err) {
-        if (!controller.signal.aborted && !stored) setLoad({ state: 'failed', error: getError(err), blocked: false });
+        if (!controller.signal.aborted && !latest.current) setLoad({ state: 'failed', error: getError(err), blocked: false });
       }
     })();
     return () => controller.abort();
-  }, [id, blogId, attempt, show]);
+  }, [id, blogId, attempt, show, remote, save]);
 
   const send = async (path: string, body: object) => {
     const res = await fetch(`/api/dev-english/blogs/${path}`, {
@@ -118,7 +161,7 @@ export function useArticle(id: string, blogId: string) {
     } catch (err) {
       error = getError(err);
     }
-    save();
+    void save();
     setTranslating({ busy: false, error });
   };
 
@@ -131,7 +174,7 @@ export function useArticle(id: string, blogId: string) {
       const res = await send('summary', { title: current.article.title, text: toText(current.article.blocks) });
       const summary = (await res.json()) as Summary;
       change(() => ({ summary }));
-      save();
+      void save();
     } catch (err) {
       error = getError(err);
     }
@@ -148,7 +191,7 @@ export function useArticle(id: string, blogId: string) {
       const res = await send('study', { title: current.article.title, text: toStudyText(current.article.blocks) });
       const { items } = (await res.json()) as { items: StudyItem[] };
       change(() => ({ study: items }));
-      save();
+      void save();
     } catch (err) {
       error = getError(err);
     }
@@ -176,9 +219,39 @@ export function useArticle(id: string, blogId: string) {
       error = answer ? 'Câu trả lời bị ngắt giữa chừng.' : getError(err);
       if (!answer) change(() => ({ chat: before }));
     }
-    save();
+    void save();
     setAsking({ busy: false, error });
     return Boolean(answer);
+  };
+
+  const isSaved = entry !== null && isSavedFor(entry, userId);
+  /** Keeps the article for good, or stops keeping it. */
+  const toggleSaved = async () => {
+    const current = latest.current;
+    if (!current || saving.busy || remote === undefined) return;
+    setSaving({ busy: true, error: null });
+    let error: string | null = null;
+    if (isSaved) {
+      // First here, so that an answer of the AI arriving now does not save the article again.
+      show(withoutSaved(current));
+      try {
+        await remote?.remove(id);
+        await save();
+      } catch {
+        if (latest.current) show({ ...latest.current, savedAt: current.savedAt, savedBy: undefined });
+        error = 'Mất kết nối với tài khoản. Chưa bỏ lưu được bài.';
+      }
+    } else {
+      // Asks the browser not to clear its storage when the disk is full.
+      if (!remote) void navigator.storage?.persist?.().catch(() => undefined);
+      show({ ...current, savedAt: new Date().toISOString(), savedBy: undefined });
+      const { isLocal, isSent } = await save();
+      if (!isLocal && !isSent) {
+        if (latest.current) show(withoutSaved(latest.current));
+        error = 'Chưa lưu được bài. Có thể trình duyệt đang ở cửa sổ ẩn danh.';
+      } else if (remote && !isSent) error = 'Bài mới lưu trên trình duyệt này, chưa lên được tài khoản. App sẽ thử lại khi bạn mở lại bài.';
+    }
+    setSaving({ busy: false, error });
   };
 
   /** The sound of one part as it is being made. */
@@ -204,10 +277,13 @@ export function useArticle(id: string, blogId: string) {
     collect,
     asking,
     ask,
+    isSaved,
+    saving,
+    toggleSaved,
     getVoice,
     clearChat: () => {
       change(() => ({ chat: [] }));
-      save();
+      void save();
     },
   };
 }

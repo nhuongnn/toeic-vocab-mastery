@@ -12,16 +12,30 @@ import { MAX_ADDED_BLOGS, addBlog, cleanUrl, findBuiltIn, listBlogs, removeBlog 
 import { listPasted, removeStored, type StoredArticle } from '@/lib/dev-english/blog/store';
 import { SectionBar } from '../SectionBar';
 import { PrimaryButton, SecondaryButton, inputClass } from '../ui';
-import { Chip, IconButton, SmallButton, quietIconClass } from '../video/controls';
+import { Chip, IconButton, Segments, SmallButton, quietIconClass } from '../video/controls';
 import { PasteArticle } from './PasteArticle';
+import { SavedArticles } from './SavedArticles';
 import { formatDate, getReadHref } from './links';
 
 const FIRST_POSTS = 20;
 const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500';
 const TITLE = `text-base font-semibold leading-snug text-slate-100 hover:underline ${FOCUS}`;
 
+const LISTS = [
+  { id: 'blogs', label: 'Bài mới' },
+  { id: 'saved', label: 'Đã lưu' },
+] as const;
+type List = (typeof LISTS)[number]['id'];
+/** Kept until the page is reloaded, so coming back from a saved article shows the saved ones again. */
+let lastList: List = 'blogs';
+
 export function BlogsHome() {
   const mounted = useMounted();
+  const [list, setList] = useState<List>(lastList);
+  const choose = (next: List) => {
+    lastList = next;
+    setList(next);
+  };
   return (
     <div className="mx-auto max-w-3xl space-y-5 px-4 py-6 sm:px-6 sm:py-8">
       <header>
@@ -29,7 +43,8 @@ export function BlogsHome() {
         <h1 className="sr-only">Blog kỹ thuật</h1>
       </header>
       <OpenAny />
-      {mounted && <Blogs />}
+      <Segments label="Danh sách" options={LISTS} value={list} onChange={choose} />
+      {mounted && (list === 'saved' ? <SavedArticles /> : <Blogs />)}
     </div>
   );
 }

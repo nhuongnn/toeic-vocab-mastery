@@ -1,4 +1,5 @@
 import type { ArticleMessage, BlogArticle, StudyItem, Summary } from '@/types/dev-english';
+import type { LocalArticles } from './saved';
 
 /** Articles opened in this browser with what the AI wrote about them, so that it is asked only once. */
 
@@ -14,6 +15,10 @@ export interface StoredArticle {
   summary?: Summary;
   study?: StudyItem[];
   chat: ArticleMessage[];
+  /** Set when the learner chose to keep the article. */
+  savedAt?: string;
+  /** The account that has this version: see saved.ts. */
+  savedBy?: string;
 }
 
 const DATABASE = 'dev_english_blogs';
@@ -52,8 +57,10 @@ export const readStored = (id: string) => run<StoredArticle | undefined>('readon
 export const removeStored = (id: string) => run('readwrite', (store) => store.delete(id));
 /** False when the browser did not keep it. */
 export const storeArticle = async (entry: StoredArticle) => (await run('readwrite', (store) => store.put(entry))) !== undefined;
-/** The articles pasted under a blog, newest first. */
+const readAll = async () => (await run<StoredArticle[]>('readonly', (store) => store.getAll())) ?? [];
+export const localArticles: LocalArticles = { read: readStored, readAll, put: storeArticle, remove: removeStored };
+/** The articles pasted under a blog, newest first. Those also saved are in the list of saved articles. */
 export const listPasted = async (blogId: string) =>
-  ((await run<StoredArticle[]>('readonly', (store) => store.getAll())) ?? [])
-    .filter((entry) => entry.pastedAt && entry.blogId === blogId)
+  (await readAll())
+    .filter((entry) => entry.pastedAt && !entry.savedAt && entry.blogId === blogId)
     .sort((a, b) => (b.pastedAt ?? '').localeCompare(a.pastedAt ?? ''));

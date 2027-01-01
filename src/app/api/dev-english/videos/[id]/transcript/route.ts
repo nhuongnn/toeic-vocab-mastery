@@ -1,12 +1,13 @@
 import { NextResponse, after, type NextRequest } from 'next/server';
 import { canUseProvider, checkUserAIQuota, recordUserAIUsage } from '@/lib/ai/system-ai-settings';
 import { isGeminiConfigured } from '@/lib/ai/gemini-provider';
+import { isOwner, readUser } from '@/lib/dev-english/video/account';
 import { MAX_AI_SECONDS, transcribeWithAi } from '@/lib/dev-english/video/ai-captions';
 import { fetchTitle, fetchTranscript } from '@/lib/dev-english/video/captions-server';
 import { isLocalRequest, readSavedTranscript } from '@/lib/dev-english/video/library-server';
-import { readSharedTranscript, shareTranscript } from '@/lib/dev-english/video/shared-transcripts';
+import { readReceived } from '@/lib/dev-english/video/received';
+import { addOriginal, readSharedTranscript, shareTranscript } from '@/lib/dev-english/video/shared-transcripts';
 import { VIDEO_ID } from '@/lib/dev-english/video/youtube';
-import { supabaseAdmin } from '@/lib/supabase';
 import type { VideoTranscript } from '@/types/dev-english';
 
 /** Seconds. A one-hour video takes Gemini a minute or two. */
@@ -38,14 +39,6 @@ export async function GET(request: NextRequest, ctx: RouteContext<'/api/dev-engl
   return NextResponse.json(transcript, {
     headers: { 'Cache-Control': transcript.lines.length && transcript.source !== 'ai' ? 'public, max-age=3600, s-maxage=86400' : 'no-store' },
   });
-}
-
-/** The user behind the token. The ids other AI routes take from the body can be made up, and this costs far more. */
-async function readUser(request: NextRequest) {
-  const token = request.headers.get('authorization')?.match(/^Bearer (.+)$/)?.[1];
-  if (!token || !supabaseAdmin) return null;
-  const { data, error } = await supabaseAdmin.auth.getUser(token);
-  return error ? null : data.user;
 }
 
 /** Lets Gemini write the captions, and keeps them for the next visit. */
@@ -81,4 +74,17 @@ export async function POST(request: NextRequest, ctx: RouteContext<'/api/dev-eng
     console.warn(`[Dev English] AI captions of ${id} failed:`, err instanceof Error ? err.message : err);
     return refuse('AI đang bận hoặc không đọc được video này. Thử lại sau ít phút.', 502);
   }
+}
+
+/** Takes captions that the owner's phone got from YouTube. They replace those of AI, never YouTube's own. */
+export async function PUT(request: NextRequest, ctx: RouteContext<'/api/dev-english/videos/[id]/transcript'>) {
+  const refuse = (error: string, status: number) => NextResponse.json({ error }, { status });
+  const { id } = await ctx.params;
+  if (!VIDEO_ID.test(id)) return refuse('Mã video không hợp lệ.', 400);
+  if (!(await isOwner(request))) return refuse('Tài khoản này không gửi được phụ đề.', 403);
+  const transcript = readReceived(id, await request.json().catch(() => null));
+  if (!transcript) return refuse('Phụ đề không hợp lệ.', 400);
+  const stored = await addOriginal(transcript);
+  if (stored === null) return refuse('Chưa lưu được phụ đề.', 502);
+  return NextResponse.json({ stored });
 }

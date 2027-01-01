@@ -16,6 +16,7 @@ import { createNote, deleteNote, findDueCards, findItem, saveNote, setLearning, 
 import { getOverallPercent, isLocalRequest, isOwnPage } from '../dev-english/video/library-server.ts';
 import { pickEnglish } from '../dev-english/video/captions-server.ts';
 import { agreement, isCrammed, parseAiRows, splitSeconds } from '../dev-english/video/ai-captions.ts';
+import { readReceived } from '../dev-english/video/received.ts';
 import { cardId, createEmptyProgress, introduceItem, isProgressEmpty, parseBackup, parseProgress } from '../dev-english/progress.ts';
 import { checkTypedItem, itemUsedIn, splitGaps } from '../dev-english/text.ts';
 
@@ -280,6 +281,32 @@ describe('Dev English video: captions by AI', () => {
       parts.slice(1).forEach((part, at) => assert.strictEqual(part.from, parts[at].to));
       assert.ok(parts.every(({ from, to }) => to > from && to - from <= (duration <= 2400 ? 120 : 180)));
     }
+  });
+});
+
+describe('Dev English video: captions from the phone', () => {
+  const sent = { title: ' T ', author: 'A', duration: 9.2, source: 'auto', lines: [line('Hello there.', 0), line('Bye now.', 4)] };
+
+  it('reads what the app sends', () => {
+    assert.deepStrictEqual(readReceived('aPqG5OIbiJo', { ...sent, extra: 1 }), { ...sent, videoId: 'aPqG5OIbiJo', title: 'T', duration: 10 });
+    assert.strictEqual(readReceived('aPqG5OIbiJo', { ...sent, duration: 0 }).duration, 7);
+  });
+
+  it('refuses what cannot be captions of YouTube', () => {
+    for (const change of [
+      { source: 'ai' },
+      { source: 'pasted' },
+      { lines: [] },
+      { lines: 'text' },
+      { lines: [null] },
+      { lines: [line('', 0)] },
+      { lines: [line('Late.', 5), line('Early.', 1)] },
+      { lines: [line('Backwards.', 5, 2)] },
+      { lines: [{ text: 'No time.' }] },
+    ]) {
+      assert.strictEqual(readReceived('aPqG5OIbiJo', { ...sent, ...change }), null);
+    }
+    assert.strictEqual(readReceived('aPqG5OIbiJo', null), null);
   });
 });
 

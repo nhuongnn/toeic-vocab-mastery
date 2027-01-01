@@ -63,13 +63,71 @@ export async function listAiTranscripts(): Promise<{ id: string; title: string; 
   return data.map(({ video_id, title, author }) => ({ id: video_id, title, author }));
 }
 
+const MAX_WANTED = 200;
+
+/** Videos that have no captions or only those of AI, newest first. Null when that is unknown. */
+export async function listWantedCaptions(): Promise<string[] | null> {
+  if (!supabaseAdmin) return null;
+  const [{ data, error }, byAi] = await Promise.all([
+    supabaseAdmin
+      .from('dev_english_videos')
+      .select('video_id')
+      .order('published_at', { ascending: false })
+      .limit(500)
+      .abortSignal(AbortSignal.timeout(TIMEOUT_MS)),
+    listAiTranscripts(),
+  ]);
+  if (error) console.warn('[Dev English] Cannot list videos:', error.message);
+  if (error || !byAi) return null;
+  const listed = data.map(({ video_id }) => video_id as string);
+  const sources = await readCaptionSources(listed);
+  if (!sources) return null;
+  const wanted = listed.filter((id) => !sources[id] || sources[id] === 'ai');
+  // Videos opened from a link are in no channel's list.
+  return [...new Set([...wanted, ...byAi.map(({ id }) => id)])].slice(0, MAX_WANTED);
+}
+
+/**
+ * Stores YouTube's own captions unless there are some already: false then, and null when it failed.
+ * The database decides, so two phones or a job at the same moment cannot undo each other.
+ */
+export async function addOriginal({ videoId, title, author, duration, source, lines }: VideoTranscript): Promise<boolean | null> {
+  if (!supabaseAdmin || source === 'ai' || source === 'pasted') return null;
+  const row = { video_id: videoId, title, author, duration, source, lines, updated_at: new Date().toISOString() };
+  try {
+    const added = await supabaseAdmin
+      .from(TABLE)
+      .upsert(row, { onConflict: 'video_id', ignoreDuplicates: true })
+      .select('video_id')
+      .abortSignal(AbortSignal.timeout(TIMEOUT_MS));
+    if (added.error) throw new Error(added.error.message);
+    if (added.data.length > 0) return true;
+    const replaced = await supabaseAdmin
+      .from(TABLE)
+      .update(row)
+      .eq('video_id', videoId)
+      .eq('source', 'ai')
+      .select('video_id')
+      .abortSignal(AbortSignal.timeout(TIMEOUT_MS));
+    if (replaced.error) throw new Error(replaced.error.message);
+    return replaced.data.length > 0;
+  } catch (err) {
+    console.warn('[Dev English] Cannot add captions:', err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
 /** Only call this with captions the server itself got from YouTube or Gemini, never with text sent by a browser. */
 export async function shareTranscript({ videoId, title, author, duration, source, lines }: VideoTranscript): Promise<boolean> {
   if (!supabaseAdmin || lines.length === 0 || source === 'pasted') return false;
   try {
     const { error } = await supabaseAdmin
       .from(TABLE)
-      .upsert({ video_id: videoId, title, author, duration, source, lines, updated_at: new Date().toISOString() })
+      .upsert(
+        { video_id: videoId, title, author, duration, source, lines, updated_at: new Date().toISOString() },
+        // AI takes minutes. YouTube's own captions may have arrived meanwhile, and they are better.
+        { onConflict: 'video_id', ignoreDuplicates: source === 'ai' },
+      )
       .abortSignal(AbortSignal.timeout(TIMEOUT_MS));
     if (error) throw new Error(error.message);
     return true;

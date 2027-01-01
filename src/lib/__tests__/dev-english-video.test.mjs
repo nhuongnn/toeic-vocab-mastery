@@ -3,7 +3,7 @@ import assert from 'node:assert';
 import { formatTime, parseVideoId } from '../dev-english/video/youtube.ts';
 import { pickVideos } from '../dev-english/video/caption-job.ts';
 import { mergeProgress } from '../dev-english/sync.ts';
-import { addChannel, listChannels, parseChannelInput, removeChannel } from '../dev-english/video/channels.ts';
+import { addChannel, listChannels, parseChannelIds, parseChannelInput, removeChannel } from '../dev-english/video/channels.ts';
 import { parseFeed, parseFeedName } from '../dev-english/video/feed.ts';
 import { parseRange } from '../dev-english/video/range.ts';
 import { findLineAt, getWordsPerMinute, parseCaptionText, parseJson3, splitParts } from '../dev-english/video/transcript.ts';
@@ -194,6 +194,15 @@ describe('Dev English video: channels, marks and the caption job', () => {
     const watched = updateVideo(marked, 'v', () => ({ time: 30 }));
     assert.strictEqual(watched.videos.v.learning, true);
     assert.strictEqual(setLearning(watched, 'v', false, info).videos.v.time, 30);
+  });
+
+  it('reads a list of channel ids and refuses a wrong one', () => {
+    const [a, b] = ['a', 'b'].map((letter) => `UC${letter.repeat(22)}`);
+    assert.deepStrictEqual(parseChannelIds(a), [a]);
+    assert.deepStrictEqual(parseChannelIds(`${a},${b},${a}`), [a, b]);
+    for (const wrong of ['', `${a},`, `${a},x`]) assert.strictEqual(parseChannelIds(wrong), null, wrong);
+    const many = Array.from({ length: 31 }, (_, at) => `UC${String(at).padStart(22, '0')}`);
+    assert.strictEqual(parseChannelIds(many.join()), null);
   });
 
   it('takes the name of the channel from its feed', () => {

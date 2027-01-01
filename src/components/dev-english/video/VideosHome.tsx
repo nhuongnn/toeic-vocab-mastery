@@ -133,6 +133,7 @@ function Saved({ controls }: { controls: ReturnType<typeof useVideoLibrary> }) {
 }
 
 const TABS = [
+  { id: 'latest', label: 'Mới nhất' },
   { id: 'channels', label: 'Theo kênh' },
   { id: 'learning', label: 'Đang học' },
   { id: 'recent', label: 'Gần đây' },
@@ -195,6 +196,9 @@ function VideoTabs() {
             {label}
           </button>
         ))}
+      </div>
+      <div {...panel('latest')}>
+        <Latest />
       </div>
       <div {...panel('channels')}>
         <Channels />
@@ -274,6 +278,16 @@ function VideoList({
       {pager}
     </div>
   );
+}
+
+/** The newest videos of all channels the learner has, in one list. */
+function Latest() {
+  const { progress } = useDevEnglishProgress();
+  const { shown } = listChannels(progress);
+  if (shown.length === 0) return <p className="text-sm leading-relaxed text-slate-400">Chưa có kênh nào. Thêm kênh ở mục Theo kênh.</p>;
+  // Sorted, so learners with the same channels share one answer of the CDN.
+  const ids = shown.map(({ id }) => id).sort();
+  return <Feed key={ids.join()} channels={shown} channelIds={ids.join()} />;
 }
 
 /** Kept in the same way as the tab. */
@@ -393,7 +407,7 @@ function Channels() {
               Tìm video cũ hơn trên YouTube
             </a>
           </p>
-          <Feed key={channel.id} channelId={channel.id} />
+          <Feed key={channel.id} channels={[channel]} channelIds={channel.id} />
         </>
       ) : (
         <p className="text-sm leading-relaxed text-slate-400">Bấm dấu cộng để thêm kênh.</p>
@@ -447,24 +461,64 @@ function AddChannel({ isFull, onAdded }: { isFull: boolean; onAdded: (id: string
   );
 }
 
-function Feed({ channelId }: { channelId: string }) {
-  const { page, turnTo, topRef } = usePage(channelId);
-  const [list, setList] = useState<{ videos: FeedVideo[]; total: number } | 'failed' | null>(null);
+interface VideoPage {
+  videos: FeedVideo[];
+  total: number;
+  missing?: string[];
+  newest?: FeedVideo[];
+}
+
+/** One video of every channel, so a channel that posts rarely is not lost behind the others. */
+function NewestOfEach({ videos }: { videos: FeedVideo[] }) {
+  return (
+    <section aria-labelledby="newest-of-each" className="space-y-2">
+      <h2 id="newest-of-each" className="text-sm font-medium text-slate-400">Video mới nhất của từng kênh</h2>
+      <ul className="flex snap-x gap-3 overflow-x-auto pb-2 [scrollbar-color:var(--color-slate-700)_transparent] [scrollbar-width:thin]">
+        {videos.map(({ id, title, author, publishedAt }) => (
+          <li key={id} className="w-40 shrink-0 snap-start">
+            <Link
+              href={`/dev-english/videos/watch?v=${id}`}
+              className="group block space-y-1 rounded-lg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-500"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={`https://i.ytimg.com/vi/${id}/mqdefault.jpg`}
+                alt=""
+                width={320}
+                height={180}
+                loading="lazy"
+                className="aspect-video w-full rounded-lg bg-slate-800 object-cover"
+              />
+              <span className="line-clamp-2 text-sm font-medium leading-snug text-slate-100 group-hover:underline" lang="en">{title}</span>
+              <span className="block truncate text-xs text-slate-300">{author}</span>
+              <span className="block text-xs text-slate-400">{new Date(publishedAt).toLocaleDateString('vi-VN')}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** `channelIds` has commas between the ids. */
+function Feed({ channels, channelIds }: { channels: { id: string; name: string }[]; channelIds: string }) {
+  const { page, turnTo, topRef } = usePage(channelIds);
+  const [list, setList] = useState<VideoPage | 'failed' | null>(null);
   const [attempt, setAttempt] = useState(0);
   const sources = useCaptionSources(list && list !== 'failed' ? list.videos.map(({ id }) => id) : []);
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`/api/dev-english/videos/feed?channel=${channelId}&page=${page}`, { signal: controller.signal })
+    fetch(`/api/dev-english/videos/feed?channel=${channelIds}&page=${page}`, { signal: controller.signal })
       .then(async (res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const found = (await res.json()) as { videos: FeedVideo[]; total: number };
+        const found = (await res.json()) as VideoPage;
         if (!controller.signal.aborted) setList(found);
       })
       .catch(() => {
         if (!controller.signal.aborted) setList('failed');
       });
     return () => controller.abort();
-  }, [channelId, page, attempt]);
+  }, [channelIds, page, attempt]);
 
   if (list === 'failed') {
     return (
@@ -482,10 +536,24 @@ function Feed({ channelId }: { channelId: string }) {
     );
   }
   if (!list) return <div ref={topRef} className="min-h-96 scroll-mt-20" aria-busy="true" />;
-  const { videos, total } = list;
-  if (total === 0) return <p className="text-sm text-slate-300">Kênh này chưa có video nào ngoài Shorts.</p>;
+  const { videos, total, missing = [], newest = [] } = list;
+  const isMixed = channels.length > 1;
+  // Videos that are also in the list below go last, so the channels missing there are seen without scrolling.
+  const onPage = new Set(videos.map(({ id }) => id));
+  if (total === 0) return <p className="text-sm text-slate-300">{isMixed ? 'Các kênh' : 'Kênh này'} chưa có video nào ngoài Shorts.</p>;
   return (
     <div ref={topRef} className="scroll-mt-20 space-y-6">
+      {missing.length > 0 && (
+        <p role="status" className="text-sm text-slate-300">
+          Chưa kiểm tra được video mới của {channels.filter(({ id }) => missing.includes(id)).map(({ name }) => name).join(', ')}.
+        </p>
+      )}
+      {newest.length > 1 && (
+        <>
+          <NewestOfEach videos={[...newest.filter(({ id }) => !onPage.has(id)), ...newest.filter(({ id }) => onPage.has(id))]} />
+          <h2 className="text-sm font-medium text-slate-400">Tất cả, theo ngày đăng</h2>
+        </>
+      )}
       <ul className="grid gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
         {videos.map(({ id, title, author, publishedAt }) => (
           <li key={id} className="space-y-1">
@@ -504,6 +572,7 @@ function Feed({ channelId }: { channelId: string }) {
               />
               <span className="block text-base font-semibold leading-snug text-slate-100 group-hover:underline" lang="en">{title}</span>
             </Link>
+            {isMixed && <p className="text-sm text-slate-300">{author}</p>}
             <div className="flex min-h-10 items-center gap-3">
               <span className="text-sm text-slate-400">{new Date(publishedAt).toLocaleDateString('vi-VN')}</span>
               <CaptionMark id={id} sources={sources} />

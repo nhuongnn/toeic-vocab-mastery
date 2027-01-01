@@ -5,6 +5,8 @@ import { parseVideoId } from './youtube';
 export const CHANNEL_ID = /^UC[\w-]{22}$/;
 /** The daily job reads every added channel, so an account cannot add them without end. */
 export const MAX_ADDED_CHANNELS = 10;
+/** One list can show the videos of this many channels. Above the built-in and added ones together, since undoing a deletion can go over the limit. */
+const MAX_LISTED_CHANNELS = 30;
 /** Fills rows of two and of three. */
 export const VIDEOS_PER_PAGE = 12;
 
@@ -29,6 +31,12 @@ export function parseChannelInput(input: string): ChannelInput | null {
   if (first?.length > 1 && /^(@|%40)/i.test(first)) return { kind: 'path', path: `/${first}` };
   if ((first === 'c' || first === 'user') && second) return { kind: 'path', path: `/${first}/${second}` };
   return null;
+}
+
+/** Reads channel ids with commas between them. Null when one is wrong, or there are none or too many. */
+export function parseChannelIds(text: string): string[] | null {
+  const ids = [...new Set(text.split(','))];
+  return ids.length <= MAX_LISTED_CHANNELS && ids.every((id) => CHANNEL_ID.test(id)) ? ids : null;
 }
 
 const isBuiltIn = (id: string) => videoChannels.some((channel) => channel.id === id);

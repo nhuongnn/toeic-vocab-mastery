@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { IconButton } from '../video/controls';
+import { IconButton } from './video/controls';
 
 /** Moves between the pages of a list. Nothing when there is only one. */
 export function Pager({ page, total, perPage, disabled = false, onChange }: { page: number; total: number; perPage: number; disabled?: boolean; onChange: (page: number) => void }) {

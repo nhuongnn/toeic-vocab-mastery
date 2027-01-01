@@ -5,7 +5,7 @@ import { POSTS_PER_PAGE } from '@/lib/dev-english/blog/blogs';
 import { deleteSaved, keepSaved, listSaved, type SavedRow } from '@/lib/dev-english/blog/saved';
 import { localArticles, type StoredArticle } from '@/lib/dev-english/blog/store';
 import { IconButton, SmallButton } from '../video/controls';
-import { Pager } from './Pager';
+import { Pager } from '../Pager';
 import { formatDate, getReadHref } from './links';
 import { useRemoteArticles } from './useRemoteArticles';
 

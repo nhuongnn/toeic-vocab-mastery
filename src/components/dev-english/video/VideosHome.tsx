@@ -8,10 +8,11 @@ import type { AddedChannel, FeedVideo, VideoRecord } from '@/types/dev-english';
 import { videoChannels } from '@/data/dev-english/video-channels';
 import { useDevEnglishProgress } from '@/hooks/useDevEnglishProgress';
 import { useMounted } from '@/hooks/useMounted';
-import { MAX_ADDED_CHANNELS, addChannel, listChannels, removeChannel } from '@/lib/dev-english/video/channels';
+import { MAX_ADDED_CHANNELS, VIDEOS_PER_PAGE, addChannel, listChannels, removeChannel } from '@/lib/dev-english/video/channels';
 import { removeStoredSummary } from '@/lib/dev-english/video/summary-store';
 import { removeTranscript } from '@/lib/dev-english/video/transcript-store';
 import { formatTime, parseVideoId } from '@/lib/dev-english/video/youtube';
+import { Pager } from '../Pager';
 import { SectionBar } from '../SectionBar';
 import { PrimaryButton, SecondaryButton, inputClass } from '../ui';
 import { CaptionMark, useCaptionSources } from './CaptionMark';
@@ -20,10 +21,38 @@ import { SavedVideoControls } from './SavedVideoControls';
 import { Chip, IconButton, SmallButton } from './controls';
 import { useVideoLibrary } from './useVideoLibrary';
 
-const MAX_RECENT = 6;
+/** Videos on one page of the lists without pictures. */
+const ROWS_PER_PAGE = 10;
 /** Captions are looked up for this many of the latest videos. */
 const MAX_MARKED = 200;
 const LINK = 'text-base font-semibold text-slate-100 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500';
+
+/** The page each list was on, kept until the page is reloaded, so coming back from a video shows the same one. */
+const lastPages: Record<string, number> = {};
+
+/** `list` names the list in lastPages. `topRef` goes on the element to scroll to when the page is turned. */
+function usePage(list: string) {
+  const [page, setPage] = useState(lastPages[list] ?? 1);
+  const topRef = useRef<HTMLDivElement>(null);
+  const turnTo = (next: number) => {
+    lastPages[list] = next;
+    setPage(next);
+    topRef.current?.scrollIntoView({ block: 'start' });
+  };
+  return { page, turnTo, topRef };
+}
+
+/** The same for a list that is here as a whole. */
+function useRows<T>(list: string, all: T[]) {
+  const { page: asked, turnTo, topRef } = usePage(list);
+  // Removing a video can empty the last page.
+  const page = Math.min(asked, Math.max(1, Math.ceil(all.length / ROWS_PER_PAGE)));
+  return {
+    rows: all.slice((page - 1) * ROWS_PER_PAGE, page * ROWS_PER_PAGE),
+    topRef,
+    pager: <Pager page={page} total={all.length} perPage={ROWS_PER_PAGE} onChange={turnTo} />,
+  };
+}
 
 export function VideosHome() {
   const mounted = useMounted();
@@ -74,13 +103,14 @@ function OpenAny() {
 
 function Saved({ controls }: { controls: ReturnType<typeof useVideoLibrary> }) {
   const { library, error } = controls;
-  if (!library) return null;
-  const rows = [
+  const all = library ? [
     ...library.downloads.map(({ id, title }) => ({ id, title, detail: '' })),
     ...library.saved.map(({ id, title, author, duration }) => ({ id, title, detail: `${author}, ${formatTime(duration)}` })),
-  ];
+  ] : [];
+  const { rows, topRef, pager } = useRows('saved', all);
+  if (!library) return null;
   return (
-    <div className="space-y-3">
+    <div ref={topRef} className="scroll-mt-20 space-y-3">
       {error && <p role="alert" className="text-sm text-rose-400">{error}</p>}
       {rows.length === 0 ? (
         <p className="text-sm leading-relaxed text-slate-400">Chưa có video nào. Mở một video rồi bấm &quot;Tải về máy&quot; để xem khi không có mạng.</p>
@@ -97,6 +127,7 @@ function Saved({ controls }: { controls: ReturnType<typeof useVideoLibrary> }) {
           ))}
         </ul>
       )}
+      {pager}
     </div>
   );
 }
@@ -170,14 +201,14 @@ function VideoTabs() {
       </div>
       <div {...panel('learning')}>
         {learning.length > 0 ? (
-          <VideoList videos={learning} sources={sources} />
+          <VideoList list="learning" videos={learning} sources={sources} />
         ) : (
           <p className="text-sm leading-relaxed text-slate-400">Bấm dấu trang ở một video để giữ video đó ở đây.</p>
         )}
       </div>
       <div {...panel('recent')} className="space-y-3">
         {recent.length > 0 ? (
-          <VideoList videos={recent} sources={sources} max={MAX_RECENT} />
+          <VideoList list="recent" videos={recent} sources={sources} />
         ) : (
           <p className="text-sm leading-relaxed text-slate-400">Video bạn đã mở mà không đánh dấu đang học sẽ nằm ở đây.</p>
         )}
@@ -192,16 +223,16 @@ function VideoTabs() {
 }
 
 function VideoList({
+  list,
   videos,
   sources,
-  max = Infinity,
 }: {
+  list: string;
   videos: [string, VideoRecord][];
   sources: ReturnType<typeof useCaptionSources>;
-  max?: number;
 }) {
   const { update } = useDevEnglishProgress();
-  const [showAll, setShowAll] = useState(false);
+  const { rows, topRef, pager } = useRows(list, videos);
   const forget = (id: string) => {
     update((current) => {
       const rest = { ...current.videos };
@@ -212,9 +243,9 @@ function VideoList({
     removeStoredSummary(id);
   };
   return (
-    <>
+    <div ref={topRef} className="scroll-mt-20 space-y-3">
       <ul className="divide-y divide-slate-800 overflow-hidden rounded-2xl border border-slate-800 bg-slate-900">
-        {videos.slice(0, showAll ? undefined : max).map(([id, { title, author, time, duration, parts }]) => {
+        {rows.map(([id, { title, author, time, duration, parts }]) => {
           const done = Object.values(parts).filter((part) => part.after).length;
           return (
             <li key={id} className="flex items-center justify-between gap-1 px-4 py-2.5">
@@ -240,27 +271,30 @@ function VideoList({
           );
         })}
       </ul>
-      {videos.length > max && (
-        <Chip on={showAll} aria-expanded={showAll} aria-pressed={undefined} onClick={() => setShowAll(!showAll)}>
-          {showAll ? 'Thu gọn' : `Xem tất cả (${videos.length} video)`}
-        </Chip>
-      )}
-    </>
+      {pager}
+    </div>
   );
 }
 
+/** Kept in the same way as the tab. */
+let lastChannel = videoChannels[0].id;
+
 function Channels() {
   const { progress, update } = useDevEnglishProgress();
-  const [chosen, setChosen] = useState(videoChannels[0].id);
+  const [chosen, setChosen] = useState(lastChannel);
   const [isAdding, setIsAdding] = useState(false);
   /** The channel the learner is asked about before it is deleted. */
   const [asking, setAsking] = useState<string | null>(null);
   const [removed, setRemoved] = useState<{ id: string; channel: AddedChannel } | null>(null);
   const { shown, added, deleted } = listChannels(progress);
   const channel = shown.find(({ id }) => id === chosen) ?? shown.at(0);
+  const choose = (id: string) => {
+    lastChannel = id;
+    setChosen(id);
+  };
   const add = (id: string, entry: AddedChannel) => {
     update((current) => addChannel(current, id, entry));
-    setChosen(id);
+    choose(id);
     setIsAdding(false);
     setAsking(null);
     setRemoved(null);
@@ -278,7 +312,7 @@ function Channels() {
           value={channel?.id ?? ''}
           disabled={!channel}
           onChange={(event) => {
-            setChosen(event.target.value);
+            choose(event.target.value);
             setAsking(null);
           }}
           className="h-10 min-w-0 max-w-xs flex-1 rounded-xl border border-slate-700 bg-slate-900 px-3 text-sm font-medium text-slate-100 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
@@ -414,29 +448,31 @@ function AddChannel({ isFull, onAdded }: { isFull: boolean; onAdded: (id: string
 }
 
 function Feed({ channelId }: { channelId: string }) {
-  const [videos, setVideos] = useState<FeedVideo[] | 'failed' | null>(null);
+  const { page, turnTo, topRef } = usePage(channelId);
+  const [list, setList] = useState<{ videos: FeedVideo[]; total: number } | 'failed' | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const sources = useCaptionSources(Array.isArray(videos) ? videos.map(({ id }) => id) : []);
+  const sources = useCaptionSources(list && list !== 'failed' ? list.videos.map(({ id }) => id) : []);
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`/api/dev-english/videos/feed?channel=${channelId}`, { signal: controller.signal })
+    fetch(`/api/dev-english/videos/feed?channel=${channelId}&page=${page}`, { signal: controller.signal })
       .then(async (res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        setVideos(((await res.json()) as { videos: FeedVideo[] }).videos);
+        const found = (await res.json()) as { videos: FeedVideo[]; total: number };
+        if (!controller.signal.aborted) setList(found);
       })
       .catch(() => {
-        if (!controller.signal.aborted) setVideos('failed');
+        if (!controller.signal.aborted) setList('failed');
       });
     return () => controller.abort();
-  }, [channelId, attempt]);
+  }, [channelId, page, attempt]);
 
-  if (videos === 'failed') {
+  if (list === 'failed') {
     return (
       <div className="space-y-3">
         <p role="alert" className="text-sm text-slate-300">Chưa lấy được danh sách video. Bạn vẫn mở được video bằng link.</p>
         <SecondaryButton
           onClick={() => {
-            setVideos(null);
+            setList(null);
             setAttempt(attempt + 1);
           }}
         >
@@ -445,34 +481,46 @@ function Feed({ channelId }: { channelId: string }) {
       </div>
     );
   }
-  if (!videos) return <div className="min-h-96" aria-busy="true" />;
-  if (videos.length === 0) return <p className="text-sm text-slate-300">Kênh này chưa có video nào ngoài Shorts.</p>;
+  if (!list) return <div ref={topRef} className="min-h-96 scroll-mt-20" aria-busy="true" />;
+  const { videos, total } = list;
+  if (total === 0) return <p className="text-sm text-slate-300">Kênh này chưa có video nào ngoài Shorts.</p>;
   return (
-    <ul className="grid gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
-      {videos.map(({ id, title, author, publishedAt }) => (
-        <li key={id} className="space-y-1">
-          <Link
-            href={`/dev-english/videos/watch?v=${id}`}
-            className="group block space-y-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-500"
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={`https://i.ytimg.com/vi/${id}/mqdefault.jpg`}
-              alt=""
-              width={320}
-              height={180}
-              loading="lazy"
-              className="aspect-video w-full rounded-xl bg-slate-800 object-cover"
-            />
-            <span className="block text-base font-semibold leading-snug text-slate-100 group-hover:underline" lang="en">{title}</span>
-          </Link>
-          <div className="flex min-h-10 items-center gap-3">
-            <span className="text-sm text-slate-400">{new Date(publishedAt).toLocaleDateString('vi-VN')}</span>
-            <CaptionMark id={id} sources={sources} />
-            <span className="ml-auto"><LearningButton id={id} title={title} author={author} /></span>
-          </div>
-        </li>
-      ))}
-    </ul>
+    <div ref={topRef} className="scroll-mt-20 space-y-6">
+      <ul className="grid gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
+        {videos.map(({ id, title, author, publishedAt }) => (
+          <li key={id} className="space-y-1">
+            <Link
+              href={`/dev-english/videos/watch?v=${id}`}
+              className="group block space-y-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-500"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={`https://i.ytimg.com/vi/${id}/mqdefault.jpg`}
+                alt=""
+                width={320}
+                height={180}
+                loading="lazy"
+                className="aspect-video w-full rounded-xl bg-slate-800 object-cover"
+              />
+              <span className="block text-base font-semibold leading-snug text-slate-100 group-hover:underline" lang="en">{title}</span>
+            </Link>
+            <div className="flex min-h-10 items-center gap-3">
+              <span className="text-sm text-slate-400">{new Date(publishedAt).toLocaleDateString('vi-VN')}</span>
+              <CaptionMark id={id} sources={sources} />
+              <span className="ml-auto"><LearningButton id={id} title={title} author={author} /></span>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <Pager
+        page={page}
+        total={total}
+        perPage={VIDEOS_PER_PAGE}
+        onChange={(next) => {
+          turnTo(next);
+          setList(null);
+        }}
+      />
+    </div>
   );
 }

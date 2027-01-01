@@ -8,6 +8,7 @@ import { askForTranscript } from './captions-server';
 import { fetchChannel } from './channels-server';
 import { CHANNEL_ID, MAX_ADDED_CHANNELS } from './channels';
 import { readCaptionSources, shareTranscript } from './shared-transcripts';
+import { storeVideos, type ChannelVideo } from './videos-db';
 
 /** Gets captions for the newest videos of all channels, a few videos per run. */
 
@@ -69,10 +70,11 @@ async function readChannelIds(): Promise<string[]> {
   return [...ids];
 }
 
-export async function readVideos(): Promise<FeedVideo[]> {
-  const feeds = await Promise.allSettled((await readChannelIds()).map(fetchChannel));
-  return feeds.flatMap((feed) => {
-    if (feed.status === 'fulfilled') return feed.value?.videos ?? [];
+export async function readVideos(): Promise<ChannelVideo[]> {
+  const ids = await readChannelIds();
+  const feeds = await Promise.allSettled(ids.map(fetchChannel));
+  return feeds.flatMap((feed, at) => {
+    if (feed.status === 'fulfilled') return (feed.value?.videos ?? []).map((video) => ({ ...video, channelId: ids[at] }));
     console.warn('[Dev English] Caption job skips a channel:', feed.reason);
     return [];
   });
@@ -110,6 +112,8 @@ export async function runCaptionJob(startedAt: number): Promise<JobSummary> {
   if ([...jobs.values()].some((job) => job.status === 'running' && now - Date.parse(job.updated_at) < STALE_MS)) return summary;
 
   const videos = await readVideos();
+  // Also fills the lists of channels that nobody opens for a while.
+  await storeVideos(videos);
   const sources = await readCaptionSources([...new Set(videos.map(({ id }) => id))]);
   if (!sources) throw new Error('cannot read which videos have captions');
   const queue = pickVideos(videos, new Set(Object.keys(sources)), jobs, now);

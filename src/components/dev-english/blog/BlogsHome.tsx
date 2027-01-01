@@ -13,7 +13,7 @@ import { listPasted, removeStored, type StoredArticle } from '@/lib/dev-english/
 import { SectionBar } from '../SectionBar';
 import { PrimaryButton, SecondaryButton, inputClass } from '../ui';
 import { Chip, IconButton, Segments, SmallButton, quietIconClass } from '../video/controls';
-import { Pager } from './Pager';
+import { Pager } from '../Pager';
 import { PasteArticle } from './PasteArticle';
 import { SavedArticles } from './SavedArticles';
 import { formatDate, getReadHref } from './links';

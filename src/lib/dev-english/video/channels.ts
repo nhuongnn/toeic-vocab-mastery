@@ -5,6 +5,8 @@ import { parseVideoId } from './youtube';
 export const CHANNEL_ID = /^UC[\w-]{22}$/;
 /** The daily job reads every added channel, so an account cannot add them without end. */
 export const MAX_ADDED_CHANNELS = 10;
+/** Fills rows of two and of three. */
+export const VIDEOS_PER_PAGE = 12;
 
 export type ChannelInput = { kind: 'id'; id: string } | { kind: 'path'; path: string } | { kind: 'video'; videoId: string };
 

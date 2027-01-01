@@ -46,6 +46,23 @@ export async function readCaptionSources(ids: string[]): Promise<Record<string, 
   return sources;
 }
 
+/** Every video whose captions AI wrote, also those no longer in the list of a channel. Null when that is unknown. */
+export async function listAiTranscripts(): Promise<{ id: string; title: string; author: string }[] | null> {
+  if (!supabaseAdmin) return null;
+  const { data, error } = await supabaseAdmin
+    .from(TABLE)
+    .select('video_id, title, author')
+    .eq('source', 'ai')
+    .order('updated_at', { ascending: false })
+    .limit(1000)
+    .abortSignal(AbortSignal.timeout(TIMEOUT_MS));
+  if (error) {
+    console.warn('[Dev English] Cannot list AI captions:', error.message);
+    return null;
+  }
+  return data.map(({ video_id, title, author }) => ({ id: video_id, title, author }));
+}
+
 /** Only call this with captions the server itself got from YouTube or Gemini, never with text sent by a browser. */
 export async function shareTranscript({ videoId, title, author, duration, source, lines }: VideoTranscript): Promise<boolean> {
   if (!supabaseAdmin || lines.length === 0 || source === 'pasted') return false;

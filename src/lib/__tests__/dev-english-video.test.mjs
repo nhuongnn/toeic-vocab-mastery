@@ -15,7 +15,7 @@ import { findGrammar, findPhrases, findRepeated } from '../dev-english/video/ins
 import { createNote, deleteNote, findDueCards, findItem, saveNote, setLearning, updateVideo } from '../dev-english/video/notes.ts';
 import { getOverallPercent, isLocalRequest, isOwnPage } from '../dev-english/video/library-server.ts';
 import { pickEnglish } from '../dev-english/video/captions-server.ts';
-import { agreement, parseAiRows, splitSeconds } from '../dev-english/video/ai-captions.ts';
+import { agreement, isCrammed, parseAiRows, splitSeconds } from '../dev-english/video/ai-captions.ts';
 import { cardId, createEmptyProgress, introduceItem, isProgressEmpty, parseBackup, parseProgress } from '../dev-english/progress.ts';
 import { checkTypedItem, itemUsedIn, splitGaps } from '../dev-english/text.ts';
 
@@ -252,6 +252,18 @@ describe('Dev English video: captions by AI', () => {
     assert.deepStrictEqual(parseAiRows('10:01 | One.\n1:01:00 | Two.', 600, 4000).map(({ start }) => start), [601, 3660]);
   });
 
+  it('drops rows that only say that nobody speaks', () => {
+    const cues = parseAiRows('0:01 | One.\n0:05 | NONE\n0:09 | None of them work.', 0, 60);
+    assert.deepStrictEqual(cues.map(({ text }) => text), ['One.', 'None of them work.']);
+  });
+
+  it('notices sentences squeezed into a moment', () => {
+    const row = (start) => ({ text: 'He was dialed into a Unix server', start, end: start + 1 });
+    assert.ok(isCrammed([row(10), row(10.5), row(11), row(15)]));
+    assert.ok(!isCrammed([row(10), row(10.5), row(15)]));
+    assert.ok(!isCrammed([row(10), row(12), row(14)]));
+  });
+
   it('notices when one answer is some seconds off', () => {
     const rows = ['So this is the first one', 'And here comes another sentence', 'We are done with the demo'];
     const cues = (shift) => rows.map((text, at) => ({ text, start: at * 5 + shift, end: at * 5 + shift + 2 }));
@@ -266,7 +278,7 @@ describe('Dev English video: captions by AI', () => {
       assert.strictEqual(parts[0].from, 0);
       assert.strictEqual(parts.at(-1).to, duration);
       parts.slice(1).forEach((part, at) => assert.strictEqual(part.from, parts[at].to));
-      assert.ok(parts.every(({ from, to }) => to > from && to - from <= 360));
+      assert.ok(parts.every(({ from, to }) => to > from && to - from <= (duration <= 2400 ? 120 : 180)));
     }
   });
 });

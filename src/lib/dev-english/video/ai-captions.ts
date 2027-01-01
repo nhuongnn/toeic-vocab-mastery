@@ -4,10 +4,14 @@ import { cuesToLines, type Cue } from './transcript';
 
 /** Gemini reads public YouTube videos through Google's own servers, so it works where YouTube refuses ours. */
 
-/** Keeps one video at about 30 requests: every part is asked for at least twice. */
 export const MAX_AI_SECONDS = 60 * 60;
-/** Gemini loses track of the time in long parts: it was a minute or more off in parts of 9 minutes. */
-const PART_SECONDS = 240;
+/**
+ * Gemini loses track of the time in long parts: it was a minute or more off in parts of 9 minutes, and in one
+ * of 4.6 minutes it slowly fell 10 seconds behind.
+ */
+const PART_SECONDS = 120;
+/** Every part is asked for at least twice, and about 50 requests fit into one run. Longer videos get longer parts. */
+const MAX_PARTS = 20;
 /** Parts asked for at the same time. More would run into the limit of requests a minute. */
 const PARALLEL = 3;
 /** For each model tried. A part normally takes about 5 seconds. */
@@ -19,10 +23,16 @@ const RETRY_AFTER_MS = 10_000;
 const LAST_START_MS = 185_000;
 /** Rows with impossible times that a part may have. More means the other times are wrong too. */
 const MAX_BAD_ROWS = 0.1;
+/** Nobody speaks this fast. Rows like that got their times after Gemini lost track. */
+const MAX_WORDS_A_SECOND = 8;
+/** One can be a start time that is a little off. */
+const MAX_CRAMMED_ROWS = 1;
 /** Answers asked for, at most, until two of them agree. */
 const MAX_ANSWERS = 4;
 const SAME_TIME_SECONDS = 1.5;
 const ENOUGH_AGREEMENT = 0.9;
+/** Below this nobody can tell which answer has the right times. No captions are better than wrong ones. */
+const LEAST_AGREEMENT = 0.5;
 
 const PROMPT = `Transcribe the English speech of this video word for word. Do not summarise, translate or skip anything.
 Write one sentence per line, at most 20 words, as: start time in the video, a space, a vertical bar, a space, the sentence.
@@ -31,13 +41,15 @@ Example:
 Write nothing else. If nobody speaks, write NONE.`;
 
 const ROW = /^\W*((?:\d+:)?\d{1,3}:\d{1,2}(?:\.\d+)?)\W*\|\s*(.+)$/;
+const SILENCE = /^\W*NONE\W*$/;
 /** Slower than almost anybody speaks, so a pause after a sentence does not become a part of it. */
 const SECONDS_PER_LETTER = 0.09;
 
 const readRows = (answer: string) =>
   answer.split('\n').flatMap((row) => {
     const match = row.trim().match(ROW);
-    if (!match) return [];
+    // Gemini also writes NONE with a time, for a pause between two sentences.
+    if (!match || SILENCE.test(match[2])) return [];
     const start = match[1].split(':').reduce((total, part) => total * 60 + Number(part), 0);
     return [{ text: match[2].trim(), start }];
   });
@@ -59,6 +71,15 @@ export function parseAiRows(answer: string, from: number, to: number): Cue[] {
     ...row,
     end: Math.max(row.start + 0.3, Math.min(kept[at + 1]?.start ?? to, row.start + 0.6 + row.text.length * SECONDS_PER_LETTER)),
   }));
+}
+
+/** Several sentences squeezed into a moment: the times around them are wrong too. */
+export function isCrammed(cues: Cue[]): boolean {
+  const crammed = cues.slice(0, -1).filter(({ text, start }, at) => {
+    const count = wordsOf(text).length;
+    return count >= 4 && count > (cues[at + 1].start - start) * MAX_WORDS_A_SECOND;
+  });
+  return crammed.length > MAX_CRAMMED_ROWS;
 }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -97,8 +118,8 @@ async function askForPart(videoId: string, from: number, to: number): Promise<Cu
   });
   const cues = parseAiRows(answer, from, to);
   const count = readRows(answer).length;
-  if (count === 0 && /^\W*NONE\W*$/i.test(answer)) return [];
-  return count > 0 && cues.length >= count * (1 - MAX_BAD_ROWS) ? cues : null;
+  if (count === 0 && /\bNONE\W*$/i.test(answer)) return [];
+  return count > 0 && cues.length >= count * (1 - MAX_BAD_ROWS) && !isCrammed(cues) ? cues : null;
 }
 
 const wordsOf = (text: string) => text.toLowerCase().match(/[a-z0-9']+/g) ?? [];
@@ -157,13 +178,16 @@ async function transcribePart(videoId: string, from: number, to: number, stopAt:
   await Promise.all([ask(), ask()]);
   const bestScore = () => (best as { score: number } | null)?.score ?? 0;
   for (let asked = 2; asked < MAX_ANSWERS && bestScore() < ENOUGH_AGREEMENT; asked++) await ask();
-  const chosen = (best as { cues: Cue[] } | null)?.cues ?? answers[0];
-  if (!chosen) throw new Error(`no usable times between ${from} and ${to} seconds`);
+  const chosen = (best as { cues: Cue[] } | null)?.cues;
+  if (!chosen || bestScore() < LEAST_AGREEMENT) throw new Error(`no usable times between ${from} and ${to} seconds`);
+  if (bestScore() < ENOUGH_AGREEMENT) {
+    console.warn(`[Dev English] AI captions of ${videoId}, ${from}-${to} s: answers agree only ${Math.round(bestScore() * 100)}%`);
+  }
   return chosen;
 }
 
 export function splitSeconds(duration: number): { from: number; to: number }[] {
-  const count = Math.max(1, Math.round(duration / PART_SECONDS));
+  const count = Math.min(MAX_PARTS, Math.max(1, Math.ceil(duration / PART_SECONDS)));
   const size = Math.ceil(duration / count);
   return Array.from({ length: count }, (_, at) => ({ from: at * size, to: Math.min(duration, (at + 1) * size) }));
 }

@@ -270,7 +270,7 @@ Sam trả lời tiếp như đồng nghiệp bình thường: *"Ah, classic. Did
 | `/dev-english/videos` | Mở video YouTube bất kỳ bằng link, video mới của 6 kênh, video đã tải, video đang xem |
 | `/dev-english/videos/watch?v=…` | Xem và luyện nghe một video (giai đoạn 1e) |
 | `/dev-english/notes` | Từ, cụm và ngữ pháp đã lưu từ video |
-| `/dev-english/blogs` | Bài mới của các engineering blog, chọn theo từng trang (giai đoạn 1f) |
+| `/dev-english/blogs` | Bài mới nhất của mọi engineering blog, hoặc chọn theo từng blog (giai đoạn 1f) |
 | `/dev-english/blogs/read?u=…` | Đọc một bài: bản gốc, bản dịch, tóm tắt, hỏi AI |
 | `/dev-english/lexicon` | Từ vựng, cụm từ, cấu trúc câu và ngữ pháp hay gặp trong mọi video và blog, kèm câu thật (giai đoạn 1g) |
 | `/dev-english/phrasebook` | Tra cụm theo tình huống, có nút copy, dùng ngay khi làm việc |
@@ -555,6 +555,7 @@ Hạn chế:
 Làm ngày 30/12/2026. Blog có sẵn: Netflix, Uber, Spotify, Grab, Anthropic, OpenAI, nằm trong `src/data/dev-english/blogs.ts`.
 
 - **Danh sách bài** (`/api/dev-english/blogs/posts`): đọc RSS hoặc Atom, mới nhất trước. Uber và Anthropic không có feed nên đọc thẳng trang danh sách. OpenAI lọc theo mục Engineering trong feed chung. Mỗi lần lấy, bài mới được ghi vào bảng Supabase `dev_english_blog_posts` (xem bên dưới) và danh sách đọc từ bảng đó, 10 bài một trang, nên bài đã rời khỏi feed vẫn còn. Chưa có bảng hoặc database lỗi thì chia trang ngay trên danh sách của trang gốc. Bài cũ hơn lần lấy đầu tiên mở bằng link. Danh sách được lấy khi mở trang, dùng lại tối đa khoảng 30 phút (CDN 15 phút, máy chủ 15 phút), và lâu hơn khi trang đó từ chối. Nút làm mới hỏi thẳng trang gốc, tối đa mỗi phút một lần.
+- **Mục Mới nhất** (1/1/2027, mở sẵn, `/api/dev-english/blogs/latest`): bài của mọi blog đang có trong danh sách của người học, gộp lại, mới nhất trước. Đầu trang 1 có một hàng nhỏ gồm bài mới nhất của từng blog; blog không có bài này trong danh sách bên dưới đứng trước. Blog nào từ chối hoặc trả lời quá 8 giây thì trang ghi tên blog đó và vẫn hiện bài đã lưu. Hỏi hết các blog mất vài giây, nên trang hiện ngay bài đã có trong database (`stored=1`), rồi cập nhật khi có trả lời. Mục "Bài mới" cũ đổi tên thành "Theo blog".
 - **Thêm, xoá blog**: tối đa 30 blog tự thêm. Dán link trang blog hoặc link RSS, app tự tìm feed. Xoá được cả blog có sẵn, có Hoàn tác và thêm lại từ nút dấu cộng. Nằm trong `blogs` của tiến độ nên được đồng bộ và sao lưu cùng.
 - **App Android chưa biết `blogs`** và bỏ mất trường này khi lưu. `sync.ts` coi việc thiếu cả trường là "không biết" chứ không phải "đã xoá", nên trình duyệt đã từng đồng bộ sẽ ghi lại.
 - **Đọc bài** (`/api/dev-english/blogs/article`): Readability tìm phần bài, rồi đổi thành các khối Markdown, code và ảnh. HTML của trang không được giữ lại, nên không có gì trong đó chạy được. Trang bài của Netflix từ chối máy chủ, nên nội dung lấy từ feed.

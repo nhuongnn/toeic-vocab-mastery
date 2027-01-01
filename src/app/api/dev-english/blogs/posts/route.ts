@@ -29,14 +29,14 @@ export async function GET(request: NextRequest) {
       fresh = await load();
       await storePosts(source, fresh);
     }
-    const stored = await readPosts(source, page);
+    const stored = await readPosts([source], page);
     // With the 15 minutes the server keeps a list, what is shown is at most half an hour old. Later pages
     // are not kept: an old copy next to a new first page would leave out the posts in between.
     if (stored) return answer(stored, refresh || page > 1 ? 0 : 900);
     fresh ??= await load();
     return answer({ posts: fresh.slice((page - 1) * POSTS_PER_PAGE, page * POSTS_PER_PAGE), total: fresh.length }, 0);
   } catch (err) {
-    const stored = refresh || page > 1 ? null : await readPosts(source, page);
+    const stored = refresh || page > 1 ? null : await readPosts([source], page);
     return stored ? answer(stored, 60) : answerFailure(err, 'Chưa lấy được danh sách bài của blog này.');
   }
 }

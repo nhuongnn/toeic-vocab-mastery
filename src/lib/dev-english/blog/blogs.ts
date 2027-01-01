@@ -3,6 +3,9 @@ import { engineeringBlogs, type EngineeringBlog } from '@/data/dev-english/blogs
 
 export const MAX_ADDED_BLOGS = 30;
 export const POSTS_PER_PAGE = 10;
+/** One list can show the posts of this many blogs. Above the built-in and added ones together, since undoing a deletion can go over the limit. */
+const MAX_LISTED_BLOGS = 50;
+const MAX_ID = 500;
 
 /** An https address without what only tracks the reader. Null when it is not one. */
 export function cleanUrl(input: string): string | null {
@@ -25,6 +28,13 @@ export function cleanUrl(input: string): string | null {
 
 /** Equal for two links to the same page. */
 export const getPageKey = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '').replace(/[?#].*$/, '').replace(/\/+$/, '').toLowerCase();
+
+/** The ids of blogs in a request. Null when one is wrong, or there are none or too many. */
+export function readBlogIds(values: string[]): string[] | null {
+  const ids = [...new Set(values)];
+  const isFine = (id: string) => id.length <= MAX_ID && /^https:\/\/[^\s"\\]+$/.test(id);
+  return ids.length > 0 && ids.length <= MAX_LISTED_BLOGS && ids.every(isFine) ? ids : null;
+}
 
 const isBuiltIn = (id: string) => engineeringBlogs.some((blog) => blog.id === id);
 

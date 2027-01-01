@@ -14,20 +14,20 @@ import { SectionBar } from '../SectionBar';
 import { PrimaryButton, SecondaryButton, inputClass } from '../ui';
 import { Chip, IconButton, Segments, SmallButton, quietIconClass } from '../video/controls';
 import { Pager } from '../Pager';
+import { LatestPosts } from './LatestPosts';
 import { PasteArticle } from './PasteArticle';
+import { FOCUS, PostRow, TITLE } from './PostRow';
 import { SavedArticles } from './SavedArticles';
-import { formatDate, getReadHref } from './links';
-
-const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500';
-const TITLE = `text-base font-semibold leading-snug text-slate-100 hover:underline ${FOCUS}`;
+import { getReadHref } from './links';
 
 const LISTS = [
-  { id: 'blogs', label: 'Bài mới' },
+  { id: 'latest', label: 'Mới nhất' },
+  { id: 'blogs', label: 'Theo blog' },
   { id: 'saved', label: 'Đã lưu' },
 ] as const;
 type List = (typeof LISTS)[number]['id'];
-/** Kept until the page is reloaded, so coming back from a saved article shows the saved ones again. */
-let lastList: List = 'blogs';
+/** Kept until the page is reloaded, so coming back from an article shows the same list again. */
+let lastList: List = 'latest';
 
 export function BlogsHome() {
   const mounted = useMounted();
@@ -44,7 +44,9 @@ export function BlogsHome() {
       </header>
       <OpenAny />
       <Segments label="Danh sách" options={LISTS} value={list} onChange={choose} />
-      {mounted && (list === 'saved' ? <SavedArticles /> : <Blogs />)}
+      {mounted && list === 'latest' && <LatestPosts />}
+      {mounted && list === 'blogs' && <Blogs />}
+      {mounted && list === 'saved' && <SavedArticles />}
     </div>
   );
 }
@@ -374,13 +376,7 @@ function Posts({ blog, refreshed, onPaste }: { blog: EngineeringBlog; refreshed?
       )}
       {posts.length > 0 && (
         <ul className="divide-y divide-slate-800">
-          {posts.map(({ url, title, publishedAt, excerpt }) => (
-            <li key={url} className="space-y-1 py-4 first:pt-0">
-              <Link href={getReadHref(url, blog.id, publishedAt)} lang="en" className={TITLE}>{title}</Link>
-              {excerpt && <p lang="en" className="line-clamp-2 text-sm leading-relaxed text-slate-400">{excerpt}</p>}
-              {publishedAt && <p className="text-sm tabular-nums text-slate-500">{formatDate(publishedAt)}</p>}
-            </li>
-          ))}
+          {posts.map((post) => <PostRow key={post.url} post={post} blogId={blog.id} />)}
         </ul>
       )}
       {feed.state === 'ready' && <Pager page={page} total={feed.total} perPage={POSTS_PER_PAGE} onChange={turnTo} />}

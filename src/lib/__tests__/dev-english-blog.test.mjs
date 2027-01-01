@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert';
 import { parseHTML } from 'linkedom';
 import { engineeringBlogs } from '../../data/dev-english/blogs.ts';
-import { addBlog, cleanUrl, findBuiltIn, getPageKey, listBlogs, removeBlog } from '../dev-english/blog/blogs.ts';
+import { addBlog, cleanUrl, findBuiltIn, getPageKey, listBlogs, readBlogIds, removeBlog } from '../dev-english/blog/blogs.ts';
 import { parsePlainText, toBlocks, toPlainText, toText } from '../dev-english/blog/blocks.ts';
 import { findFeedLinks, isFeed, parseFeed, parseListing, parsePage } from '../dev-english/blog/feed.ts';
 import { parseInline, parseMarkdown } from '../dev-english/blog/markdown.ts';
@@ -29,6 +29,13 @@ describe('Dev English blogs: the list', () => {
     assert.ok(!isProgressEmpty(added));
     assert.deepStrictEqual(parseProgress(JSON.stringify(added)).blogs, added.blogs);
     assert.deepStrictEqual(removeBlog(added, extra.id, at(2)).blogs, {});
+  });
+
+  it('reads the blogs of a request and refuses a wrong one', () => {
+    const ids = engineeringBlogs.map(({ id }) => id);
+    assert.deepStrictEqual(readBlogIds([...ids, ids[0]]), ids);
+    for (const wrong of [[], [''], ['http://a.com/feed'], ['https://a.com/"x'], [`https://a.com/${'x'.repeat(500)}`]]) assert.strictEqual(readBlogIds(wrong), null);
+    assert.strictEqual(readBlogIds(Array.from({ length: 51 }, (_, at) => `https://a.com/${at}`)), null);
   });
 
   it('removes a built-in blog, also after saving, and brings it back', () => {

@@ -331,6 +331,20 @@ export interface BlogPost {
   excerpt: string;
 }
 
+/** A post in a list of several blogs. */
+export interface LatestPost extends BlogPost {
+  blogId: string;
+}
+
+export interface LatestPage {
+  posts: LatestPost[];
+  total: number;
+  /** Blogs that could not be asked for new posts. */
+  missing?: string[];
+  /** The newest post of each blog, so those that post rarely are seen too. Only on the first page. */
+  newest?: LatestPost[];
+}
+
 /** A piece of an article. Text is Markdown. Code and images are never sent to be translated. */
 export type ArticleBlock =
   | { type: 'text'; md: string }

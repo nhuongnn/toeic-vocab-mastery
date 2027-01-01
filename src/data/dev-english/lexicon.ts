@@ -1,0 +1,218 @@
+import type { StudyKind } from '@/types/dev-english';
+import { spokenGrammar, spokenPhrases } from './video-patterns';
+
+/**
+ * The English that came back most in 70 videos and 50 blog articles, counted on 2027-01-01.
+ * The daily job adds entries to these: see src/lib/dev-english/lexicon/job.ts.
+ */
+export interface LexiconEntry {
+  /** Counts and examples in the database are stored under it, so it must not change. */
+  id: string;
+  kind: StudyKind;
+  title: string;
+  meaningVi: string;
+  useVi: string;
+  /** Regex source, case-insensitive. Apostrophes are straight. */
+  match: string;
+}
+
+type Row = [title: string, match: string, meaningVi: string, useVi: string];
+
+/** The Vietnamese letters go, so this is only used for English titles. */
+export const toEntryId = (kind: StudyKind, title: string) => `${kind}-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
+
+const list = (kind: StudyKind, rows: Row[]): LexiconEntry[] =>
+  rows.map(([title, match, meaningVi, useVi]) => ({ id: toEntryId(kind, title), kind, title, match, meaningVi, useVi }));
+
+const WORDS: Row[] = [
+  ['ensure', 'ensur(?:e|es|ed|ing)', 'đảm bảo', 'Trang trọng hơn "make sure", hay gặp khi viết. Theo sau là (that) + mệnh đề hoặc danh từ.'],
+  ['require', 'requir(?:e|es|ed|ing)', 'cần có, đòi hỏi', 'Nói điều kiện bắt buộc. Chủ ngữ thường là hệ thống hay cách làm. Không thêm "to" trước danh từ.'],
+  ['provide', 'provid(?:e|es|ed|ing)', 'cung cấp, đưa ra', 'Dùng "provide A with B" hoặc "provide B to A".'],
+  ['allow', 'allow(?:s|ed|ing)?', 'cho phép, giúp có thể', 'Theo mẫu "allow + ai + to V". Đừng bỏ "to" như với "let".'],
+  ['avoid', 'avoid(?:s|ed|ing)?', 'tránh', 'Theo sau là danh từ hoặc V-ing, không dùng "avoid to".'],
+  ['handle', 'handl(?:e|es|ed|ing)', 'xử lý, lo phần', 'Nói phần nào chịu trách nhiệm cho việc gì: lỗi, request, trường hợp đặc biệt.'],
+  ['improve', 'improv(?:e|es|ed|ing)', 'cải thiện', 'Theo sau thẳng là thứ được cải thiện. Danh từ là "improvement in/to".'],
+  ['reduce', 'reduc(?:e|es|ed|ing)', 'giảm bớt', 'Đi với "by" cho mức giảm và "to" cho giá trị còn lại.'],
+  ['introduce', 'introduc(?:e|es|ed|ing)', 'đưa vào, gây ra', 'Dùng cả cho thứ mới được thêm và cho hậu quả như lỗi, độ trễ.'],
+  ['maintain', 'maintain(?:s|ed|ing)?', 'duy trì, bảo trì', 'Dùng cho code, tài liệu, và cho việc giữ một mức nào đó không đổi.'],
+  ['replace', 'replac(?:e|es|ed|ing)', 'thay thế', 'Dùng "replace A with B": A là thứ cũ, B là thứ mới.'],
+  ['remain', 'remain(?:s|ed|ing)?', 'vẫn còn, vẫn là', 'Theo sau là tính từ hoặc danh từ. Trang trọng hơn "stay" và "still be".'],
+  ['expect', 'expect(?:s|ed|ing)?', 'mong đợi, cho là sẽ', 'Theo sau là to V, hoặc "expect + ai/cái gì + to V". Thể bị động "as expected" rất hay gặp.'],
+  ['assume', 'assum(?:e|es|ed|ing)', 'giả định, cho rằng', 'Nói điều coi là đúng mà chưa kiểm tra.'],
+  ['consider', 'consider(?:s|ed|ing)?', 'cân nhắc, coi là', 'Nghĩa cân nhắc đi với V-ing, không đi với to V.'],
+  ['notice', 'notic(?:e|es|ed|ing)', 'để ý thấy', 'Tự nhận ra khi đang nhìn hay dùng. Khác với "realize" là hiểu ra trong đầu.'],
+  ['verify', 'verif(?:y|ies|ied|ying)', 'kiểm chứng', 'Kiểm tra xem có đúng không. "Check" nhẹ và thân mật hơn.'],
+  ['identify', 'identif(?:y|ies|ied|ying)', 'xác định, nhận ra', 'Chỉ ra đúng thứ cần tìm: nguyên nhân, mẫu chung, vấn đề.'],
+  ['decide', 'decid(?:e|es|ed|ing)', 'quyết định', 'Theo sau là to V, whether, hoặc what/how + to V.'],
+  ['affect', 'affect(?:s|ed|ing)?', 'ảnh hưởng tới', 'Là động từ, không cần giới từ. Danh từ tương ứng là "effect on".'],
+  ['prevent', 'prevent(?:s|ed|ing)?', 'ngăn không cho', 'Dùng "prevent + ai/cái gì + from + V-ing".'],
+  ['achieve', 'achiev(?:e|es|ed|ing)', 'đạt được', 'Đi với mục tiêu hay kết quả phải cố gắng mới có.'],
+  ['mention', 'mention(?:s|ed|ing)?', 'nhắc tới', 'Theo sau thẳng là danh từ, không có "about".'],
+  ['matter', "matter(?:s|ed)|(?:doesn't|don't|didn't|not|does|really|actually|things that) matter", 'quan trọng, có ảnh hưởng', 'Là động từ: "it matters", "it doesn\'t matter". Không dùng "is matter".'],
+  ['include', 'includ(?:e|es|ed|ing)', 'bao gồm', '"Including" đứng trước ví dụ, sau một danh từ chung.'],
+  ['apply', 'appl(?:y|ies|ied|ying)', 'áp dụng, đúng với', 'Đi với "to": một quy tắc đúng với một trường hợp.'],
+  ['available', 'available', 'có sẵn, dùng được', 'Đi với "to" cho người dùng, "in" hoặc "for" cho nơi và mục đích.'],
+  ['specific', 'specific', 'cụ thể, riêng', 'Dùng khi cần chính xác hơn "certain". "Specific to" nghĩa là chỉ có ở.'],
+  ['particular', 'particular', 'cụ thể này, riêng', 'Nhấn vào đúng một cái đang nói tới: "this particular…".'],
+  ['existing', 'existing', 'hiện có, có từ trước', 'Đứng trước danh từ, đối lại với "new".'],
+  ['separate', 'separate', 'riêng, tách biệt', 'Là tính từ khi đứng trước danh từ. Viết "separate", không phải "seperate".'],
+  ['entire', 'entire', 'toàn bộ', 'Đứng sau "the" hoặc "an": "the entire…". Mạnh hơn "whole" một chút.'],
+  ['actual', 'actual', 'thực sự, thật', 'Đối lại với điều dự tính hay hình dung. Không có nghĩa là "hiện tại".'],
+  ['consistent', 'consistent', 'nhất quán, ổn định', 'Nói kết quả giống nhau mỗi lần. "Consistent with" là khớp với.'],
+  ['reliable', 'reliable', 'đáng tin, chạy ổn định', 'Nói thứ không hay hỏng. Trạng từ là "reliably".'],
+  ['relevant', 'relevant', 'liên quan, đúng thứ cần', 'Đi với "to". Hẹp hơn "related": có ích cho việc đang làm.'],
+  ['significant', 'significant(?:ly)?', 'đáng kể', 'Dùng cho thay đổi đủ lớn để quan tâm. Trạng từ thường đứng trước so sánh hơn.'],
+  ['efficient', 'efficient(?:ly)?', 'hiệu quả, ít tốn', 'Nói về ít tốn tài nguyên hay thời gian. "Effective" là đạt được kết quả.'],
+  ['obvious', 'obvious', 'hiển nhiên, dễ thấy', 'Hay dùng với phủ định để nói một vấn đề khó nhận ra.'],
+  ['likely', '(?:un)?likely', 'có khả năng, có lẽ', '"Be likely to V" là dễ xảy ra. Là tính từ dù có đuôi -ly.'],
+  ['familiar', 'familiar', 'quen, biết rồi', 'Người "familiar with" một thứ; một thứ "familiar to" người.'],
+  ['actually', 'actually', 'thật ra, thực sự', 'Sửa lại một hiểu lầm hoặc nhấn vào sự thật. Không có nghĩa là "hiện nay".'],
+  ['basically', 'basically', 'về cơ bản, nói gọn lại', 'Mở đầu một câu giải thích rút gọn. Chủ yếu dùng khi nói.'],
+  ['probably', 'probably', 'có lẽ', 'Khá chắc nhưng chưa chắc hẳn. Đứng trước động từ thường, sau "be".'],
+  ['typically', 'typically', 'thường thì', 'Nói điều đúng trong phần lớn trường hợp. Hơi trang trọng hơn "usually".'],
+  ['automatically', 'automatically', 'tự động', 'Nói việc hệ thống tự làm, không cần ai bấm.'],
+  ['immediately', 'immediately', 'ngay lập tức', 'Trang trọng hơn "right away".'],
+  ['directly', 'directly', 'trực tiếp, thẳng', 'Nói không qua bước hay lớp trung gian nào.'],
+  ['completely', 'completely', 'hoàn toàn', 'Hay đứng trước "different" và trước động từ chính.'],
+  ['eventually', 'eventually', 'cuối cùng thì, rồi cũng', 'Sau một thời gian. Không có nghĩa là "có thể".'],
+  ['currently', 'currently', 'hiện tại', 'Nói tình trạng bây giờ, ngầm ý có thể thay đổi.'],
+  ['essentially', 'essentially', 'thực chất là', 'Rút về bản chất. Gần với "basically" nhưng viết được cả trong bài.'],
+  ['roughly', 'roughly', 'khoảng, xấp xỉ', 'Đứng trước con số ước lượng.'],
+  ['especially', 'especially', 'nhất là', 'Nêu trường hợp đúng hơn cả. Hay đi với "when", "if", "for".'],
+  ['specifically', 'specifically', 'cụ thể là, riêng cho', 'Thu hẹp ý vừa nói, hoặc nói làm riêng cho một mục đích.'],
+  ['otherwise', 'otherwise', 'nếu không thì', 'Nêu hậu quả khi không làm điều vừa nói.'],
+  ['however', 'however', 'tuy nhiên', 'Chủ yếu khi viết, có dấu phẩy theo sau. Khi nói thường dùng "but".'],
+  ['whether', 'whether', 'liệu có… hay không', 'Dùng sau "know, decide, check". Sau giới từ phải dùng "whether", không dùng "if".'],
+  ['unless', 'unless', 'trừ khi', 'Đã mang nghĩa phủ định, nên không thêm "not" phía sau.'],
+  ['whenever', 'whenever', 'mỗi khi, bất cứ khi nào', 'Nói việc lặp lại mỗi lần điều kiện xảy ra.'],
+  ['within', 'within', 'trong vòng, bên trong', 'Nhấn là không vượt ra ngoài một giới hạn, một khoảng thời gian.'],
+  ['across', 'across', 'trên khắp, xuyên suốt', 'Nói nhiều nơi cùng lúc: nhiều team, nhiều service, nhiều máy.'],
+  ['beyond', 'beyond', 'vượt ra ngoài, hơn cả', 'Nói đi quá một giới hạn hay phạm vi.'],
+  ['along', 'along', 'dọc theo, cùng', 'Thường nằm trong "along with" và "along the way".'],
+  ['approach', 'approach(?:es)?', 'cách tiếp cận, cách làm', 'Đi với "to": "an approach to + N/V-ing".'],
+  ['issue', 'issues?', 'vấn đề, lỗi', 'Trung tính và nhẹ hơn "problem". Hay đi với "with".'],
+  ['impact', 'impacts?', 'tác động', 'Danh từ đi với "on". Hay gặp khi nói kết quả hay sự cố.'],
+  ['purpose', 'purposes?', 'mục đích', '"The purpose of…" nêu lý do tồn tại. "On purpose" là cố ý.'],
+  ['effort', 'efforts?', 'công sức', 'Nói lượng việc phải bỏ ra. Hay đi với "put… into" và "take".'],
+  ['benefit', 'benefits?', 'lợi ích', 'Danh từ đi với "of". Động từ là "benefit from".'],
+  ['difference', 'differences?', 'sự khác nhau', 'Theo mẫu "the difference between A and B".'],
+  ['behavior', 'behaviou?rs?', 'cách hoạt động, hành vi', 'Dùng cho cả phần mềm, không chỉ cho người.'],
+];
+
+const PHRASES: Row[] = [
+  ['at a time', 'at a time', 'mỗi lần', 'Đứng sau con số: làm từng cái một.'],
+  ['in this case', 'in (?:this|that) case', 'trong trường hợp này', 'Quay về ví dụ đang nói.'],
+  ['as well as', 'as well as', 'cũng như, và cả', 'Nối hai thứ ngang hàng. Theo sau là danh từ hoặc V-ing.'],
+  ['in order to', 'in order to', 'để mà', 'Nêu mục đích, rõ và trang trọng hơn chỉ dùng "to".'],
+  ['along the way', 'along the way', 'trong quá trình đó', 'Nói những điều xảy ra hay học được trong lúc làm.'],
+  ['go back to', '(?:go(?:es|ing)?|went) back to', 'quay lại', 'Trở về một chỗ, một bước trước đó.'],
+  ['over time', 'over time', 'dần dần, theo thời gian', 'Nói thay đổi diễn ra từ từ.'],
+  ['based on', 'based on', 'dựa trên', 'Nêu căn cứ. Không dùng "base on".'],
+  ['part of', 'part of', 'một phần của', '"Part of" thường không cần "a" phía trước.'],
+  ['even though', 'even though', 'mặc dù', 'Mạnh hơn "although". Theo sau là mệnh đề, và không dùng thêm "but".'],
+  ['depend on', 'depend(?:s|ed|ing)? on', 'phụ thuộc vào, tuỳ vào', 'Luôn đi với "on". "Depending on" mở đầu một điều kiện.'],
+  ['think about', '(?:think(?:s|ing)?|thought) about', 'nghĩ về, cân nhắc', 'Nghĩ kỹ về một chủ đề. "Think of" là nảy ra hoặc hình dung như.'],
+  ['work on', 'work(?:s|ed|ing)? on', 'làm, phát triển', 'Nói việc hay dự án đang làm.'],
+  ['work with', 'work(?:s|ed|ing)? with', 'làm việc với, dùng', 'Đi với người, công cụ hoặc dữ liệu.'],
+  ['focus on', 'focus(?:es|ed|ing)? on', 'tập trung vào', 'Nói phần được ưu tiên. Theo sau là danh từ hoặc V-ing.'],
+  ['find out', '(?:find(?:s|ing)?|found) out', 'tìm hiểu ra, biết được', 'Có được một thông tin. "Figure out" là tự suy nghĩ ra.'],
+  ['care about', 'car(?:e|es|ed|ing) about', 'quan tâm tới', 'Hay dùng để nói thứ gì thực sự quan trọng với người dùng.'],
+  ['aware of', 'aware of', 'biết tới, để ý tới', 'Theo sau động từ "be". Theo mệnh đề thì dùng "aware that".'],
+  ['similar to', 'similar to', 'giống với', 'Đi với "to", không đi với "with".'],
+  ['compared to', 'compared (?:to|with)', 'so với', 'Đứng sau một con số hay kết quả để đối chiếu.'],
+  ['along with', 'along with', 'cùng với', 'Thêm một thứ đi kèm.'],
+  ['at some point', 'at some point', 'một lúc nào đó', 'Nói thời điểm chưa rõ, cả quá khứ lẫn tương lai.'],
+  ['at this point', 'at this point', 'tới lúc này', 'Tóm lại tình trạng hiện giờ trước khi đi tiếp.'],
+  ['at the same time', 'at the same time', 'cùng lúc; mặt khác', 'Vừa chỉ thời gian, vừa dùng để nêu một ý trái lại.'],
+  ['in the real world', 'in the real world|in the wild', 'trong thực tế', 'Đối lại với ví dụ và môi trường thử.'],
+  ['in the first place', 'in the first place', 'ngay từ đầu', 'Hỏi hay nói về lý do gốc của một việc.'],
+  ['in real time', 'in real time', 'theo thời gian thực', 'Khi đứng trước danh từ thì viết "real-time".'],
+  ['ahead of time', 'ahead of time', 'từ trước', 'Nói việc chuẩn bị sớm.'],
+  ['on the fly', 'on the fly', 'ngay lúc đang chạy', 'Nói thứ được tạo ra khi cần, không chuẩn bị trước.'],
+  ['as a result', 'as a result', 'kết quả là', 'Nêu hậu quả. "As a result of" đi với danh từ.'],
+  ['in addition to', 'in addition to', 'ngoài ra còn', 'Theo sau là danh từ hoặc V-ing.'],
+  ['in front of', 'in front of', 'phía trước', 'Nói cả vị trí thật lẫn vị trí trong kiến trúc.'],
+  ['at a high level', 'at a high level', 'nhìn tổng quát', 'Báo trước là chỉ nói ý chính, chưa vào chi tiết.'],
+  ['by the way', 'by the way', 'tiện thể', 'Chen một ý phụ vào câu chuyện.'],
+  ['to be honest', 'to be honest|honestly', 'nói thật thì', 'Mở đầu một ý kiến thẳng thắn. Thân mật.'],
+  ['something like that', 'something like that', 'đại loại thế', 'Đặt cuối câu khi chỉ nói áng chừng.'],
+  ['let me know', 'let me know', 'cho mình biết nhé', 'Rất hay dùng trong chat khi chờ trả lời.'],
+  ['take advantage of', '(?:tak(?:e|es|ing)|took) (?:full )?advantage of', 'tận dụng', 'Nói dùng được lợi thế có sẵn. Với người thì có nghĩa xấu là lợi dụng.'],
+  ['take care of', '(?:tak(?:e|es|ing)|took) care of', 'lo phần, xử lý', 'Nói ai hay cái gì sẽ làm việc đó thay mình.'],
+  ['get back to', '(?:get(?:s|ting)?|got) back to', 'quay lại, trả lời sau', 'Với người: trả lời sau. Với việc: làm tiếp.'],
+  ['run out of', '(?:run(?:s|ning)?|ran) out of', 'hết, cạn', 'Nói hết bộ nhớ, thời gian, hạn mức.'],
+  ['show up', 'show(?:s|ed|ing)? up', 'xuất hiện, hiện ra', 'Nói lỗi, dữ liệu hay người xuất hiện ở đâu đó.'],
+  ['break down', '(?:break(?:s|ing)?|broke|broken) (?:it |this |that |them )?down', 'chia nhỏ, phân tích', 'Chia một việc lớn thành phần nhỏ. Hay đi với "into".'],
+  ['go wrong', '(?:go(?:es|ing)?|went|gone) wrong', 'hỏng, trục trặc', 'Nói chung là có gì đó sai, chưa rõ nguyên nhân.'],
+  ['lead to', '(?:lead(?:s|ing)?|led) to', 'dẫn tới', 'Nêu hậu quả. Theo sau là danh từ hoặc V-ing. Quá khứ viết "led".'],
+  ['result in', 'result(?:s|ed|ing)? in', 'gây ra, cho kết quả là', '"Result in" đứng trước hậu quả, "result from" đứng trước nguyên nhân.'],
+  ['respond to', 'respond(?:s|ed|ing)? to', 'phản hồi, trả lời', 'Luôn có "to" trước người hay thứ được trả lời.'],
+  ['refer to', 'refer(?:s|red|ring)? to', 'nói tới, gọi là', 'Dùng khi giải thích một tên gọi. "Referred to as" là được gọi là.'],
+  ['interact with', 'interact(?:s|ed|ing)? with', 'tương tác với', 'Nói người dùng hay hệ thống làm việc với nhau.'],
+  ['responsible for', 'responsible for', 'chịu trách nhiệm', 'Nêu nhiệm vụ của người hay của một component. Theo sau là danh từ hoặc V-ing.'],
+  ['regardless of', 'regardless of', 'bất kể', 'Nói điều kiện không làm thay đổi kết quả.'],
+  ['due to', 'due to', 'do, vì', 'Theo sau là danh từ. Với mệnh đề thì dùng "because".'],
+  ['a set of', 'a (?:\\w+ )?set of', 'một bộ, một nhóm', 'Nói nhiều thứ đi cùng nhau thành một bộ.'],
+  ['a wide range of', 'a (?:wide |broad )?(?:range|variety) of', 'nhiều loại', 'Nói sự đa dạng, hay gặp khi viết.'],
+  ['a lot more', '(?:a lot|much|way) (?:more|less|better|easier|faster|harder)', 'hơn nhiều', 'Nhấn vào so sánh hơn. Không dùng "very" trước so sánh hơn.'],
+  ['the rest of', 'the rest of', 'phần còn lại', 'Nói những gì chưa được nhắc tới.'],
+  ['use case', 'use cases?', 'tình huống sử dụng', 'Nói một nhu cầu cụ thể mà tính năng giải quyết.'],
+  ['starting point', 'starting points?', 'điểm bắt đầu', 'Nói bản đầu để từ đó làm tiếp: "a good starting point".'],
+  ['not a big deal', '(?:not|no|isn\'t) (?:a |that )?big (?:of a )?deal', 'không có gì to tát', 'Trấn an là vấn đề nhỏ. Thân mật.'],
+  ['in a way', 'in (?:such )?a way|in some way', 'theo một cách', '"In a way that…" nêu cách làm. Đứng một mình thì có nghĩa là "ở một khía cạnh nào đó".'],
+];
+
+const PATTERNS: Row[] = [
+  ['allow + O + to V', 'allow(?:s|ed|ing)? (?:you|us|me|them|it|(?:the |our |your |a )?\\w+) to \\w+', 'giúp ai hay cái gì có thể làm', 'Câu chuẩn để nói lợi ích của một tính năng. Luôn có người hoặc vật đứng giữa.'],
+  ['make sure (that) + clause', "mak(?:e|es|ing) sure (?:that|you|we|i|it|your|the|our|they|there)", 'đảm bảo rằng', 'Mệnh đề phía sau dùng thì hiện tại, kể cả khi nói về sau này.'],
+  ['instead of + V-ing', 'instead of (?:just |simply |always )?\\w+ing', 'thay vì làm', 'Sau "of" là V-ing. So cách cũ với cách mới.'],
+  ['without + V-ing', 'without (?:ever |even )?(?!string|anything|nothing|something|everything)\\w{2,}ing', 'mà không cần làm', 'Nói lợi ích: đạt kết quả mà bỏ được một bước.'],
+  ['by + V-ing', 'by (?:simply |just |only )?(?!using\\b|nothing|being\\b|anything|everything|something|building\\b)\\w{2,}ing', 'bằng cách làm', 'Trả lời cho câu hỏi làm thế nào.'],
+  ['the way (that) + clause', "the way (?:that|you|we|i|it|they|this)", 'cách mà', 'Không thêm "how" phía sau: dùng "the way" hoặc "how", không dùng cả hai.'],
+  ['what + S + V + is', "what (?:you|we|i|they|it) (?:\\w+ ){1,4}is", 'điều mà… là', 'Đưa ý chính xuống cuối câu để nhấn. Nghe rất tự nhiên khi giải thích.'],
+  ['the more…, the more', 'the (?:more|less|bigger|longer|better|faster|larger)[^.?!]{3,50}?,? the (?:more|less|better|worse|harder|faster|easier|slower|bigger|higher)', 'càng… càng', 'Hai vế đều có "the" và so sánh hơn.'],
+  ['not only… but also', 'not (?:only|just)[^.?!]{3,70}?but(?: also)?', 'không chỉ… mà còn', 'Hai vế phải cùng loại từ.'],
+  ['need to be + V3', 'needs? to be \\w+(?:ed|en|ne|t)', 'cần được làm', 'Nói việc phải làm mà không cần nêu ai làm.'],
+  ['be supposed to V', "(?:'m|'re|'s|is|are|was|were|not) supposed to \\w+", 'đáng lẽ phải, có nhiệm vụ', 'Nói điều dự kiến. Ở quá khứ thường ngầm ý là đã không xảy ra.'],
+  ['be able to V', "(?:be|been|being|is|are|was|were|'re|'m|'s) able to \\w+", 'có thể, làm được', 'Dùng khi không dùng được "can": sau will, should, have.'],
+  ['be designed to V', '(?:designed|built|meant|intended) to \\w+', 'được làm ra để', 'Nêu mục đích của một hệ thống hay tính năng.'],
+  ['be likely to V', '(?:more |less |most |very )?(?:un)?likely to \\w+', 'có khả năng sẽ', 'Nói khả năng xảy ra. Thêm "more/less" để so sánh.'],
+  ['tend to V', 'tend(?:s|ed)? to \\w+', 'thường có xu hướng', 'Nói điều hay xảy ra nhưng không phải luôn luôn.'],
+  ['it takes + time + to V', '(?:it|that|this) (?:takes|took|can take|will take|would take|might take)(?: \\w+){0,4}? (?:time|while|seconds?|minutes?|hours?|days?|weeks?|months?|years?|effort)(?: for \\w+)? to \\w+', 'mất bao lâu để', 'Chủ ngữ thường là "it". Thêm người sau "take" nếu cần.'],
+  ['there is no need to V', "(?:no need to|don't (?:need|have) to|doesn't (?:need|have) to|didn't (?:need|have) to) \\w+", 'không cần phải', '"Don\'t have to" là không cần. "Must not" mới là cấm.'],
+  ["it's hard to V", "(?:it's|it is|it was|that's|is|are) (?:\\w+ )?(?:hard|difficult|easy|important|possible|impossible|better|safe|worth \\w+ing)(?:er)? to \\w+", 'làm gì thì khó, dễ, quan trọng', 'Đưa nhận xét lên trước, việc cần làm ra sau.'],
+  ['whether… or', 'whether[^.?!]{3,60}? or \\w+', 'dù là… hay', 'Nêu hai khả năng. Cũng dùng để nói kết quả không đổi trong cả hai.'],
+  ['so that + clause', "so that (?:you|we|i|it|they|the|your|our|each|when|if)", 'để mà', 'Nêu mục đích. Phía sau thường có can, could, will.'],
+  ['which means (that)', '(?:which|that|this) means', 'điều đó có nghĩa là', 'Nối một sự thật với hậu quả của nó.'],
+  ['which is why', "(?:which|that|this) is why|that's why", 'đó là lý do', 'Nêu lý do trước, kết quả sau.'],
+  ['think of A as B', '(?:think(?:ing)?|thought) (?:of|about)(?: \\w+){1,5}? as', 'hình dung A như B', 'Câu mở đầu quen thuộc để giải thích bằng so sánh.'],
+  ['have to V', "(?:have|has|had|having|'ll have) to \\w+", 'phải làm', 'Bắt buộc do hoàn cảnh. "Should" chỉ là lời khuyên.'],
+  ['start by + V-ing', "(?:start(?:s|ed|ing)?|begin|began) (?:off |out )?by \\w+ing", 'bắt đầu bằng việc', 'Nêu bước đầu tiên.'],
+  ['keep + V-ing', '(?:keep(?:s|ing)?|kept) (?!in mind\\b|everything|something|anything|nothing)\\w{2,}ing', 'cứ tiếp tục làm', 'Nói việc lặp lại hoặc không dừng.'],
+  ['try to V', "(?:try|tries|tried|trying) to \\w+", 'cố gắng làm', '"Try to V" là cố làm. "Try + V-ing" là làm thử xem sao.'],
+  ['turn A into B', '(?:turn(?:s|ed|ing)?|convert(?:s|ed|ing)?|transform(?:s|ed|ing)?)(?: [\\w-]+){1,6}? into', 'biến A thành B', 'Nói chuyển từ dạng này sang dạng khác.'],
+  ["if you're + V-ing", "if (?:you're|you are|we're|we are) \\w+ing", 'nếu bạn đang', 'Nhắm lời khuyên tới đúng người đang ở tình huống đó.'],
+  ['as + adj + as', 'as (?!you\\b|we\\b|i\\b|it\\b|they\\b|well\\b|long\\b|soon\\b|far\\b|much\\b|many\\b|part\\b|a\\b|the\\b)\\w+ as', 'bằng, như', 'So ngang bằng. Phủ định "not as… as" là không bằng.'],
+  ['as much as possible', 'as (?:much|many|little|few|soon|quickly|simple|close|far|fast) as (?:possible|you can|we can|we could|you want)', 'hết mức có thể', 'Đặt ở cuối câu để nói cố gắng tối đa.'],
+  ['one of the + adj-est + N', "one of the (?:most \\w+|\\w+est|main|first|few|key) \\w+", 'một trong những', 'Danh từ phía sau luôn ở số nhiều.'],
+];
+
+const GRAMMAR: LexiconEntry[] = (
+  [
+    ['reduced-relative', 'Mệnh đề quan hệ rút gọn (reduced relative clause)', '(?:(?!was |is |has |always |its |this )\\w+s|data|code|system|model|service|request|information) (?:called|used|written|created|generated|based|provided|returned|required|needed|made|built|stored|trained|driven|sent|produced|designed) (?:by|to|in|for|from|on|with|as|at)', 'danh từ + V3, bỏ "which is/are"', 'Gọn hơn mệnh đề đầy đủ, rất hay gặp trong bài viết kỹ thuật. Chỉ rút được khi nghĩa là bị động.'],
+    ['participle-result', 'V-ing chỉ kết quả (participle clause)', ', (?:making|allowing|reducing|enabling|leading|resulting|causing|giving|leaving|meaning|creating|ensuring|letting|improving|saving|providing|turning|forcing|avoiding|keeping) \\w+', 'câu chính, + V-ing', 'Nối hậu quả vào sau câu chính mà không cần câu mới. Chủ yếu khi viết, nhớ dấu phẩy.'],
+    ['passive-modal', 'Bị động với động từ khuyết thiếu (modal passive)', "(?:can|could|should|must|may|might|will|would|cannot|can't)(?: not| also| only| then| still| easily| always| never)? be (?!able\\b|used to\\b)\\w+(?:ed|en|ne|wn|lt|nt|ld|id|ut|un)", 'can/should/must + be + V3', 'Nói việc có thể hay nên được làm mà không nêu người làm.'],
+    ['while-contrast', 'While để đối chiếu hai ý', "(?:^|, )while (?:the|this|these|it|we|they|most|some|there|many|you|i|our|that|others)\\b", 'While + mệnh đề, mệnh đề', 'Không chỉ là "trong khi": còn có nghĩa "tuy" để nhận một ý trước khi nêu ý chính.'],
+    ['once-clause', 'Mệnh đề thời gian với once, until', "(?:once|until) (?:you|we|it|they|i)(?:'re|'ve|'s)? \\w+", 'once/until + hiện tại', 'Nói về sau này vẫn dùng hiện tại, không dùng "will" sau "once" và "until".'],
+    ['perfect-continuous', 'Hiện tại hoàn thành tiếp diễn', "(?:have|has|(?:i|you|we|they)'ve|(?:it|he|she)'s) (?:also |always |just |actually )?been \\w+ing", 'have/has been + V-ing', 'Việc bắt đầu trước đây và vẫn đang làm. Hay dùng khi kể việc đang làm gần đây.'],
+  ] as const
+).map(([id, title, match, meaningVi, useVi]) => ({ id: `grammar-${id}`, kind: 'grammar', title, match, meaningVi, useVi }));
+
+export const baseLexicon: LexiconEntry[] = [
+  ...list('word', WORDS),
+  ...spokenPhrases.map(({ text, match, meaningVi, useWhenVi }): LexiconEntry => ({ id: toEntryId('phrase', text), kind: 'phrase', title: text, match, meaningVi, useVi: `${useWhenVi}.` })),
+  ...list('phrase', PHRASES),
+  ...list('pattern', PATTERNS),
+  ...spokenGrammar.map(({ id, titleVi, form, useVi, match }): LexiconEntry => ({ id: `grammar-${id}`, kind: 'grammar', title: titleVi, match, meaningVi: form, useVi })),
+  ...GRAMMAR,
+];

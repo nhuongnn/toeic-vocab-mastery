@@ -9,7 +9,7 @@ import { useMounted } from '@/hooks/useMounted';
 import { findDueCards } from '@/lib/dev-english/video/notes';
 import { useSyncStatus } from './SyncProgress';
 
-export type SectionId = 'home' | 'review' | 'videos' | 'notes' | 'blogs' | 'phrases' | 'mistakes' | 'progress';
+export type SectionId = 'home' | 'review' | 'videos' | 'notes' | 'blogs' | 'lexicon' | 'phrases' | 'mistakes' | 'progress';
 
 /** What belongs together sits together: every day, videos, reading, extra practice, the learner's own data. */
 const GROUPS: { id: SectionId; href: string; label: string }[][] = [
@@ -23,6 +23,7 @@ const GROUPS: { id: SectionId; href: string; label: string }[][] = [
   ],
   [{ id: 'blogs', href: '/dev-english/blogs', label: 'Blog kỹ thuật' }],
   [
+    { id: 'lexicon', href: '/dev-english/lexicon', label: 'Hay gặp trong video, blog' },
     { id: 'phrases', href: '/dev-english/phrases', label: 'Cụm từ' },
     { id: 'mistakes', href: '/dev-english/mistakes', label: 'Lỗi hay gặp' },
   ],

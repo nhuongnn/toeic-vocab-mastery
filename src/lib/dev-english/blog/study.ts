@@ -66,8 +66,14 @@ export function readStudyItems(value: unknown): StudyItem[] {
 }
 
 /** Finds whole words only, whatever the capitals, spaces and kind of apostrophe. */
-function toPattern(found: string[]): RegExp | null {
-  const pieces = found
+const toPattern = (found: string[]): RegExp | null => {
+  const source = toSource(found);
+  return source ? new RegExp(`(?<![\\p{L}\\p{N}-])(?:${source})(?![\\p{L}\\p{N}-])`, 'giu') : null;
+};
+
+/** Regex source for the pieces, in which "..." stands for a longer stretch. Empty when there is nothing to find. */
+export function toSource(found: string[]): string {
+  return found
     .map((piece) => piece.split(/\s*(?:\.{3}|…)\s*/).filter((part) => /[\p{L}\p{N}]/u.test(part)))
     .filter((parts) => parts.length > 0)
     .map((parts) =>
@@ -76,8 +82,8 @@ function toPattern(found: string[]): RegExp | null {
         .join(`(?![\\p{L}\\p{N}]).{1,${MAX_BETWEEN}}?(?<![\\p{L}\\p{N}])`)
     )
     // The longest first, or "roll" would win over "roll out".
-    .sort((a, b) => b.length - a.length);
-  return pieces.length > 0 ? new RegExp(`(?<![\\p{L}\\p{N}-])(?:${pieces.join('|')})(?![\\p{L}\\p{N}-])`, 'giu') : null;
+    .sort((a, b) => b.length - a.length)
+    .join('|');
 }
 
 /** The items that really are in the article, the most repeated first within each kind. */

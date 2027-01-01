@@ -5,6 +5,11 @@
       "schedule": "0 * * * *",
       "path": "/api/dev-english/videos/captions/run",
       "requestMethod": "GET"
+    },
+    "dev-english-lexicon": {
+      "schedule": "30 * * * *",
+      "path": "/api/dev-english/lexicon/run",
+      "requestMethod": "GET"
     }
   }
 }

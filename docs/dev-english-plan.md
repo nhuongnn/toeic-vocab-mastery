@@ -272,6 +272,7 @@ Sam trả lời tiếp như đồng nghiệp bình thường: *"Ah, classic. Did
 | `/dev-english/notes` | Từ, cụm và ngữ pháp đã lưu từ video |
 | `/dev-english/blogs` | Bài mới của các engineering blog, chọn theo từng trang (giai đoạn 1f) |
 | `/dev-english/blogs/read?u=…` | Đọc một bài: bản gốc, bản dịch, tóm tắt, hỏi AI |
+| `/dev-english/lexicon` | Từ vựng, cụm từ, cấu trúc câu và ngữ pháp hay gặp trong mọi video và blog, kèm câu thật (giai đoạn 1g) |
 | `/dev-english/phrasebook` | Tra cụm theo tình huống, có nút copy, dùng ngay khi làm việc |
 
 ### Chat
@@ -572,6 +573,19 @@ Làm ngày 30/12/2026. Blog có sẵn: Netflix, Uber, Spotify, Grab, Anthropic, 
 - **Bài dùng chung trong database** (1/1/2027, `shared.ts`, `shared-db.ts`): mỗi bài một dòng gồm link gốc, tiêu đề, ngày, đoạn giới thiệu ngắn, bản dịch, tóm tắt và phần cần học (kèm tối đa 3 câu ví dụ mỗi mục). Không lưu chữ của bài gốc, chỉ lưu mã băm SHA-256 của từng đoạn để ghép bản dịch; code và link ảnh được giữ vì không dịch. AI chỉ chạy khi có người mở mục đó lần đầu, sau đó ai mở cũng dùng lại và không tốn lượt. Server chỉ ghi khi mã băm khớp với bài chính nó đã đọc, nên trình duyệt không ghi được nội dung khác. Khi trang gốc không trả lời, app hiện phần đã có trong bảng. Bài dán tay và bài mở bằng link ngoài danh sách không vào bảng này.
 - **Lưu bài** (31/12/2026, `saved.ts`): nút "Lưu bài" khi đọc, danh sách "Đã lưu" ở trang blog, xoá được và có Hoàn tác. Khi đăng nhập, bài nằm trong bảng Supabase `dev_english_articles` (RLS, mỗi bài một dòng) cùng mọi thứ AI đã viết. Chưa đăng nhập thì chỉ lưu trên trình duyệt, được gửi lên khi mở danh sách sau khi đăng nhập. Bài đã lưu không tải lại từ trang gốc, nên vẫn đọc được khi trang gốc gỡ bài.
 - Địa chỉ do người dùng nhập được kiểm tra lúc kết nối (`safe-fetch.ts`): chỉ https, không vào mạng nội bộ của máy chủ.
+
+### Giai đoạn 1g: tổng hợp từ video và blog (xong phần code)
+
+Làm ngày 1/1/2027. Trang "Hay gặp trong video, blog" trong nút Menu, code ở `src/lib/dev-english/lexicon/`.
+
+- **Bộ mục ban đầu** (`src/data/dev-english/lexicon.ts`): 246 mục, chọn từ kết quả đếm trên 70 video và 50 bài blog. Dùng lại các cụm và ngữ pháp của tab "Đáng học".
+- **Điều kiện được hiện**: có trong ít nhất 4% số nguồn (tối thiểu 3) và của ít nhất 2 kênh hoặc blog khác nhau. App đếm bằng mẫu câu, AI không đếm. Ngữ pháp và cấu trúc đôi khi nhận nhầm.
+- **Câu ví dụ** luôn là câu thật, kèm link tới đúng giây trong video hoặc tới bài blog. Mỗi bài blog chỉ lưu tối đa 12 câu, không lưu bài gốc.
+- **Tự làm mới** (`job.ts`, Vercel Schedules gọi `/api/dev-english/lexicon/run` vào phút 30 mỗi giờ): đọc video vừa có phụ đề và bài blog mới. Mỗi 6 giờ xem lại danh sách bài của các blog có sẵn. Blog nào từ chối thì nghỉ tới lượt sau; bài lỗi thử lại sau 20 giờ, tối đa 5 lần.
+- **Mục mới, mỗi ngày một lần**: lấy phần "Cần học" của các bài blog đã mở, và đưa cho AI tối đa 140 cụm lặp lại nhiều trong video để chọn nhiều nhất 10 (một lượt Gemini, không tính vào hạn mức của người học). Cụm đã đưa thì không đưa lại. Mục mới cũng phải đủ điều kiện trên mới hiện, có chữ "Mới" trong 14 ngày.
+- Khi có thêm mục, video được đếm lại ngay; bài blog đọc lại tối đa mỗi tuần một lần, nên số blog của mục mới tăng dần.
+- Chạy tay trên máy: `curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/dev-english/lexicon/run`.
+- Cần ba bảng trong `supabase/migrations/20270103_dev_english_lexicon.sql`.
 
 ### Giai đoạn 2: đo lường và đồng bộ
 

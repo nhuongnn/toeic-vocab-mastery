@@ -12,6 +12,7 @@ import { NoteForm } from './NoteForm';
 import { Shadowing } from './Shadowing';
 import { StressedText } from './StressedText';
 import { Chip, IconButton } from './controls';
+import { scrollListTo } from './scrollListTo';
 import { useActiveLine, type VideoPlayer } from './useVideoPlayer';
 
 interface Props {
@@ -422,15 +423,11 @@ const LineList = memo(function LineList({
 }) {
   const listRef = useRef<HTMLOListElement>(null);
 
-  // Scrolls the list only. scrollIntoView would move the page and push the video out of sight.
   useEffect(() => {
     const list = listRef.current;
     const row = active === null ? null : list?.children[active];
     if (!list || !(row instanceof HTMLElement)) return;
-    // The list is positioned, so this is already the distance from its own top.
-    const top = row.offsetTop;
-    const isVisible = top >= list.scrollTop && top + row.offsetHeight <= list.scrollTop + list.clientHeight;
-    if (!isVisible || top > list.scrollTop + list.clientHeight * 0.7) list.scrollTop = top - list.clientHeight * 0.3;
+    scrollListTo(list, row);
     // Hiding the text changes the height of the rows.
   }, [active, hidden]);
 

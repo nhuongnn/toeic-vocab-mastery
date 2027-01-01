@@ -1,4 +1,4 @@
-import type { ArticleBlock, StudyItem, StudyKind } from '@/types/dev-english';
+import type { ArticleBlock, StudyItem, StudyKind, StudyPlace } from '@/types/dev-english';
 import { splitSentences, toSpoken } from './speech';
 
 /** The English worth learning from an article. The AI chooses it, and here it is looked up in the article. */
@@ -11,12 +11,8 @@ const MAX_FOUND = 12;
 const MAX_FOUND_WORDS = 12;
 /** Letters that "..." may stand for. */
 const MAX_BETWEEN = 80;
+const MAX_EXAMPLES = 3;
 
-export interface StudyPlace {
-  before: string;
-  target: string;
-  after: string;
-}
 export interface LocatedItem extends StudyItem {
   /** One for each time it occurs, in the order of the article. */
   places: StudyPlace[];
@@ -100,3 +96,21 @@ export function locateItems(items: StudyItem[], text: string): LocatedItem[] {
     .filter(({ kind, places }) => places.length >= MIN_PLACES[kind])
     .sort((a, b) => STUDY_KINDS.indexOf(a.kind) - STUDY_KINDS.indexOf(b.kind) || b.places.length - a.places.length);
 }
+
+/** One example for each sentence, and first those that show another form. */
+function chooseExamples(places: StudyPlace[]): StudyPlace[] {
+  const sentences = new Set<string>();
+  const once = places.filter(({ before, target, after }) => {
+    const sentence = before + target + after;
+    return !sentences.has(sentence) && sentences.add(sentence);
+  });
+  const forms = new Set<string>();
+  const fresh = once.filter(({ target }) => !forms.has(target.toLowerCase()) && forms.add(target.toLowerCase()));
+  return [...fresh, ...once.filter((place) => !fresh.includes(place))].slice(0, MAX_EXAMPLES);
+}
+
+export type ShownItem = StudyItem & Required<Pick<StudyItem, 'count' | 'examples'>>;
+
+/** Keeps the number of places and a few of them. */
+export const withExamples = (items: LocatedItem[]): ShownItem[] =>
+  items.map(({ places, ...item }) => ({ ...item, count: places.length, examples: chooseExamples(places) }));

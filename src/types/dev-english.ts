@@ -266,6 +266,16 @@ export interface StudyItem {
   useVi: string;
   /** The pieces of the article that are this item, word for word. "..." stands for words in between. */
   found: string[];
+  /** How often it occurs and some of the sentences, to be shown when the original is not at hand. */
+  count?: number;
+  examples?: StudyPlace[];
+}
+
+/** A place in a sentence where an item occurs. */
+export interface StudyPlace {
+  before: string;
+  target: string;
+  after: string;
 }
 
 export interface VideoSummary {
@@ -335,6 +345,13 @@ export interface BlogArticle {
   site: string;
   publishedAt: string;
   blocks: ArticleBlock[];
+}
+
+/** An article whose original cannot be read now. All its text is Vietnamese, and there are no blocks when it was never translated. */
+export interface TranslatedArticle {
+  article: BlogArticle;
+  summary?: Summary;
+  study?: StudyItem[];
 }
 
 export interface ArticleMessage {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ArticleMessage, BlogArticle, StudyItem, Summary } from '@/types/dev-english';
+import type { ArticleMessage, BlogArticle, StudyItem, Summary, TranslatedArticle } from '@/types/dev-english';
 import { useAuth } from '@/contexts/AuthContext';
 import { getGuestId } from '@/lib/ai/guest-id';
 import { takeLines } from '@/lib/dev-english/blog/ai';
@@ -56,7 +56,7 @@ export function useArticle(id: string, blogId: string) {
   /** Keeps the newest state here, and in the account when the learner saved the article. */
   const save = useCallback(async () => {
     const entry = latest.current;
-    if (!entry) return { isLocal: false, isSent: false };
+    if (!entry || entry.isTranslated) return { isLocal: false, isSent: false };
     if (!remote || !isSavedFor(entry, remote.userId)) return { isLocal: await storeArticle(entry), isSent: false };
     // First here: sending takes a while, and the page can be closed.
     await storeArticle(entry);
@@ -71,6 +71,8 @@ export function useArticle(id: string, blogId: string) {
 
   useEffect(() => {
     const controller = new AbortController();
+    // Made from the database only: start again, as the blog may answer now.
+    if (latest.current?.isTranslated) latest.current = null;
     void (async () => {
       const stored = latest.current ?? (await readStored(id));
       if (controller.signal.aborted) return;
@@ -104,10 +106,20 @@ export function useArticle(id: string, blogId: string) {
       try {
         if (!id.startsWith('https://')) throw new Error('Bài đã dán này không còn trong trình duyệt.');
         const res = await fetch(`/api/dev-english/blogs/article?${new URLSearchParams({ u: id, b: blogId })}`, { signal: controller.signal });
-        const data = (await res.json().catch(() => ({}))) as BlogArticle & { error?: string; blocked?: boolean };
+        const data = (await res.json().catch(() => ({}))) as BlogArticle & { translated?: TranslatedArticle; error?: string; blocked?: boolean };
         if (controller.signal.aborted) return;
         if (!res.ok) {
           if (!known) setLoad({ state: 'failed', error: data.error || 'Chưa đọc được bài viết.', blocked: data.blocked === true });
+          return;
+        }
+        if (data.translated) {
+          // What this browser has of the article is better: it has the original.
+          if (latest.current) return;
+          const { article, summary, study } = data.translated;
+          // Each text stands for its own translation, so that all views work as usual.
+          const translation = Object.fromEntries(listTexts(article).map((text) => [text, text]));
+          show({ id, blogId, article, translation, summary, study, chat: [], isTranslated: true });
+          setLoad({ state: 'ready' });
           return;
         }
         // Saved while the page was loading: keep it as it was saved.
@@ -125,10 +137,11 @@ export function useArticle(id: string, blogId: string) {
   }, [id, blogId, attempt, show, remote, save]);
 
   const send = async (path: string, body: object) => {
+    const { id: url, blogId } = latest.current ?? {};
     const res = await fetch(`/api/dev-english/blogs/${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...body, userId: user?.id, userEmail: user?.email, guestId: user ? undefined : getGuestId() }),
+      body: JSON.stringify({ ...body, url, blogId, userId: user?.id, userEmail: user?.email, guestId: user ? undefined : getGuestId() }),
     });
     if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error || 'AI đang bận. Thử lại sau ít phút.');
     return res;
@@ -167,7 +180,7 @@ export function useArticle(id: string, blogId: string) {
 
   const summarize = async () => {
     const current = latest.current;
-    if (!current || summarizing.busy) return;
+    if (!current || current.isTranslated || summarizing.busy) return;
     setSummarizing({ busy: true, error: null });
     let error: string | null = null;
     try {
@@ -184,7 +197,7 @@ export function useArticle(id: string, blogId: string) {
   /** Lists the English worth learning. */
   const collect = async () => {
     const current = latest.current;
-    if (!current || collecting.busy) return;
+    if (!current || current.isTranslated || collecting.busy) return;
     setCollecting({ busy: true, error: null });
     let error: string | null = null;
     try {
@@ -266,6 +279,7 @@ export function useArticle(id: string, blogId: string) {
     entry,
     load,
     retry: () => {
+      if (latest.current?.isTranslated) setEntry(null);
       setLoad({ state: 'loading' });
       setAttempt(attempt + 1);
     },

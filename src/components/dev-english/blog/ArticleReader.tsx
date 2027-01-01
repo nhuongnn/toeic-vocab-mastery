@@ -69,18 +69,20 @@ export function ArticleReader() {
 function Reader({ id, blogId, date }: { id: string; blogId: string; date: string }) {
   const controls = useArticle(id, blogId);
   const { progress } = useDevEnglishProgress();
-  const [view, setView] = useState<View>('original');
+  const [chosen, setView] = useState<View | null>(null);
   const [language, setLanguage] = useState<Language>('vi');
   const [isAsking, setIsAsking] = useState(false);
   const { entry, load, retry, translate, summarize, collect } = controls;
   const article = entry?.article;
+  const isTranslated = entry?.isTranslated === true;
+  const view = chosen ?? (isTranslated ? 'vi' : 'original');
   const translation = view === 'vi' ? entry?.translation : undefined;
   const summary = entry?.summary?.[language];
   const parts = useMemo(() => {
-    if (view === 'study') return [];
+    if (view === 'study' || (view === 'original' && isTranslated)) return [];
     if (view === 'summary') return summary ? toParts({ title: '', blocks: parsePlainText(summary), lang: language }) : [];
     return article ? toParts({ ...article, lang: view === 'vi' ? 'vi' : 'en', translation }) : [];
-  }, [view, article, translation, summary, language]);
+  }, [view, isTranslated, article, translation, summary, language]);
   const reader = useReadAloud(parts, article?.title ?? '', controls.getVoice);
   const barRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
@@ -141,7 +143,7 @@ function Reader({ id, blogId, date }: { id: string; blogId: string; date: string
                 <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" /> Trang gốc
               </a>
             )}
-            <button
+            {!isTranslated && <button
               type="button"
               aria-pressed={controls.isSaved}
               disabled={controls.saving.busy}
@@ -151,7 +153,7 @@ function Reader({ id, blogId, date }: { id: string; blogId: string; date: string
             >
               {controls.isSaved ? <BookmarkCheck aria-hidden="true" className="h-3.5 w-3.5" /> : <Bookmark aria-hidden="true" className="h-3.5 w-3.5" />}
               {controls.isSaved ? 'Đã lưu' : 'Lưu bài'}
-            </button>
+            </button>}
           </p>
           {controls.saving.error && <p role="alert" className="text-sm text-rose-400">{controls.saving.error}</p>}
         </header>
@@ -169,14 +171,21 @@ function Reader({ id, blogId, date }: { id: string; blogId: string; date: string
             >
               <Headphones aria-hidden="true" className="h-4 w-4" /> <span className="hidden sm:inline">Nghe</span>
             </IconButton>
-            <IconButton label="Hỏi AI về bài viết" aria-expanded={isAsking} on={isAsking} onClick={() => setIsAsking(!isAsking)} className="px-2.5">
+            <IconButton label="Hỏi AI về bài viết" disabled={article.blocks.length === 0} aria-expanded={isAsking} on={isAsking} onClick={() => setIsAsking(!isAsking)} className="px-2.5">
               <MessageCircleQuestion aria-hidden="true" className="h-4 w-4" /> <span className="hidden sm:inline">Hỏi AI</span>
             </IconButton>
           </div>
           <ReadAloudBar reader={reader} lang={view === 'summary' ? language : view === 'vi' ? 'vi' : 'en'} />
         </div>
         <div ref={textRef} className="space-y-4 text-base leading-7 text-slate-200" lang={view === 'original' ? 'en' : undefined}>
-          {view === 'original' && <ArticleBlocks blocks={article.blocks} reading={reading} />}
+          {view === 'original' && !isTranslated && <ArticleBlocks blocks={article.blocks} reading={reading} />}
+          {view === 'original' && isTranslated && (
+            <div lang="vi" className="space-y-4">
+              <p className="text-sm text-slate-300">Chưa tải được bản gốc từ trang blog. App chỉ lưu bản dịch, tóm tắt và phần cần học.</p>
+              <SecondaryButton onClick={retry}>Tải lại bản gốc</SecondaryButton>
+              <PasteArticle blogId={blogId} site={blogName ?? ''} url={id} onSaved={retry} />
+            </div>
+          )}
           {view === 'vi' && <Translation controls={controls} reading={reading} />}
           {view === 'summary' && <SummaryView controls={controls} reading={reading} language={language} setLanguage={setLanguage} />}
           {view === 'study' && <StudyView controls={controls} />}
@@ -196,8 +205,12 @@ function Failed({ error, label, onRetry }: { error: string; label: string; onRet
   );
 }
 
+/** The AI needs the original, and the blog does not give it now. */
+const NotKept = () => <p className="text-sm text-slate-300">Phần này chưa có sẵn và chưa tạo được, vì chưa tải được bản gốc. Mở mục Bản gốc để tải lại hoặc dán bài.</p>;
+
 function Translation({ controls: { entry, translating, translate }, reading }: { controls: ArticleControls; reading: number | null }) {
   if (!entry) return null;
+  if (entry.isTranslated && entry.article.blocks.length === 0) return <NotKept />;
   const texts = listTexts(entry.article);
   const done = texts.filter((text) => entry.translation[text]).length;
   return (
@@ -224,7 +237,7 @@ function SummaryView({
 }) {
   if (summarizing.busy) return <p role="status" className="text-sm text-slate-400">AI đang tóm tắt, thường mất dưới nửa phút…</p>;
   if (summarizing.error) return <Failed error={summarizing.error} label="Thử lại" onRetry={() => void summarize()} />;
-  if (!entry?.summary) return null;
+  if (!entry?.summary) return entry?.isTranslated ? <NotKept /> : null;
   return (
     <>
       <Segments label="Ngôn ngữ tóm tắt" options={LANGUAGES} value={language} onChange={setLanguage} />
@@ -236,6 +249,6 @@ function SummaryView({
 function StudyView({ controls: { entry, collecting, collect } }: { controls: ArticleControls }) {
   if (collecting.busy) return <p role="status" className="text-sm text-slate-400">AI đang chọn từ và mẫu câu, thường mất dưới nửa phút…</p>;
   if (collecting.error) return <Failed error={collecting.error} label="Thử lại" onRetry={() => void collect()} />;
-  if (!entry?.study) return null;
-  return <StudyList items={entry.study} blocks={entry.article.blocks} />;
+  if (!entry?.study) return entry?.isTranslated ? <NotKept /> : null;
+  return <StudyList items={entry.study} blocks={entry.isTranslated ? null : entry.article.blocks} />;
 }

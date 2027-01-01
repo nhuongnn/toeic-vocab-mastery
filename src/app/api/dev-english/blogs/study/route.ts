@@ -3,7 +3,9 @@ import type { StudyItem } from '@/types/dev-english';
 import { generateContentGemini } from '@/lib/ai/gemini-provider';
 import { readArticleText } from '@/lib/dev-english/blog/ai';
 import { STUDY_PROMPT, openTurn } from '@/lib/dev-english/blog/ai-server';
-import { STUDY_LISTS, listRepeated, locateItems, readStudyItems } from '@/lib/dev-english/blog/study';
+import { isWhole } from '@/lib/dev-english/blog/shared';
+import { readPlace, readShared, storeAiWork } from '@/lib/dev-english/blog/shared-db';
+import { STUDY_LISTS, listRepeated, locateItems, readStudyItems, withExamples } from '@/lib/dev-english/blog/study';
 import { safeParseJsonObject } from '@/lib/roleplay/router';
 
 /** Seconds. */
@@ -24,11 +26,15 @@ const LIST = {
 const NAMES = Object.values(STUDY_LISTS);
 const SCHEMA = { type: 'object', properties: Object.fromEntries(NAMES.map((name) => [name, LIST])), required: NAMES };
 
-/** The words, phrases, sentence frames and grammar worth learning from an article. */
+/** The words, phrases, sentence frames and grammar worth learning from an article: those in the database, or else a new choice, which is then kept there. */
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   const article = readArticleText(body);
   if (!article) return NextResponse.json({ error: 'Bài quá dài hoặc không có chữ để chọn.' }, { status: 400 });
+  const place = readPlace(body);
+  const shared = place && (await readShared(place.blogId, place.url));
+  const isKnown = shared !== null && (await isWhole(shared, 'study', article.title, article.text));
+  if (isKnown && shared.study) return NextResponse.json<{ items: StudyItem[] }>({ items: shared.study });
   const turn = await openTurn(body);
   if (turn instanceof NextResponse) return turn;
   try {
@@ -43,9 +49,10 @@ export async function POST(request: Request) {
         httpOptions: { timeout: REQUEST_MS },
       },
     });
-    const items = readStudyItems(safeParseJsonObject(raw));
-    if (locateItems(items, article.text).length === 0) throw new Error('nothing that is in the article');
+    const items = withExamples(locateItems(readStudyItems(safeParseJsonObject(raw)), article.text));
+    if (items.length === 0) throw new Error('nothing that is in the article');
     turn.done();
+    if (place && isKnown) await storeAiWork(place.blogId, place.url, { study: items });
     return NextResponse.json<{ items: StudyItem[] }>({ items });
   } catch (err) {
     console.warn('[Dev English] Article study list failed:', err instanceof Error ? err.message : err);

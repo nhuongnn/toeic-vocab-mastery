@@ -15,6 +15,8 @@ export interface StoredArticle {
   summary?: Summary;
   study?: StudyItem[];
   chat: ArticleMessage[];
+  /** The original could not be read, and the text is what the database has in Vietnamese. Never stored, so that the next visit asks the blog again. */
+  isTranslated?: boolean;
   /** Set when the learner chose to keep the article. */
   savedAt?: string;
   /** The account that has this version: see saved.ts. */

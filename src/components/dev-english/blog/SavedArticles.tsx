@@ -1,16 +1,22 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Trash2 } from 'lucide-react';
+import { POSTS_PER_PAGE } from '@/lib/dev-english/blog/blogs';
 import { deleteSaved, keepSaved, listSaved, type SavedRow } from '@/lib/dev-english/blog/saved';
 import { localArticles, type StoredArticle } from '@/lib/dev-english/blog/store';
 import { IconButton, SmallButton } from '../video/controls';
+import { Pager } from './Pager';
 import { formatDate, getReadHref } from './links';
 import { useRemoteArticles } from './useRemoteArticles';
+
+/** Kept until the page is reloaded, so coming back from an article shows the same page. */
+let lastPage = 1;
 
 /** The articles the learner chose to keep, of all blogs. */
 export function SavedArticles() {
   const remote = useRemoteArticles();
   const [list, setList] = useState<{ rows: SavedRow[]; isComplete: boolean } | null>(null);
+  const [asked, setPage] = useState(lastPage);
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [undo, setUndo] = useState<StoredArticle | null>(null);
@@ -27,6 +33,13 @@ export function SavedArticles() {
 
   if (!list || remote === undefined) return <div className="min-h-96" role="status" aria-label="Đang tải bài đã lưu" aria-busy="true" />;
 
+  // Deleting can empty the last page.
+  const page = Math.min(asked, Math.max(1, Math.ceil(list.rows.length / POSTS_PER_PAGE)));
+  const turnTo = (next: number) => {
+    lastPage = next;
+    setPage(next);
+    window.scrollTo({ top: 0 });
+  };
   const remove = async (id: string) => {
     setBusy(true);
     setError(null);
@@ -73,7 +86,7 @@ export function SavedArticles() {
       {error && <p role="alert" className="text-sm text-rose-400">{error}</p>}
       {list.rows.length === 0 && <p className="text-sm text-slate-400">Chưa có bài nào. Mở một bài rồi bấm nút Lưu.</p>}
       <ul className="divide-y divide-slate-800">
-        {list.rows.map(({ id, blogId, title, site, savedAt }) => (
+        {list.rows.slice((page - 1) * POSTS_PER_PAGE, page * POSTS_PER_PAGE).map(({ id, blogId, title, site, savedAt }) => (
           <li key={id} className="flex items-start gap-2 py-4 first:pt-0">
             <div className="min-w-0 flex-1 space-y-1">
               <Link
@@ -91,6 +104,7 @@ export function SavedArticles() {
           </li>
         ))}
       </ul>
+      <Pager page={page} total={list.rows.length} perPage={POSTS_PER_PAGE} onChange={turnTo} />
     </div>
   );
 }

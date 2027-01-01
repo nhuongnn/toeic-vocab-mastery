@@ -3,6 +3,8 @@ import type { Summary } from '@/types/dev-english';
 import { generateContentGemini } from '@/lib/ai/gemini-provider';
 import { readArticleText, readSummary } from '@/lib/dev-english/blog/ai';
 import { SUMMARY_PROMPT, openTurn } from '@/lib/dev-english/blog/ai-server';
+import { isWhole } from '@/lib/dev-english/blog/shared';
+import { readPlace, readShared, storeAiWork } from '@/lib/dev-english/blog/shared-db';
 import { safeParseJsonObject } from '@/lib/roleplay/router';
 
 /** Seconds. */
@@ -16,10 +18,15 @@ const SCHEMA = {
   required: ['en', 'vi'],
 };
 
+/** The summary in the database, or else a new one, which is then kept there. */
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   const article = readArticleText(body);
   if (!article) return NextResponse.json({ error: 'Bài quá dài hoặc không có chữ để tóm tắt.' }, { status: 400 });
+  const place = readPlace(body);
+  const shared = place && (await readShared(place.blogId, place.url));
+  const isKnown = shared !== null && (await isWhole(shared, 'text', article.title, article.text));
+  if (isKnown && shared.summary) return NextResponse.json<Summary>(shared.summary);
   const turn = await openTurn(body);
   if (turn instanceof NextResponse) return turn;
   try {
@@ -37,6 +44,7 @@ export async function POST(request: Request) {
     const summary = readSummary(safeParseJsonObject(raw));
     if (!summary) throw new Error('incomplete answer');
     turn.done();
+    if (place && isKnown) await storeAiWork(place.blogId, place.url, { summary });
     return NextResponse.json<Summary>(summary);
   } catch (err) {
     console.warn('[Dev English] Article summary failed:', err instanceof Error ? err.message : err);

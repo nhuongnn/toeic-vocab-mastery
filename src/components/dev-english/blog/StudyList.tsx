@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ChevronDown, Volume2 } from 'lucide-react';
 import type { ArticleBlock, StudyItem, StudyKind } from '@/types/dev-english';
 import { useSpeech } from '@/hooks/useSpeech';
-import { locateItems, toStudyText, type LocatedItem, type StudyPlace } from '@/lib/dev-english/blog/study';
+import { locateItems, toStudyText, withExamples, type ShownItem } from '@/lib/dev-english/blog/study';
 import { IconButton } from '../video/controls';
 
 const GROUPS: { kind: StudyKind; title: string }[] = [
@@ -11,23 +11,13 @@ const GROUPS: { kind: StudyKind; title: string }[] = [
   { kind: 'pattern', title: 'Cấu trúc câu' },
   { kind: 'grammar', title: 'Ngữ pháp' },
 ];
-const MAX_EXAMPLES = 3;
 
-/** One example for each sentence, and first those that show another form. */
-function chooseExamples(places: StudyPlace[]): StudyPlace[] {
-  const sentences = new Set<string>();
-  const once = places.filter(({ before, target, after }) => {
-    const sentence = before + target + after;
-    return !sentences.has(sentence) && sentences.add(sentence);
-  });
-  const forms = new Set<string>();
-  const fresh = once.filter(({ target }) => !forms.has(target.toLowerCase()) && forms.add(target.toLowerCase()));
-  return [...fresh, ...once.filter((place) => !fresh.includes(place))].slice(0, MAX_EXAMPLES);
-}
-
-/** The English worth learning from the article, with the sentences it occurs in. */
-export function StudyList({ items, blocks }: { items: StudyItem[]; blocks: ArticleBlock[] }) {
-  const located = useMemo(() => locateItems(items, toStudyText(blocks)), [items, blocks]);
+/** The English worth learning from the article, with the sentences it occurs in. Without the original, `blocks` is null and the kept examples are shown. */
+export function StudyList({ items, blocks }: { items: StudyItem[]; blocks: ArticleBlock[] | null }) {
+  const located = useMemo(
+    () => (blocks ? withExamples(locateItems(items, toStudyText(blocks))) : items.map((item): ShownItem => ({ ...item, count: item.count ?? 0, examples: item.examples ?? [] }))),
+    [items, blocks]
+  );
   const { speak } = useSpeech();
   if (located.length === 0) return <p className="text-sm text-slate-400">Bài này chưa có mục nào đáng học lại.</p>;
   return (
@@ -52,7 +42,7 @@ export function StudyList({ items, blocks }: { items: StudyItem[]; blocks: Artic
   );
 }
 
-function Entry({ item: { kind, title, meaningVi, useVi, places }, speak }: { item: LocatedItem; speak: (text: string) => void }) {
+function Entry({ item: { kind, title, meaningVi, useVi, count, examples }, speak }: { item: ShownItem; speak: (text: string) => void }) {
   const [open, setOpen] = useState(false);
   // Every occurrence of a word or phrase is found, but only the places the AI pointed at for the others.
   const isCounted = kind === 'word' || kind === 'phrase';
@@ -69,7 +59,7 @@ function Entry({ item: { kind, title, meaningVi, useVi, places }, speak }: { ite
             <span className="block text-base font-semibold text-slate-100" lang={kind === 'grammar' ? 'vi' : 'en'}>{title}</span>
             <span className="block text-sm text-slate-400" lang="vi">{meaningVi}</span>
           </span>
-          <span className="shrink-0 text-sm tabular-nums text-slate-400">{places.length} {isCounted ? 'lần' : 'ví dụ'}</span>
+          <span className="shrink-0 text-sm tabular-nums text-slate-400">{count} {isCounted ? 'lần' : 'ví dụ'}</span>
           <ChevronDown aria-hidden="true" className={`h-4 w-4 shrink-0 text-slate-500 ${open ? 'rotate-180' : ''}`} />
         </button>
         {isCounted && (
@@ -82,7 +72,7 @@ function Entry({ item: { kind, title, meaningVi, useVi, places }, speak }: { ite
         <div className="space-y-2 pb-3 pl-4 pr-2">
           <p className="text-sm leading-relaxed text-slate-300" lang="vi">{useVi}</p>
           <ul className="space-y-1">
-            {chooseExamples(places).map(({ before, target, after }) => (
+            {examples.map(({ before, target, after }) => (
               <li key={before + target + after} className="flex items-start gap-2">
                 <p className="min-w-0 flex-1 break-words py-1 text-base leading-relaxed text-slate-200" lang="en">
                   {before}<strong className="font-semibold text-indigo-400">{target}</strong>{after}

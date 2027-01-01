@@ -2,6 +2,7 @@ import type { DevEnglishProgress, FollowedBlog } from '@/types/dev-english';
 import { engineeringBlogs, type EngineeringBlog } from '@/data/dev-english/blogs';
 
 export const MAX_ADDED_BLOGS = 30;
+export const POSTS_PER_PAGE = 10;
 
 /** An https address without what only tracks the reader. Null when it is not one. */
 export function cleanUrl(input: string): string | null {

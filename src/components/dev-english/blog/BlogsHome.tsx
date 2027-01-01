@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, ClipboardPaste, ExternalLink, Plus, RefreshCw, Trash2, X } from 'lucide-react';
@@ -8,16 +8,16 @@ import type { BlogPost } from '@/types/dev-english';
 import type { EngineeringBlog } from '@/data/dev-english/blogs';
 import { useDevEnglishProgress } from '@/hooks/useDevEnglishProgress';
 import { useMounted } from '@/hooks/useMounted';
-import { MAX_ADDED_BLOGS, addBlog, cleanUrl, findBuiltIn, listBlogs, removeBlog } from '@/lib/dev-english/blog/blogs';
+import { MAX_ADDED_BLOGS, POSTS_PER_PAGE, addBlog, cleanUrl, findBuiltIn, listBlogs, removeBlog } from '@/lib/dev-english/blog/blogs';
 import { listPasted, removeStored, type StoredArticle } from '@/lib/dev-english/blog/store';
 import { SectionBar } from '../SectionBar';
 import { PrimaryButton, SecondaryButton, inputClass } from '../ui';
 import { Chip, IconButton, Segments, SmallButton, quietIconClass } from '../video/controls';
+import { Pager } from './Pager';
 import { PasteArticle } from './PasteArticle';
 import { SavedArticles } from './SavedArticles';
 import { formatDate, getReadHref } from './links';
 
-const FIRST_POSTS = 20;
 const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500';
 const TITLE = `text-base font-semibold leading-snug text-slate-100 hover:underline ${FOCUS}`;
 
@@ -86,10 +86,13 @@ function OpenAny() {
 
 /** Kept until the page is reloaded, so coming back from an article shows the same blog. */
 let lastBlog: string | null = null;
-/** Lists the learner refreshed. The shared copy of a list can be older for a while. */
-let lastRefreshed: Record<string, BlogPost[]> = {};
+/** The page of each blog the learner was on, kept in the same way. */
+const lastPages: Record<string, number> = {};
+type PostPage = { posts: BlogPost[]; total: number };
+/** First pages the learner refreshed. The shared copy of a list can be older for a while. */
+let lastRefreshed: Record<string, PostPage> = {};
 
-type PostsAnswer = { posts?: BlogPost[]; error?: string };
+type PostsAnswer = Partial<PostPage> & { error?: string };
 
 type Open = 'add' | 'remove' | 'paste' | null;
 
@@ -109,9 +112,10 @@ function Blogs() {
     let text = 'Mất kết nối. Danh sách chưa được làm mới.';
     try {
       const res = await fetch(`/api/dev-english/blogs/posts?blog=${encodeURIComponent(id)}&refresh=1`, { cache: 'no-store' });
-      const { posts, error } = (await res.json().catch(() => ({}))) as PostsAnswer;
+      const { posts, total = 0, error } = (await res.json().catch(() => ({}))) as PostsAnswer;
       if (res.ok && posts) {
-        lastRefreshed = { ...lastRefreshed, [id]: posts };
+        lastRefreshed = { ...lastRefreshed, [id]: { posts, total } };
+        lastPages[id] = 1;
         setRefreshed(lastRefreshed);
         text = 'Danh sách đã được làm mới.';
       } else text = error || 'Chưa làm mới được danh sách.';
@@ -281,14 +285,22 @@ function AddBlog({
   );
 }
 
-type Feed = { state: 'loading' } | { state: 'ready'; posts: BlogPost[] } | { state: 'failed'; error: string };
+type Feed = { state: 'loading' } | ({ state: 'ready' } & PostPage) | { state: 'failed'; error: string };
 
-function Posts({ blog, refreshed, onPaste }: { blog: EngineeringBlog; refreshed?: BlogPost[]; onPaste?: () => void }) {
+function Posts({ blog, refreshed, onPaste }: { blog: EngineeringBlog; refreshed?: PostPage; onPaste?: () => void }) {
   const [loaded, setFeed] = useState<Feed>({ state: 'loading' });
-  const feed: Feed = refreshed ? { state: 'ready', posts: refreshed } : loaded;
+  const [page, setPage] = useState(lastPages[blog.id] ?? 1);
+  const [shownRefresh, setShownRefresh] = useState(refreshed);
+  // A refresh shows the newest posts, whatever page was open.
+  if (refreshed !== shownRefresh) {
+    setShownRefresh(refreshed);
+    setPage(1);
+  }
+  const isRefreshed = page === 1 && refreshed !== undefined;
+  const feed: Feed = isRefreshed ? { state: 'ready', ...refreshed } : loaded;
   const [pasted, setPasted] = useState<StoredArticle[]>([]);
   const [attempt, setAttempt] = useState(0);
-  const [showAll, setShowAll] = useState(false);
+  const topRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let isGone = false;
@@ -298,22 +310,30 @@ function Posts({ blog, refreshed, onPaste }: { blog: EngineeringBlog; refreshed?
     };
   }, [blog.id]);
   useEffect(() => {
+    if (isRefreshed) return;
     const controller = new AbortController();
-    fetch(`/api/dev-english/blogs/posts?blog=${encodeURIComponent(blog.id)}`, { signal: controller.signal })
+    fetch(`/api/dev-english/blogs/posts?blog=${encodeURIComponent(blog.id)}${page > 1 ? `&page=${page}` : ''}`, { signal: controller.signal })
       .then(async (res) => {
         const data = (await res.json().catch(() => ({}))) as PostsAnswer;
-        setFeed(res.ok && data.posts ? { state: 'ready', posts: data.posts } : { state: 'failed', error: data.error || 'Chưa lấy được danh sách bài.' });
+        if (controller.signal.aborted) return;
+        setFeed(res.ok && data.posts ? { state: 'ready', posts: data.posts, total: data.total ?? data.posts.length } : { state: 'failed', error: data.error || 'Chưa lấy được danh sách bài.' });
       })
       .catch(() => {
         if (!controller.signal.aborted) setFeed({ state: 'failed', error: 'Mất kết nối. Thử lại nhé.' });
       });
     return () => controller.abort();
-  }, [blog.id, attempt]);
+  }, [blog.id, page, isRefreshed, attempt]);
 
   const posts = feed.state === 'ready' ? feed.posts : [];
+  const turnTo = (next: number) => {
+    lastPages[blog.id] = next;
+    setFeed({ state: 'loading' });
+    setPage(next);
+    topRef.current?.scrollIntoView({ block: 'start' });
+  };
   return (
-    <div className="space-y-4">
-      {pasted.length > 0 && (
+    <div ref={topRef} className="scroll-mt-20 space-y-4">
+      {page === 1 && pasted.length > 0 && (
         <section className="space-y-1">
           <h2 className="text-sm font-medium text-slate-400">Bài đã dán</h2>
           <ul className="divide-y divide-slate-800">
@@ -354,7 +374,7 @@ function Posts({ blog, refreshed, onPaste }: { blog: EngineeringBlog; refreshed?
       )}
       {posts.length > 0 && (
         <ul className="divide-y divide-slate-800">
-          {posts.slice(0, showAll ? undefined : FIRST_POSTS).map(({ url, title, publishedAt, excerpt }) => (
+          {posts.map(({ url, title, publishedAt, excerpt }) => (
             <li key={url} className="space-y-1 py-4 first:pt-0">
               <Link href={getReadHref(url, blog.id, publishedAt)} lang="en" className={TITLE}>{title}</Link>
               {excerpt && <p lang="en" className="line-clamp-2 text-sm leading-relaxed text-slate-400">{excerpt}</p>}
@@ -363,7 +383,7 @@ function Posts({ blog, refreshed, onPaste }: { blog: EngineeringBlog; refreshed?
           ))}
         </ul>
       )}
-      {posts.length > FIRST_POSTS && !showAll && <SmallButton onClick={() => setShowAll(true)}>Xem tất cả {posts.length} bài</SmallButton>}
+      {feed.state === 'ready' && <Pager page={page} total={feed.total} perPage={POSTS_PER_PAGE} onChange={turnTo} />}
     </div>
   );
 }

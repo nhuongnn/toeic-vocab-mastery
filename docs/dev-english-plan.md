@@ -604,6 +604,7 @@ Làm ngày 2/1/2027. Mục "Podcast" trong nút Menu, code ở `src/lib/dev-engl
 - **Lưu chung** trong bảng `dev_english_podcast_transcripts` (`supabase/migrations/20270104_dev_english_podcasts.sql`). Chưa có bảng thì vẫn nghe được nhưng không tạo được phụ đề.
 - **Tiến độ** nằm trong `podcasts`. App Android chưa biết trường này; `sync.ts` ghi lại như với `blogs`.
 - **Tóm tắt dùng chung** cho cả video và podcast (bảng `dev_english_summaries`, mỗi đoạn một dòng): ai tạo trước thì người sau và máy khác dùng lại, không tốn lượt AI. Server chỉ lưu khi lời trình duyệt gửi lên khớp với phụ đề server đang giữ, nên phụ đề dán tay thì tóm tắt chỉ nằm trong trình duyệt đó.
+- **Job phụ đề lúc 22:00 giờ Việt Nam** (`podcast/caption-job.ts`, Vercel Schedules gọi `/api/dev-english/podcasts/captions/run`): mỗi tối tối đa 90 phút audio, chỉ Soft Skills Engineering và Changelog News. Tập đang chép dở làm trước, rồi đến tập mới trong 30 ngày. Mỗi lượt làm khoảng 2 phút rồi tự gọi lượt sau. Không trừ lượt AI của tài khoản nào. Các tập khác vẫn bấm tay.
 - Chưa có: lưu để nghe khi không có mạng (chỉ có nút mở file MP3), và podcast trong trang "Hay gặp".
 
 ### Giai đoạn 2: đo lường và đồng bộ

@@ -6,6 +6,12 @@
       "path": "/api/dev-english/videos/captions/run",
       "requestMethod": "GET"
     },
+    "dev-english-podcasts": {
+      "schedule": "0 22 * * *",
+      "timezone": "Asia/Ho_Chi_Minh",
+      "path": "/api/dev-english/podcasts/captions/run",
+      "requestMethod": "GET"
+    },
     "dev-english-lexicon": {
       "schedule": "30 * * * *",
       "path": "/api/dev-english/lexicon/run",

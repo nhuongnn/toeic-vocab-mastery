@@ -1,13 +1,12 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { canUseProvider, checkUserAIQuota, recordUserAIUsage } from '@/lib/ai/system-ai-settings';
 import { isCloudflareAiConfigured } from '@/lib/cloudflare-ai';
+import { openEpisode, writeNextPart } from '@/lib/dev-english/podcast/captions';
 import { isEpisodeId } from '@/lib/dev-english/podcast/episodes';
 import { fetchEpisode } from '@/lib/dev-english/podcast/feed-server';
-import { QuotaError, transcribePart } from '@/lib/dev-english/podcast/transcribe';
-import { addPart, readStoredEpisode, startEpisode, type StoredEpisode } from '@/lib/dev-english/podcast/transcripts-db';
+import { QuotaError } from '@/lib/dev-english/podcast/transcribe';
+import { readStoredEpisode, type StoredEpisode } from '@/lib/dev-english/podcast/transcripts-db';
 import { readUser } from '@/lib/dev-english/video/account';
-import { cuesToLines } from '@/lib/dev-english/video/transcript';
-import type { PodcastTranscript } from '@/types/dev-english';
 
 /** Seconds. One part normally takes 15 to 30. */
 export const maxDuration = 180;
@@ -54,19 +53,13 @@ export async function POST(request: NextRequest) {
     if (!stored) {
       const episode = await fetchEpisode(id);
       if (!episode) return refuse('Không có tập này.', 404);
-      await startEpisode(episode);
-      stored = await readStoredEpisode(id);
-      if (!stored) throw new Error('the new row is missing');
+      stored = await openEpisode(episode);
     }
-    const { transcript, audioUrl, next: from } = stored;
-    const { cues, next, done } = await transcribePart(audioUrl, from, `${transcript.author}. ${transcript.title}`);
+    const written = await writeNextPart(stored);
     // One turn for an episode, however many parts it has.
-    if (from.byte === 0) recordUserAIUsage({ ...account, provider: 'cloudflare' });
-    const lines = [...transcript.lines, ...cuesToLines(cues)];
-    if (await addPart(id, from, { lines, next, done })) {
-      return NextResponse.json({ transcript: { ...transcript, lines, reached: next.time, done } satisfies PodcastTranscript });
-    }
-    return NextResponse.json({ transcript: (await readStoredEpisode(id))?.transcript ?? transcript });
+    if (stored.next.byte === 0) recordUserAIUsage({ ...account, provider: 'cloudflare' });
+    const { transcript } = written ?? (await readStoredEpisode(id)) ?? stored;
+    return NextResponse.json({ transcript });
   } catch (err) {
     warn(`Captions of ${id} failed`, err);
     if (err instanceof QuotaError) {

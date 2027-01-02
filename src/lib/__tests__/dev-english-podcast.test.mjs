@@ -1,6 +1,7 @@
 import assert from 'node:assert';
 import { describe, it } from 'node:test';
 import { podcastShows } from '../../data/dev-english/podcasts.ts';
+import { pickEpisodes } from '../dev-english/podcast/caption-job.ts';
 import { findShow, getListenHref, isEpisodeId, parseEpisodeLink, parseEpisodes, searchEpisodes } from '../dev-english/podcast/episodes.ts';
 import { readFrames } from '../dev-english/podcast/mp3.ts';
 import { isStuck, keepWhole, toCues, transcribePart } from '../dev-english/podcast/transcribe.ts';
@@ -235,5 +236,27 @@ describe('Dev English: summaries shared by all learners', () => {
     assert.strictEqual(readSummarySource({ videoId: 'news/185', keys: ['1-2'] }, 2), null);
     assert.deepStrictEqual(readSummarySource({ videoId: 'aPqG5OIbiJo', keys: ['1-2'] }, 1), { id: 'aPqG5OIbiJo', keys: ['1-2'] });
     assert.ok(!isSummaryId('../x'));
+  });
+});
+
+describe('Dev English podcasts: nightly captions', () => {
+  const now = Date.parse('2027-01-02T15:00:00Z');
+  const episode = (id, publishedAt) => ({ id, publishedAt });
+
+  it('finishes what was started, then takes the newest', () => {
+    const episodes = [
+      episode('softskills/542', '2026-12-21T12:00:00.000Z'),
+      episode('softskills/543', '2026-12-28T12:00:00.000Z'),
+      episode('news/185', '2026-12-29T12:00:00.000Z'),
+      episode('news/184', '2026-12-22T12:00:00.000Z'),
+      episode('softskills/530', '2026-09-01T12:00:00.000Z'),
+    ];
+    const captions = {
+      'softskills/500': { reached: 180, done: false },
+      'news/185': { reached: 513, done: true },
+      'podcast/696': { reached: 180, done: false },
+    };
+    assert.deepStrictEqual(pickEpisodes(episodes, captions, now), ['softskills/500', 'softskills/543', 'news/184', 'softskills/542']);
+    assert.deepStrictEqual(pickEpisodes([], {}, now), []);
   });
 });

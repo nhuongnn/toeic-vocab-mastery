@@ -9,7 +9,7 @@ const HEAD_BYTES = 4096;
 /** The site sends each connection about 200 KB a second. */
 const CONNECTIONS = 8;
 const HEAD_TIMEOUT_MS = 10_000;
-const FILE_TIMEOUT_MS = 110_000;
+const FILE_TIMEOUT_MS = 45_000;
 const KEEP_SECONDS = 90 * 24 * 60 * 60;
 const MAX_IN_MEMORY = 4;
 

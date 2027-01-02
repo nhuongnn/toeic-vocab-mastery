@@ -3,8 +3,8 @@ import { getSoundFile } from '@/lib/dev-english/podcast/episodes';
 import { readRange } from '@/lib/dev-english/podcast/mp4';
 import { fetchPiece, getSound } from '@/lib/dev-english/podcast/sound-server';
 
-/** Seconds. The first time the whole file is read, up to two minutes. */
-export const maxDuration = 240;
+/** Seconds. The first time the whole file is read, normally in 2 to 6. */
+export const maxDuration = 120;
 
 /** About a minute of sound. Browsers ask for the next piece themselves, and a jump wastes little. */
 const MAX_BYTES = 1024 * 1024;

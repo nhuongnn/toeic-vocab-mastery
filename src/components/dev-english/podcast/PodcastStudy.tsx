@@ -7,7 +7,7 @@ import { Download, ExternalLink, Sparkles } from 'lucide-react';
 import type { Episode, PodcastTranscript, VideoTranscript } from '@/types/dev-english';
 import { useDevEnglishProgress } from '@/hooks/useDevEnglishProgress';
 import { useMounted } from '@/hooks/useMounted';
-import { getShow, parseEpisodeLink } from '@/lib/dev-english/podcast/episodes';
+import { getPlayedUrl, getShow, parseEpisodeLink } from '@/lib/dev-english/podcast/episodes';
 import { findRecord, updateVideo } from '@/lib/dev-english/video/notes';
 import { getWordsPerMinute } from '@/lib/dev-english/video/transcript';
 import { formatTime } from '@/lib/dev-english/video/youtube';
@@ -118,7 +118,7 @@ function Study({ episode, linkedTime }: { episode: Episode; linkedTime: number }
 
       <PlayerArea
         videoId={id}
-        source={{ url: audioUrl, soundOnly: true }}
+        source={{ url: getPlayedUrl(episode), soundOnly: true }}
         info={{ title, author: show, artwork: getShow(id)?.cover ?? '' }}
         startAt={startAt}
         pad={PAD_SECONDS}

@@ -20,6 +20,14 @@ export const isEpisodeId = (id: string): boolean => getShow(id) !== undefined;
 export const getListenHref = (id: string, seconds = 0): string =>
   `/dev-english/podcasts/listen?e=${id}${seconds > 0 ? `&t=${Math.floor(seconds)}` : ''}`;
 
+/** The file of a Soft Skills Engineering episode, whose name is in the id. Null for other shows. */
+export const getSoundFile = (id: string): string | null =>
+  getShow(id)?.id === 'softskills' ? `https://download.softskills.audio/sse-${id.split('/')[1]}.mp3` : null;
+
+/** What the page plays. Many files of Soft Skills Engineering have a changing bitrate, and need help to be in time with the captions. */
+export const getPlayedUrl = ({ id, audioUrl }: Pick<Episode, 'id' | 'audioUrl'>): string =>
+  getSoundFile(id) === audioUrl ? `/api/dev-english/podcasts/sound?e=${id}` : audioUrl;
+
 const SOFT_SKILLS_PAGE = /^\/\d{4}\/\d{2}\/\d{2}\/episode-(\d+)/;
 
 /** The episode in a link to its page or its sound file on one of the two sites. */

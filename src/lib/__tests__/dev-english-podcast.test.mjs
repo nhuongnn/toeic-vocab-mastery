@@ -2,8 +2,9 @@ import assert from 'node:assert';
 import { describe, it } from 'node:test';
 import { podcastShows } from '../../data/dev-english/podcasts.ts';
 import { pickEpisodes } from '../dev-english/podcast/caption-job.ts';
-import { findShow, getListenHref, isEpisodeId, parseEpisodeLink, parseEpisodes, searchEpisodes } from '../dev-english/podcast/episodes.ts';
-import { readFrames } from '../dev-english/podcast/mp3.ts';
+import { findShow, getListenHref, getPlayedUrl, getSoundFile, isEpisodeId, parseEpisodeLink, parseEpisodes, searchEpisodes } from '../dev-english/podcast/episodes.ts';
+import { isConstant, readFormat, readFrames } from '../dev-english/podcast/mp3.ts';
+import { buildMp4Header, readRange } from '../dev-english/podcast/mp4.ts';
 import { isStuck, keepWhole, toCues, transcribePart } from '../dev-english/podcast/transcribe.ts';
 import { createEmptyProgress, isProgressEmpty, parseProgress } from '../dev-english/progress.ts';
 import { mergeProgress, syncProgress } from '../dev-english/sync.ts';
@@ -258,5 +259,41 @@ describe('Dev English podcasts: nightly captions', () => {
     };
     assert.deepStrictEqual(pickEpisodes(episodes, captions, now), ['softskills/500', 'softskills/543', 'news/184', 'softskills/542']);
     assert.deepStrictEqual(pickEpisodes([], {}, now), []);
+  });
+});
+
+describe('Dev English podcasts: sound that jumps to the right moment', () => {
+  it('points at every frame behind the header', () => {
+    const sizes = Array.from({ length: 120 }, (_, at) => 200 + at);
+    const header = buildMp4Header(sizes, { rate: 48_000, samples: 1152, channels: 2 });
+    const at = header.indexOf('stco');
+    assert.strictEqual(header.readUInt32BE(at + 8), 3);
+    const sum = (count) => sizes.slice(0, count).reduce((total, size) => total + size, 0);
+    assert.deepStrictEqual([0, 1, 2].map((chunk) => header.readUInt32BE(at + 12 + chunk * 4)), [0, 50, 100].map((count) => header.length + sum(count)));
+    assert.strictEqual(header.readUInt32BE(header.length - 8), sum(120) + 8);
+    assert.strictEqual(header.subarray(-4).toString(), 'mdat');
+  });
+
+  it('reads the ranges browsers send', () => {
+    assert.deepStrictEqual(readRange(null, 100), { from: 0, to: 99 });
+    assert.deepStrictEqual(readRange('bytes=0-', 100), { from: 0, to: 99 });
+    assert.deepStrictEqual(readRange('bytes=10-500', 100), { from: 10, to: 99 });
+    assert.deepStrictEqual(readRange('bytes=-10', 100), { from: 90, to: 99 });
+    assert.strictEqual(readRange('bytes=100-', 100), null);
+  });
+
+  it('only sends files of Soft Skills Engineering through the server', () => {
+    const audioUrl = 'https://download.softskills.audio/sse-538.mp3';
+    assert.strictEqual(getSoundFile('softskills/538'), audioUrl);
+    assert.strictEqual(getPlayedUrl({ id: 'softskills/538', audioUrl }), '/api/dev-english/podcasts/sound?e=softskills/538');
+    for (const id of ['news/185', 'softskills/../x', 'softskills/a.b', '']) assert.strictEqual(getSoundFile(id), null);
+    assert.strictEqual(getPlayedUrl({ id: 'news/185', audioUrl: 'https://cdn.changelog.com/a.mp3' }), 'https://cdn.changelog.com/a.mp3');
+  });
+
+  it('knows a constant bitrate and the format of a frame', () => {
+    const frame = (mark) => Buffer.concat([Buffer.from([0xff, 0xfb, 0x94, 0xc4]), Buffer.alloc(32), Buffer.from(mark), Buffer.alloc(100)]);
+    assert.ok(isConstant(frame('Info')));
+    assert.ok(!isConstant(frame('Xing')));
+    assert.deepStrictEqual(readFormat(frame('Xing'), 0), { rate: 48_000, samples: 1152, channels: 1 });
   });
 });

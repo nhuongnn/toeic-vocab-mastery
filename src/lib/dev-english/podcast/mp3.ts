@@ -1,4 +1,5 @@
 import { id3Size } from '../clip-audio';
+import type { SoundFormat } from './mp4';
 
 /**
  * Finds the sound frames in a piece of an MP3 file. A frame lasts a few hundredths of a second, so counting
@@ -18,7 +19,7 @@ export interface Frame {
   seconds: number;
 }
 
-function readHeader(bytes: Uint8Array, at: number): { size: number; seconds: number } | null {
+function readHeader(bytes: Uint8Array, at: number): (SoundFormat & { size: number; seconds: number }) | null {
   if (at + 4 > bytes.length || bytes[at] !== 0xff || (bytes[at + 1] & 0xe0) !== 0xe0) return null;
   const version = (bytes[at + 1] >> 3) & 3; // 3 = MPEG 1, 2 = MPEG 2, 0 = MPEG 2.5
   const layer = (bytes[at + 1] >> 1) & 3; // 1 = layer III
@@ -28,8 +29,18 @@ function readHeader(bytes: Uint8Array, at: number): { size: number; seconds: num
   const rate = base / (version === 3 ? 1 : version === 2 ? 2 : 4);
   const samples = version === 3 ? 1152 : 576;
   const padding = (bytes[at + 2] >> 1) & 1;
-  return { size: Math.floor(((samples / 8) * bitrate * 1000) / rate) + padding, seconds: samples / rate };
+  const channels = bytes[at + 3] >> 6 === 3 ? 1 : 2;
+  return { size: Math.floor(((samples / 8) * bitrate * 1000) / rate) + padding, seconds: samples / rate, rate, samples, channels };
 }
+
+/** Of the frame that starts at this byte. */
+export function readFormat(bytes: Uint8Array, at: number): SoundFormat | null {
+  const header = readHeader(bytes, at);
+  return header && { rate: header.rate, samples: header.samples, channels: header.channels };
+}
+
+/** Encoders write "Info" in the first frame when the bitrate never changes, and "Xing" when it does. */
+export const isConstant = (head: Uint8Array): boolean => String.fromCharCode(...head.subarray(0, 64)).includes('Info');
 
 /** The first frame can hold facts about the file instead of sound. Players skip it. */
 function isInfoFrame(bytes: Uint8Array, { from, to }: { from: number; to: number }): boolean {

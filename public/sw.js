@@ -109,6 +109,9 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   if (!url.protocol.startsWith('http')) return;
 
+  // Sound is asked for piece by piece, which the browser does best on its own
+  if (url.pathname === '/api/dev-english/podcasts/sound') return;
+
   // Static assets: Cache First
   if (url.pathname.match(/\.(js|css|png|jpg|jpeg|svg|webp|woff2?|ico)$/)) {
     event.respondWith(cacheFirst(event.request));

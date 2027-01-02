@@ -122,7 +122,7 @@ export function VideoSummaryCard({ player, lines, summary }: { player: VideoPlay
       {(!overall || isMissing) && (
         <Ask
           label={overall ? 'Tóm tắt lại cho đủ các đoạn' : 'Tóm tắt bằng AI'}
-          note="Ý chính cả bài và từng đoạn khoảng một phút, bằng tiếng Anh và tiếng Việt. Tính một lượt AI, bài dài có thể mất gần một phút."
+          note="Ý chính cả bài và từng đoạn khoảng một phút, bằng tiếng Anh và tiếng Việt. Tính một lượt AI, làm xong thì ai mở cũng có. Bài dài có thể mất gần một phút."
           summary={summary}
           onAsk={summary.askAll}
         />

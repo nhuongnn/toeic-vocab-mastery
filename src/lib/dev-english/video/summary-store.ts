@@ -1,6 +1,6 @@
 import type { VideoSummary } from '@/types/dev-english';
 
-/** Summaries made in this browser, so that opening a video again costs no AI turn. */
+/** Summaries seen in this browser. They are also shared through the database, unless the captions were pasted. */
 
 const PREFIX = 'dev_english_summary:';
 

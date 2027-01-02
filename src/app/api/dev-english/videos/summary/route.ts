@@ -1,7 +1,16 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, type NextRequest } from 'next/server';
 import { generateContentGemini, isGeminiConfigured } from '@/lib/ai/gemini-provider';
 import { canUseProvider, checkUserAIQuota, recordUserAIUsage } from '@/lib/ai/system-ai-settings';
-import { readSummaryAnswer, readSummaryRequest, type SummaryAnswer } from '@/lib/dev-english/video/summary';
+import { readCaptions, readSharedSummary, shareSummary } from '@/lib/dev-english/video/summaries-db';
+import {
+  findAnswer,
+  isSummaryId,
+  matchesCaptions,
+  readSummaryAnswer,
+  readSummaryRequest,
+  readSummarySource,
+  type SummaryAnswer,
+} from '@/lib/dev-english/video/summary';
 import { safeParseJsonObject } from '@/lib/roleplay/router';
 
 /** Seconds. An hour of video has about sixty parts to write. */
@@ -38,10 +47,29 @@ const buildSchema = (whole: boolean) => ({
   required: whole ? ['overall', 'parts'] : ['parts'],
 });
 
+/** The summaries of a video or an episode that learners asked for so far. */
+export async function GET(request: NextRequest) {
+  const id = request.nextUrl.searchParams.get('id');
+  if (!isSummaryId(id)) return NextResponse.json({ error: 'Không có bài này.' }, { status: 404 });
+  const summary = await readSharedSummary(id);
+  if (!summary) return NextResponse.json({ error: 'Chưa đọc được bản tóm tắt đã lưu.' }, { status: 502 });
+  return NextResponse.json(summary, { headers: { 'Cache-Control': 'no-store' } });
+}
+
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const asked = readSummaryRequest(body);
   if (!asked) return NextResponse.json({ error: 'Bài quá dài hoặc phụ đề không dùng được để tóm tắt.' }, { status: 400 });
+
+  const source = readSummarySource(body, asked.parts.length);
+  const captions = source && (await readCaptions(source.id, asked.whole));
+  const isShared = Boolean(source && captions && matchesCaptions(captions.lines, source.keys, asked));
+  if (source && captions && isShared) {
+    asked.title = captions.title;
+    const known = await readSharedSummary(source.id);
+    const answer = known && findAnswer(known, source.keys, asked.whole);
+    if (answer) return NextResponse.json<SummaryAnswer>(answer);
+  }
 
   const text = (value: unknown) => (typeof value === 'string' ? value : undefined);
   const account = { userId: text(body?.userId), userEmail: text(body?.userEmail), guestId: text(body?.guestId) };
@@ -81,6 +109,7 @@ export async function POST(request: Request) {
       return ask();
     });
     recordUserAIUsage({ ...account, provider: 'gemini' });
+    if (source && isShared) await shareSummary(source.id, source.keys, answer);
     return NextResponse.json<SummaryAnswer>(answer);
   } catch (err) {
     console.warn('[Dev English] Summary failed:', err instanceof Error ? err.message : err);

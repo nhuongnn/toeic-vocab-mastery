@@ -6,6 +6,9 @@ import { readFrames } from '../dev-english/podcast/mp3.ts';
 import { isStuck, keepWhole, toCues, transcribePart } from '../dev-english/podcast/transcribe.ts';
 import { createEmptyProgress, isProgressEmpty, parseProgress } from '../dev-english/progress.ts';
 import { mergeProgress, syncProgress } from '../dev-english/sync.ts';
+import { findAnswer, isSummaryId, joinLines, matchesCaptions, readSummarySource } from '../dev-english/video/summary.ts';
+import { getOwnKey } from '../dev-english/video/own-parts.ts';
+import { splitParts } from '../dev-english/video/transcript.ts';
 import { findRecord, forgetRecord, setLearning, updateVideo } from '../dev-english/video/notes.ts';
 
 const item = (fields) => `<item>${fields}</item>`;
@@ -198,5 +201,39 @@ describe('Dev English podcasts: progress', () => {
     await syncProgress('me', store, remote);
     assert.strictEqual(progress.podcasts['news/185'].time, 30);
     assert.strictEqual(row.data.podcasts['news/185'].time, 30);
+  });
+});
+
+describe('Dev English: summaries shared by all learners', () => {
+  const lines = Array.from({ length: 50 }, (_, at) => ({ text: `Sentence ${at}.`, start: at * 4.1, end: at * 4.1 + 4 }));
+  const all = splitParts(lines);
+  const keys = all.map((part) => getOwnKey(lines, part));
+  const parts = all.map((part) => joinLines(lines, part));
+
+  it('accepts only what is said in the captions', () => {
+    assert.ok(matchesCaptions(lines, keys, { parts, whole: true }));
+    assert.ok(!matchesCaptions(lines, keys, { parts: ['Made up.', ...parts.slice(1)], whole: true }));
+    assert.ok(!matchesCaptions(lines, keys.slice(1), { parts: parts.slice(1), whole: true }));
+    const own = { from: 3, to: 7 };
+    assert.ok(matchesCaptions(lines, [getOwnKey(lines, own)], { parts: [joinLines(lines, own)], whole: false }));
+    assert.ok(!matchesCaptions(lines, [getOwnKey(lines, own)], { parts: ['Made up.'], whole: false }));
+    for (const key of ['999-1000', 'x', '', '12.3-0']) assert.ok(!matchesCaptions(lines, [key], { parts: [parts[0]], whole: false }), key);
+    assert.ok(!matchesCaptions([], keys, { parts, whole: true }));
+  });
+
+  it('uses a stored summary only when nothing is missing', () => {
+    const gist = { en: 'a', vi: 'b' };
+    const known = { overall: gist, parts: Object.fromEntries(keys.map((key) => [key, gist])) };
+    assert.strictEqual(findAnswer(known, keys, true).parts.length, keys.length);
+    assert.strictEqual(findAnswer({ parts: known.parts }, keys, true), null);
+    assert.strictEqual(findAnswer({ parts: known.parts }, [keys[0]], false).overall, undefined);
+    assert.strictEqual(findAnswer(known, [...keys, '1-2'], true), null);
+  });
+
+  it('still takes requests of the Android app, which name no video', () => {
+    assert.strictEqual(readSummarySource({ title: '', parts }, parts.length), null);
+    assert.strictEqual(readSummarySource({ videoId: 'news/185', keys: ['1-2'] }, 2), null);
+    assert.deepStrictEqual(readSummarySource({ videoId: 'aPqG5OIbiJo', keys: ['1-2'] }, 1), { id: 'aPqG5OIbiJo', keys: ['1-2'] });
+    assert.ok(!isSummaryId('../x'));
   });
 });

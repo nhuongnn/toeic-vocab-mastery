@@ -603,6 +603,7 @@ Làm ngày 2/1/2027. Mục "Podcast" trong nút Menu, code ở `src/lib/dev-engl
 - **Chi phí**: khoảng 47 neuron mỗi phút, tức 12% hạn mức 10.000 neuron/ngày cho tập 26 phút và 49% cho tập 1 giờ 44. Hạn mức dùng chung với phần ảnh và chat, nên phụ đề chỉ chạy khi người học bấm, không có việc chạy nền. Cần đăng nhập, mỗi tập tính một lượt AI khi bắt đầu.
 - **Lưu chung** trong bảng `dev_english_podcast_transcripts` (`supabase/migrations/20270104_dev_english_podcasts.sql`). Chưa có bảng thì vẫn nghe được nhưng không tạo được phụ đề.
 - **Tiến độ** nằm trong `podcasts`. App Android chưa biết trường này; `sync.ts` ghi lại như với `blogs`.
+- **Tóm tắt dùng chung** cho cả video và podcast (bảng `dev_english_summaries`, mỗi đoạn một dòng): ai tạo trước thì người sau và máy khác dùng lại, không tốn lượt AI. Server chỉ lưu khi lời trình duyệt gửi lên khớp với phụ đề server đang giữ, nên phụ đề dán tay thì tóm tắt chỉ nằm trong trình duyệt đó.
 - Chưa có: lưu để nghe khi không có mạng (chỉ có nút mở file MP3), và podcast trong trang "Hay gặp".
 
 ### Giai đoạn 2: đo lường và đồng bộ

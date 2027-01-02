@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { VideoLine, VideoSummary } from '@/types/dev-english';
 import { useAuth } from '@/contexts/AuthContext';
 import { getGuestId } from '@/lib/ai/guest-id';
@@ -17,14 +17,35 @@ export function useSummary(videoId: string, title: string, lines: VideoLine[]) {
   const [error, setError] = useState<string | null>(null);
   const parts = useMemo(() => splitParts(lines), [lines]);
 
+  // Somebody may have had it summed up already, or the learner did on another device.
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`/api/dev-english/videos/summary?id=${encodeURIComponent(videoId)}`, { signal: controller.signal })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const shared = (await res.json()) as VideoSummary;
+        if (controller.signal.aborted || (!shared.overall && Object.keys(shared.parts).length === 0)) return;
+        latest.current = { ...latest.current, ...shared, parts: { ...latest.current.parts, ...shared.parts } };
+        storeSummary(videoId, latest.current);
+        setSummary(latest.current);
+      })
+      .catch((err) => {
+        if (!controller.signal.aborted) console.warn('[Dev English] Shared summary failed:', err);
+      });
+    return () => controller.abort();
+  }, [videoId]);
+
   const ask = async (wanted: VideoPart[], whole: boolean) => {
     setBusy(true);
     setError(null);
+    const keys = wanted.map((part) => getOwnKey(lines, part));
     try {
       const res = await fetch('/api/dev-english/videos/summary', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          videoId,
+          keys,
           title,
           whole,
           parts: wanted.map((part) => joinLines(lines, part)),
@@ -35,7 +56,7 @@ export function useSummary(videoId: string, title: string, lines: VideoLine[]) {
       });
       const data = (await res.json().catch(() => ({}))) as SummaryAnswer & { error?: string };
       if (!res.ok) throw new Error(data.error || 'AI chưa tóm tắt được. Thử lại sau ít phút.');
-      latest.current = addSummaries(latest.current, wanted.map((part) => getOwnKey(lines, part)), data);
+      latest.current = addSummaries(latest.current, keys, data);
       storeSummary(videoId, latest.current);
       setSummary(latest.current);
     } catch (err) {

@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
   if (!isEpisodeId(id)) return refuse('Không có tập này.', 404);
   try {
     const transcript = (await readStoredEpisode(id))?.transcript ?? null;
-    return NextResponse.json({ transcript }, { headers: { 'Cache-Control': transcript?.done ? 'public, max-age=3600, s-maxage=86400' : 'no-store' } });
+    return NextResponse.json({ transcript }, { headers: { 'Cache-Control': transcript?.done ? 'public, max-age=0, s-maxage=600' : 'no-store' } });
   } catch (err) {
     warn(`Cannot read captions of ${id}`, err);
     return refuse('Chưa đọc được phụ đề đã lưu. Thử lại sau ít phút.', 502);

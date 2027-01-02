@@ -26,7 +26,8 @@ export function usePodcastTranscript(id: string) {
       let found: PodcastTranscript | null = null;
       let failure: string | null = null;
       try {
-        const res = await fetch(`/api/dev-english/podcasts/transcript?e=${id}`);
+        // Captions can be corrected later, so a copy that the browser kept is never used without asking.
+        const res = await fetch(`/api/dev-english/podcasts/transcript?e=${id}`, { cache: 'no-cache' });
         const data = (await res.json()) as Answer;
         if (!res.ok) throw new Error(data.error);
         found = data.transcript ?? null;

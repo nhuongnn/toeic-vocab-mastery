@@ -4,7 +4,7 @@ import { formatTime, parseVideoId } from '../dev-english/video/youtube.ts';
 import { pickVideos } from '../dev-english/video/caption-job.ts';
 import { mergeProgress } from '../dev-english/sync.ts';
 import { addChannel, listChannels, parseChannelIds, parseChannelInput, removeChannel } from '../dev-english/video/channels.ts';
-import { parseFeed, parseFeedName } from '../dev-english/video/feed.ts';
+import { parseFeed, parseFeedName, parsePlaylist } from '../dev-english/video/feed.ts';
 import { parseRange } from '../dev-english/video/range.ts';
 import { findLineAt, getWordsPerMinute, parseCaptionText, parseJson3, splitParts } from '../dev-english/video/transcript.ts';
 import { findStress } from '../dev-english/video/stress.ts';
@@ -57,6 +57,32 @@ describe('Dev English video: feed and files', () => {
       `<author><name>Dan</name></author><published>2026-12-01T00:00:00+00:00</published></entry>`;
     const videos = parseFeed(`<feed>${entry('aaaaaaaaaaa', 'watch?v=aaaaaaaaaaa')}${entry('bbbbbbbbbbb', 'shorts/bbbbbbbbbbb')}</feed>`);
     assert.deepStrictEqual(videos, [{ id: 'aaaaaaaaaaa', title: 'A & B', author: 'Dan', publishedAt: '2026-12-01T00:00:00+00:00' }]);
+  });
+
+  it('reads a part of a playlist and how to ask for the next one', () => {
+    const entry = (contentId, more = {}) => ({
+      lockupViewModel: {
+        contentId,
+        contentType: 'LOCKUP_CONTENT_TYPE_VIDEO',
+        metadata: {
+          lockupMetadataViewModel: {
+            title: { content: 'A & B' },
+            metadata: { contentMetadataViewModel: { metadataRows: [{ metadataParts: [{ text: { content: 'Dan' } }] }] } },
+          },
+        },
+        ...more,
+      },
+    });
+    const answer = {
+      contents: [
+        entry('aaaaaaaaaaa'),
+        entry('bbbbbbbbbbb', { badge: { badgeStyle: 'BADGE_MEMBERS_ONLY' } }),
+        entry('PL123', { contentType: 'LOCKUP_CONTENT_TYPE_PLAYLIST' }),
+        { innertubeCommand: { continuationCommand: { token: 'more' } } },
+      ],
+    };
+    assert.deepStrictEqual(parsePlaylist(answer), { videos: [{ id: 'aaaaaaaaaaa', title: 'A & B', author: 'Dan' }], next: 'more' });
+    assert.deepStrictEqual(parsePlaylist({}), { videos: [], next: null });
   });
 
   it('reads byte ranges', () => {

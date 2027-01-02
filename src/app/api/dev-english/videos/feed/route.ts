@@ -5,9 +5,8 @@ import { fetchChannel } from '@/lib/dev-english/video/channels-server';
 import { readNewestOfEach, readVideoPage, storeVideos } from '@/lib/dev-english/video/videos-db';
 
 const MAX_PAGE = 10_000;
-const SHARED = 'public, max-age=600, s-maxage=1800, stale-while-revalidate=86400';
-/** People open the list of all channels to see what is new, so the browser asks again and the CDN may not answer with yesterday's. */
-const SHARED_ALL = 'public, max-age=0, s-maxage=900';
+/** People open a list to see what is new, and older videos can be added to it, so the browser asks again and the CDN may not answer with yesterday's. */
+const SHARED = 'public, max-age=0, s-maxage=900';
 const SHARED_BRIEFLY = 'public, max-age=0, s-maxage=60';
 
 interface VideoPage {
@@ -59,7 +58,7 @@ export async function GET(request: NextRequest) {
     const missing = failed.length > 0 ? { missing: failed.map(({ id }) => id) } : {};
     const stored = await readStored();
     if (stored) {
-      const shared = failed.length > 0 ? SHARED_BRIEFLY : channelIds.length > 1 ? SHARED_ALL : SHARED;
+      const shared = failed.length > 0 ? SHARED_BRIEFLY : SHARED;
       return answer({ ...stored, ...missing }, page > 1 ? 'no-store' : shared);
     }
     const newest = videos

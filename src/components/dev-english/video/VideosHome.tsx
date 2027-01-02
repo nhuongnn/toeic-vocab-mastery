@@ -342,7 +342,7 @@ function Channels() {
           <p className="text-sm leading-relaxed text-slate-400">
             {channel.noteVi && `${channel.noteVi}. `}
             <a href={`https://www.youtube.com/channel/${channel.id}/videos`} target="_blank" rel="noreferrer" className="font-medium text-indigo-400 underline">
-              Tìm video cũ hơn trên YouTube
+              Mở kênh trên YouTube
             </a>
           </p>
           <Feed key={channel.id} channels={[channel]} channelIds={channel.id} />
@@ -438,15 +438,53 @@ function NewestOfEach({ videos }: { videos: FeedVideo[] }) {
   );
 }
 
+/** How often older videos were added to a channel since the page was loaded, and whether it has more. */
+const olderLoads: Record<string, { times: number; done: boolean }> = {};
+
+/** Adds videos to the list of a channel that are older than those YouTube's feed gives. */
+function LoadOlder({ channelId, onLoaded }: { channelId: string; onLoaded: (page: number) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(olderLoads[channelId]?.done ?? false);
+  const [error, setError] = useState<string | null>(null);
+  const load = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/dev-english/videos/feed/older?channel=${channelId}`, { method: 'POST' });
+      const data = (await res.json().catch(() => ({}))) as { page?: number | null; done?: boolean; error?: string };
+      if (!res.ok) throw new Error(data.error || 'Chưa tải được video cũ hơn. Thử lại sau ít phút.');
+      olderLoads[channelId] = { times: (olderLoads[channelId]?.times ?? 0) + (data.page ? 1 : 0), done: Boolean(data.done) };
+      setDone(Boolean(data.done));
+      if (data.page) onLoaded(data.page);
+    } catch (err) {
+      setError(err instanceof TypeError || !(err instanceof Error) ? 'Mất kết nối. Thử lại nhé.' : err.message);
+    }
+    setBusy(false);
+  };
+  return (
+    <div className="flex flex-col items-center gap-2">
+      {done ? (
+        <p role="status" className="text-sm text-slate-400">Đã có đủ video của kênh.</p>
+      ) : (
+        <SecondaryButton disabled={busy} onClick={() => void load()}>{busy ? 'Đang tải…' : 'Tải thêm video cũ hơn'}</SecondaryButton>
+      )}
+      {error && <p role="alert" className="text-sm text-rose-400">{error}</p>}
+    </div>
+  );
+}
+
 /** `channelIds` has commas between the ids. */
 function Feed({ channels, channelIds }: { channels: { id: string; name: string }[]; channelIds: string }) {
   const { page, turnTo, topRef } = usePage(channelIds);
   const [list, setList] = useState<VideoPage | 'failed' | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [loads, setLoads] = useState(olderLoads[channelIds]?.times ?? 0);
   const sources = useCaptionSources(list && list !== 'failed' ? list.videos.map(({ id }) => id) : []);
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`/api/dev-english/videos/feed?channel=${channelIds}&page=${page}`, { signal: controller.signal })
+    // Another address after older videos were added, because the CDN still has the list without them.
+    const fresh = loads > 0 ? `&loads=${loads}-${Date.now()}` : '';
+    fetch(`/api/dev-english/videos/feed?channel=${channelIds}&page=${page}${fresh}`, { signal: controller.signal })
       .then(async (res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const found = (await res.json()) as VideoPage;
@@ -456,7 +494,7 @@ function Feed({ channels, channelIds }: { channels: { id: string; name: string }
         if (!controller.signal.aborted) setList('failed');
       });
     return () => controller.abort();
-  }, [channelIds, page, attempt]);
+  }, [channelIds, page, attempt, loads]);
 
   if (list === 'failed') {
     return (
@@ -478,7 +516,24 @@ function Feed({ channels, channelIds }: { channels: { id: string; name: string }
   const isMixed = channels.length > 1;
   // Videos that are also in the list below go last, so the channels missing there are seen without scrolling.
   const onPage = new Set(videos.map(({ id }) => id));
-  if (total === 0) return <p className="text-sm text-slate-300">{isMixed ? 'Các kênh' : 'Kênh này'} chưa có video nào ngoài Shorts.</p>;
+  const older = !isMixed && (
+    <LoadOlder
+      channelId={channelIds}
+      onLoaded={(next) => {
+        turnTo(next);
+        setLoads(olderLoads[channelIds].times);
+        setList(null);
+      }}
+    />
+  );
+  if (total === 0) {
+    return (
+      <div ref={topRef} className="scroll-mt-20 space-y-4">
+        <p className="text-sm text-slate-300">{isMixed ? 'Các kênh' : 'Kênh này'} chưa có video mới nào ngoài Shorts.</p>
+        {older}
+      </div>
+    );
+  }
   return (
     <div ref={topRef} className="scroll-mt-20 space-y-6">
       {missing.length > 0 && (
@@ -528,6 +583,7 @@ function Feed({ channels, channelIds }: { channels: { id: string; name: string }
           setList(null);
         }}
       />
+      {older}
     </div>
   );
 }

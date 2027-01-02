@@ -9,18 +9,20 @@ const TIMEOUT_MS = 8000;
 
 export type ChannelVideo = FeedVideo & { channelId: string };
 
-/** Adds new videos and corrects known ones. Only call this with what the server itself read from YouTube. */
-export async function storeVideos(videos: ChannelVideo[]): Promise<void> {
+/** Adds new videos and corrects known ones. Only call this with what the server itself read from YouTube. False when they were not stored. */
+export async function storeVideos(videos: ChannelVideo[]): Promise<boolean> {
   // One video twice in the same request is an error.
   const rows = [...new Map(videos.map((video) => [video.id, video])).values()]
     .filter(({ publishedAt }) => !Number.isNaN(Date.parse(publishedAt)))
     .map(({ id, channelId, title, author, publishedAt }) => ({ video_id: id, channel_id: channelId, title, author, published_at: publishedAt }));
-  if (!supabaseAdmin || rows.length === 0) return;
+  if (!supabaseAdmin || rows.length === 0) return false;
   try {
     const { error } = await supabaseAdmin.from(TABLE).upsert(rows).abortSignal(AbortSignal.timeout(TIMEOUT_MS));
     if (error) throw new Error(error.message);
+    return true;
   } catch (err) {
     console.warn('[Dev English] Cannot store videos:', err instanceof Error ? err.message : err);
+    return false;
   }
 }
 
@@ -70,4 +72,25 @@ export async function readNewestOfEach(channelIds: string[]): Promise<FeedVideo[
     console.warn('[Dev English] Cannot read the newest videos:', err instanceof Error ? err.message : err);
     return null;
   }
+}
+
+/** Which of these videos are in the database. Throws when it does not answer. */
+export async function readStoredIds(ids: string[]): Promise<Set<string>> {
+  if (!supabaseAdmin) throw new Error('no database');
+  const { data, error } = await supabaseAdmin.from(TABLE).select('video_id').in('video_id', ids).abortSignal(AbortSignal.timeout(TIMEOUT_MS));
+  if (error) throw new Error(error.message);
+  return new Set(data.map(({ video_id }) => video_id as string));
+}
+
+/** The page of the channel's list that a video published at this time is on. Throws when the database does not answer. */
+export async function findPageOf(channelId: string, publishedAt: string): Promise<number> {
+  if (!supabaseAdmin) throw new Error('no database');
+  const { count, error } = await supabaseAdmin
+    .from(TABLE)
+    .select('video_id', { count: 'exact', head: true })
+    .eq('channel_id', channelId)
+    .gt('published_at', publishedAt)
+    .abortSignal(AbortSignal.timeout(TIMEOUT_MS));
+  if (error) throw new Error(error.message);
+  return Math.floor((count ?? 0) / VIDEOS_PER_PAGE) + 1;
 }

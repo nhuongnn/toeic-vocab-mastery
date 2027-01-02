@@ -79,7 +79,7 @@ export function Insights({ player, videoId, videoTitle, lines }: Props) {
 
   return (
     <div className="space-y-8">
-      <Group title="Cụm hay dùng khi nói" note="Những cụm dev hay nói, có trong video này. Mở ra để nghe từng chỗ và lưu lại.">
+      <Group title="Cụm hay dùng khi nói" note="Những cụm dev hay nói, có trong bài này. Mở ra để nghe từng chỗ và lưu lại.">
         {rank(phrases).map((phrase) => (
           <Entry key={phrase.text} {...shared} kind="phrase" title={phrase.text} meaningVi={phrase.meaningVi} noteVi={phrase.useWhenVi} found={phrase.found} others={seen.get(phrase.text) ?? 0} />
         ))}
@@ -107,7 +107,7 @@ function Group({ title, note, children }: { title: string; note: string; childre
         <p className="text-sm leading-relaxed text-slate-400">{note}</p>
       </div>
       {children.length === 0 ? (
-        <p className="text-sm text-slate-400">Không tìm thấy gì trong video này.</p>
+        <p className="text-sm text-slate-400">Không tìm thấy gì trong bài này.</p>
       ) : (
         <ul className="divide-y divide-slate-800 overflow-hidden rounded-2xl border border-slate-800 bg-slate-900">
           {all ? children : children.slice(0, MAX_ROWS)}
@@ -148,7 +148,7 @@ function Entry({ player, videoId, videoTitle, lines, kind, title, meaningVi, not
         </span>
         <span className="shrink-0 text-right text-sm text-slate-400">
           {found.length} lần
-          {others > 0 && <span className="block">và {others} video khác</span>}
+          {others > 0 && <span className="block">và {others} video, podcast khác</span>}
         </span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-slate-500 ${open ? 'rotate-180' : ''}`} />
       </button>

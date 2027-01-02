@@ -14,7 +14,7 @@ const FILTERS = [
   { id: 'grammar', label: 'Ngữ pháp' },
 ] as const;
 
-/** Everything saved from videos, newest first. */
+/** Everything saved from videos and podcasts, newest first. */
 export function NotesPage() {
   const mounted = useMounted();
   const { progress } = useDevEnglishProgress();
@@ -27,7 +27,7 @@ export function NotesPage() {
       <header className="space-y-4">
         <SectionBar current="notes" back={{ href: '/dev-english/videos', label: 'Video' }} />
         <div className="space-y-2">
-          <h1 className="text-2xl font-bold text-slate-100 sm:text-3xl">Sổ ghi từ video</h1>
+          <h1 className="text-2xl font-bold text-slate-100 sm:text-3xl">Sổ ghi từ video, podcast</h1>
           <p className="text-base leading-relaxed text-slate-300">
             Các mục này được trộn vào{' '}
             <Link href="/dev-english/review" className="font-medium text-indigo-400 underline">thẻ ôn hằng ngày</Link>, giãn dần khi bạn nhớ.

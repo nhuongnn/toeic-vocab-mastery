@@ -1,5 +1,6 @@
 import type { DevEnglishProgress, DevItem, VideoLine, VideoNote, VideoNoteKind, VideoRecord } from '@/types/dev-english';
 import { getDevItem } from '@/data/dev-english';
+import { isEpisodeId } from '../podcast/episodes';
 import { MAX_DUE_FOR_NEW, cardId, dueCardIds, getCardItemId, introduceItem } from '../progress';
 
 /** A phrase of the lessons, or one the learner saved from a video. */
@@ -77,6 +78,20 @@ export function deleteNote(progress: DevEnglishProgress, id: string, now: Date =
   return { ...progress, notes, cards, updatedAt: now.toISOString() };
 }
 
+/** Videos and podcast episodes are studied in the same way, but kept apart. */
+const getGroup = (id: string) => (isEpisodeId(id) ? 'podcasts' : 'videos');
+
+export function findRecord(progress: DevEnglishProgress, id: string): VideoRecord | undefined {
+  return progress[getGroup(id)][id];
+}
+
+/** Takes a video or an episode off the lists. What was saved from it stays. */
+export function forgetRecord(progress: DevEnglishProgress, id: string, now: Date = new Date()): DevEnglishProgress {
+  const rest = { ...progress[getGroup(id)] };
+  delete rest[id];
+  return { ...progress, [getGroup(id)]: rest, updatedAt: now.toISOString() };
+}
+
 /** Taking the mark off a video that was never opened removes it from the list. */
 export function setLearning(
   progress: DevEnglishProgress,
@@ -86,9 +101,8 @@ export function setLearning(
   now: Date = new Date()
 ): DevEnglishProgress {
   const next = updateVideo(progress, videoId, ({ title, author }) => ({ title: title || info.title, author: author || info.author, learning }), now);
-  const { duration, time, parts } = next.videos[videoId];
-  if (!learning && !duration && !time && Object.keys(parts).length === 0) delete next.videos[videoId];
-  return next;
+  const { duration, time, parts } = next[getGroup(videoId)][videoId];
+  return !learning && !duration && !time && Object.keys(parts).length === 0 ? forgetRecord(next, videoId, now) : next;
 }
 
 export function updateVideo(
@@ -98,10 +112,11 @@ export function updateVideo(
   now: Date = new Date()
 ): DevEnglishProgress {
   const updatedAt = now.toISOString();
-  const current = progress.videos[videoId] ?? { title: '', author: '', time: 0, duration: 0, parts: {}, updatedAt };
+  const group = getGroup(videoId);
+  const current = progress[group][videoId] ?? { title: '', author: '', time: 0, duration: 0, parts: {}, updatedAt };
   return {
     ...progress,
-    videos: { ...progress.videos, [videoId]: { ...current, ...change(current), updatedAt } },
+    [group]: { ...progress[group], [videoId]: { ...current, ...change(current), updatedAt } },
     updatedAt,
   };
 }

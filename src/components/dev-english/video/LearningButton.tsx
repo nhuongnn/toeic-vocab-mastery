@@ -3,13 +3,13 @@
 import React from 'react';
 import { Bookmark } from 'lucide-react';
 import { useDevEnglishProgress } from '@/hooks/useDevEnglishProgress';
-import { setLearning } from '@/lib/dev-english/video/notes';
+import { findRecord, setLearning } from '@/lib/dev-english/video/notes';
 import { IconButton } from './controls';
 
-/** Marks a video as one the learner is working on. */
+/** Marks a video or an episode as one the learner is working on. */
 export function LearningButton({ id, title, author }: { id: string; title: string; author: string }) {
   const { progress, update } = useDevEnglishProgress();
-  const isLearning = Boolean(progress.videos[id]?.learning);
+  const isLearning = Boolean(findRecord(progress, id)?.learning);
   return (
     <IconButton
       label={`Đang học: ${title || id}`}

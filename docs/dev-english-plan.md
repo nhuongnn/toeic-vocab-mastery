@@ -590,6 +590,21 @@ Làm ngày 1/1/2027. Trang "Hay gặp trong video, blog" trong nút Menu, code �
 - Chạy tay trên máy: `curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/dev-english/lexicon/run`.
 - Cần ba bảng trong `supabase/migrations/20270103_dev_english_lexicon.sql`.
 
+### Giai đoạn 1h: podcast (xong phần code)
+
+Làm ngày 2/1/2027. Mục "Podcast" trong nút Menu, code ở `src/lib/dev-english/podcast/` và `src/components/dev-english/podcast/`.
+
+- **Nguồn**: softskills.audio và changelog.com, đọc từ RSS của từng chương trình (`src/data/dev-english/podcasts.ts`). Chương trình đã dừng nằm ở nhóm riêng và không vào danh sách "Mới nhất". Practical AI đã rời Changelog nên không có. Feed chứa đủ mọi tập, nên không cần bảng riêng cho danh sách.
+- **Âm thanh** phát thẳng từ hai trang, app không lưu bản sao. Là thẻ `<audio>` nên khoá màn hình vẫn nghe được.
+- **Dùng lại trang video**: nghe từng câu, luyện đoạn, đáng học, lưu cụm, tóm tắt, nhại lại. Mã tập có dạng `news/185`; có dấu gạch chéo nên không lẫn với mã YouTube. Ghi chú dùng chung trường `videoId`.
+- **Phụ đề** do Whisper (Cloudflare) chép, vì Soft Skills không có transcript và transcript của Changelog không có mốc thời gian. Mỗi request chép 3 phút, mất 15–40 giây, có phần nào học được phần đó. Câu bị cắt ở cuối phần được để lại cho phần sau.
+- Gọi Whisper kèm lời mồi có tên chương trình và tên tập, và cho nhớ ngữ cảnh. Không có hai thứ này thì nhiều phút liền không có dấu câu. Nhớ ngữ cảnh đôi khi làm Whisper lặp chữ mãi; app phát hiện thì chép lại phần đó không nhớ ngữ cảnh.
+- **Mốc thời gian** tính bằng cách đếm frame MP3 (`mp3.ts`), không cần ffmpeg. Đo bằng âm thanh thật trong Chrome: lệch 0,03 giây ở phút 88 của tập dài 1 giờ 44.
+- **Chi phí**: khoảng 47 neuron mỗi phút, tức 12% hạn mức 10.000 neuron/ngày cho tập 26 phút và 49% cho tập 1 giờ 44. Hạn mức dùng chung với phần ảnh và chat, nên phụ đề chỉ chạy khi người học bấm, không có việc chạy nền. Cần đăng nhập, mỗi tập tính một lượt AI khi bắt đầu.
+- **Lưu chung** trong bảng `dev_english_podcast_transcripts` (`supabase/migrations/20270104_dev_english_podcasts.sql`). Chưa có bảng thì vẫn nghe được nhưng không tạo được phụ đề.
+- **Tiến độ** nằm trong `podcasts`. App Android chưa biết trường này; `sync.ts` ghi lại như với `blogs`.
+- Chưa có: lưu để nghe khi không có mạng (chỉ có nút mở file MP3), và podcast trong trang "Hay gặp".
+
 ### Giai đoạn 2: đo lường và đồng bộ
 
 Bài đầu vào tuần 0, sổ lỗi, chat tự do, bảng Supabase và hàm merge.

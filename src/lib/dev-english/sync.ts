@@ -26,6 +26,9 @@ export interface LocalProgress {
 
 const MAX_ATTEMPTS = 5;
 
+/** Groups that some version of the Android app does not know and drops when it saves. That is not a deletion. */
+const DROPPED_GROUPS = ['blogs', 'podcasts'] as const;
+
 /** Equal as JSON. The database changes the order of keys, so comparing the text would not do. */
 export function isSame(a: unknown, b: unknown): boolean {
   if (a === b) return true;
@@ -76,6 +79,7 @@ export function mergeProgress(base: DevEnglishProgress | null, local: DevEnglish
     videos: mergeGroup(was.videos, local.videos, remote.videos, latestVideo),
     channels: mergeGroup(was.channels, local.channels, remote.channels, newest),
     blogs: mergeGroup(was.blogs, local.blogs, remote.blogs, newest),
+    podcasts: mergeGroup(was.podcasts, local.podcasts, remote.podcasts, latestVideo),
     updatedAt: remoteIsNewer ? remote.updatedAt : local.updatedAt,
   };
 }
@@ -93,16 +97,15 @@ export async function syncProgress(userId: string, store: LocalProgress, remote:
     const base = saved?.userId === userId ? saved : null;
     let revision = await remote.readRevision();
     let theirs: DevEnglishProgress | null = null;
-    let lacksBlogs = false;
+    let lacking: (typeof DROPPED_GROUPS)[number][] = [];
     if (revision !== null && revision === base?.revision) theirs = base.data;
     else if (revision !== null) {
       const row = await remote.read();
       if (!row) continue;
       revision = row.revision;
       theirs = readRemote(row.data);
-      // The Android app does not know the blogs and drops them when it saves. That is not a deletion.
-      lacksBlogs = !(row.data as { blogs?: unknown }).blogs;
-      if (lacksBlogs && base) theirs = { ...theirs, blogs: base.data.blogs };
+      lacking = DROPPED_GROUPS.filter((group) => !(row.data as Record<string, unknown>)[group]);
+      if (base) theirs = { ...theirs, ...Object.fromEntries(lacking.map((group) => [group, base.data[group]])) };
     }
 
     const mine = store.read();
@@ -114,7 +117,7 @@ export async function syncProgress(userId: string, store: LocalProgress, remote:
     if (revision === null) {
       if (!(await remote.insert(merged))) continue;
       revision = 1;
-    } else if (!isSame(merged, theirs) || (lacksBlogs && Object.keys(merged.blogs).length > 0)) {
+    } else if (!isSame(merged, theirs) || lacking.some((group) => Object.keys(merged[group]).length > 0)) {
       if (!(await remote.replace(merged, revision))) continue;
       revision++;
     }

@@ -122,7 +122,7 @@ function Edge({
       <IconButton label="Tiến một câu" onClick={() => onStep(1)}>
         <Plus aria-hidden="true" className="h-4 w-4" />
       </IconButton>
-      <SmallButton onClick={onHere} title="Lấy câu đang phát trong video" className="ml-auto">
+      <SmallButton onClick={onHere} title="Lấy câu đang phát" className="ml-auto">
         <MapPin aria-hidden="true" className="hidden h-4 w-4 sm:block" /> Tại đây
       </SmallButton>
     </div>

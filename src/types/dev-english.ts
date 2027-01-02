@@ -218,6 +218,8 @@ export interface DevEnglishProgress {
   channels: Record<string, AddedChannel>;
   /** Added by the learner, keyed by the address the posts are read from. A removed built-in blog stays here as such. */
   blogs: Record<string, FollowedBlog>;
+  /** Podcast episodes the learner opened, keyed by episode id. */
+  podcasts: Record<string, VideoRecord>;
   updatedAt: string;
 }
 
@@ -289,6 +291,7 @@ export type VideoNoteKind = 'phrase' | 'grammar';
 /** Something saved from a video. It is reviewed exactly like a phrase of the lessons. */
 export interface VideoNote extends DevItem {
   kind: VideoNoteKind;
+  /** YouTube id, or the id of a podcast episode. */
   videoId: string;
   videoTitle: string;
   /** Seconds, so the original sentence can be heard again. */
@@ -392,6 +395,32 @@ export interface FeedVideo {
   author: string;
   publishedAt: string;
 }
+
+export interface Episode {
+  /** "<show>/<episode>", see src/lib/dev-english/podcast/episodes.ts. */
+  id: string;
+  title: string;
+  /** Name of the show. */
+  show: string;
+  publishedAt: string;
+  /** Seconds. 0 when the feed does not say. */
+  duration: number;
+  /** Start of the description. */
+  excerpt: string;
+  /** The page people read. */
+  url: string;
+  audioUrl: string;
+}
+
+/** An episode is written down a few minutes at a time, from the start. */
+export interface PodcastTranscript extends VideoTranscript {
+  /** Written down up to here, in seconds. */
+  reached: number;
+  done: boolean;
+}
+
+/** How far the captions of an episode go. */
+export type PodcastCaptions = Record<string, Pick<PodcastTranscript, 'reached' | 'done'>>;
 
 export interface SavedVideo {
   id: string;

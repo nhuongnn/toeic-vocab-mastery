@@ -9,9 +9,9 @@ import { useMounted } from '@/hooks/useMounted';
 import { findDueCards } from '@/lib/dev-english/video/notes';
 import { useSyncStatus } from './SyncProgress';
 
-export type SectionId = 'home' | 'review' | 'videos' | 'notes' | 'blogs' | 'lexicon' | 'phrases' | 'mistakes' | 'progress';
+export type SectionId = 'home' | 'review' | 'videos' | 'podcasts' | 'notes' | 'blogs' | 'lexicon' | 'phrases' | 'mistakes' | 'progress';
 
-/** What belongs together sits together: every day, videos, reading, extra practice, the learner's own data. */
+/** What belongs together sits together: every day, videos and podcasts, reading, extra practice, the learner's own data. */
 const GROUPS: { id: SectionId; href: string; label: string }[][] = [
   [
     { id: 'home', href: '/dev-english', label: 'Bài học' },
@@ -19,7 +19,8 @@ const GROUPS: { id: SectionId; href: string; label: string }[][] = [
   ],
   [
     { id: 'videos', href: '/dev-english/videos', label: 'Video' },
-    { id: 'notes', href: '/dev-english/notes', label: 'Sổ ghi từ video' },
+    { id: 'podcasts', href: '/dev-english/podcasts', label: 'Podcast' },
+    { id: 'notes', href: '/dev-english/notes', label: 'Sổ ghi từ video, podcast' },
   ],
   [{ id: 'blogs', href: '/dev-english/blogs', label: 'Blog kỹ thuật' }],
   [

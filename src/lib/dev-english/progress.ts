@@ -43,7 +43,7 @@ export function getCardItemId(id: string): string {
 }
 
 export function createEmptyProgress(): DevEnglishProgress {
-  return { version: 1, cards: {}, sessions: {}, mistakeDrills: {}, notes: {}, videos: {}, channels: {}, blogs: {}, updatedAt: new Date(0).toISOString() };
+  return { version: 1, cards: {}, sessions: {}, mistakeDrills: {}, notes: {}, videos: {}, channels: {}, blogs: {}, podcasts: {}, updatedAt: new Date(0).toISOString() };
 }
 
 export function createSessionRecord(now: Date): SessionRecord {
@@ -173,6 +173,7 @@ export function parseProgress(raw: string | null): DevEnglishProgress {
     videos: readVideos(data.videos),
     channels: readChannels(data.channels),
     blogs: readBlogs(data.blogs),
+    podcasts: readVideos(data.podcasts),
     updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : empty.updatedAt,
   };
 }
@@ -183,8 +184,8 @@ export function parseBackup(raw: string): DevEnglishProgress | null {
   return isProgressEmpty(progress) ? null : progress;
 }
 
-export function isProgressEmpty({ cards, sessions, notes, videos, channels, blogs }: DevEnglishProgress): boolean {
-  return [cards, sessions, notes, videos, channels, blogs].every((group) => Object.keys(group).length === 0);
+export function isProgressEmpty({ cards, sessions, notes, videos, channels, blogs, podcasts }: DevEnglishProgress): boolean {
+  return [cards, sessions, notes, videos, channels, blogs, podcasts].every((group) => Object.keys(group).length === 0);
 }
 
 export function updateSession(

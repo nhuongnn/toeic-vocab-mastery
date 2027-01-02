@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { FileMusic, Headphones, Repeat } from 'lucide-react';
+import { FileMusic, Headphones } from 'lucide-react';
 import type { VideoTranscript } from '@/types/dev-english';
 import { useAuth } from '@/contexts/AuthContext';
 import { useDevEnglishProgress } from '@/hooks/useDevEnglishProgress';
@@ -20,12 +20,13 @@ import { Insights } from './Insights';
 import { LineStudy } from './LineStudy';
 import { NoteList } from './NoteList';
 import { PartPractice } from './PartPractice';
+import { PlayerArea } from './PlayerArea';
 import { SavedVideoControls } from './SavedVideoControls';
 import { IconButton, Segments, quietIconClass } from './controls';
 import { VideoSummaryCard } from './SummaryCards';
 import { useSummary } from './useSummary';
 import { getFileUrl, useVideoLibrary } from './useVideoLibrary';
-import { useVideoPlayer, type VideoPlayer } from './useVideoPlayer';
+import type { VideoPlayer } from './useVideoPlayer';
 
 const TABS = [
   { id: 'watch', label: 'Xem' },
@@ -35,8 +36,11 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]['id'];
 
-const RATES = [0.75, 1, 1.25].map((rate) => ({ id: rate, label: `${String(rate).replace('.', ',')}x` }));
-const SAVE_EVERY_MS = 5000;
+const PROBLEMS = {
+  blocked: 'Chủ video không cho phát trên trang khác. Bạn có thể tải video về máy, hoặc mở trên YouTube.',
+  missing: 'Không phát được video này. Có thể nó đã bị gỡ hoặc ở chế độ riêng tư.',
+  offline: 'Chưa kết nối được YouTube. Khi không có mạng, chỉ xem được video đã tải về máy.',
+};
 const NO_LINES: VideoTranscript['lines'] = [];
 /** Gemini's times are off by up to a second. Hearing a neighbouring word beats losing one. */
 const AI_PAD_SECONDS = 0.4;
@@ -159,10 +163,14 @@ function Study({ videoId, linkedTime }: { videoId: string; linkedTime: number })
       {controls.library || libraryLate ? (
         <PlayerArea
           videoId={videoId}
-          url={savedUrl}
-          soundOnly={listening && isSaved}
-          title={title}
-          author={transcript?.author || record?.author || ''}
+          source={savedUrl ? { url: savedUrl, soundOnly: listening } : null}
+          info={{
+            title,
+            author: transcript?.author || record?.author || '',
+            artwork: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+          }}
+          problems={PROBLEMS}
+          link={{ href: `https://www.youtube.com/watch?v=${videoId}`, label: 'Mở trên YouTube' }}
           startAt={startAt}
           pad={transcript?.source === 'ai' ? AI_PAD_SECONDS : 0}
           onTime={rememberTime}
@@ -252,98 +260,6 @@ function Study({ videoId, linkedTime }: { videoId: string; linkedTime: number })
       ) : (
         <div className="aspect-video max-w-3xl rounded-2xl bg-slate-900" aria-busy="true" />
       )}
-    </div>
-  );
-}
-
-const PROBLEMS = {
-  blocked: 'Chủ video không cho phát trên trang khác. Bạn có thể tải video về máy, hoặc mở trên YouTube.',
-  missing: 'Không phát được video này. Có thể nó đã bị gỡ hoặc ở chế độ riêng tư.',
-  offline: 'Chưa kết nối được YouTube. Khi không có mạng, chỉ xem được video đã tải về máy.',
-};
-
-function PlayerArea({
-  videoId,
-  url,
-  soundOnly,
-  title,
-  author,
-  startAt,
-  pad,
-  onTime,
-  actions,
-  error,
-  children,
-}: {
-  videoId: string;
-  url: string | null;
-  soundOnly: boolean;
-  title: string;
-  author: string;
-  startAt: number;
-  pad: number;
-  onTime: (time: number) => void;
-  /** Shown at the end of the bar under the video. */
-  actions: React.ReactNode;
-  error: string | null;
-  /** `below` is the place under the video, for controls that belong next to it. */
-  children: (player: VideoPlayer, below: HTMLElement | null) => React.ReactNode;
-}) {
-  const { hostRef, player } = useVideoPlayer(
-    videoId,
-    url ? { url, soundOnly } : null,
-    startAt,
-    { title, author, artwork: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` },
-    pad
-  );
-  const [below, setBelow] = useState<HTMLElement | null>(null);
-  const onTimeRef = useRef(onTime);
-  useEffect(() => {
-    onTimeRef.current = onTime;
-  });
-
-  const { playing, getPosition } = player;
-  useEffect(() => {
-    if (!playing) return;
-    const save = () => onTimeRef.current(getPosition());
-    const timer = setInterval(save, SAVE_EVERY_MS);
-    return () => {
-      clearInterval(timer);
-      save();
-    };
-  }, [playing, getPosition]);
-
-  return (
-    // Without the list of sentences there is one column, as wide as the window's height allows with the controls in sight.
-    <div className="group/study grid items-start gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:has-[[data-list-hidden]]:mx-auto lg:has-[[data-list-hidden]]:max-w-[max(48rem,calc((100dvh-20rem)*16/9))] lg:has-[[data-list-hidden]]:grid-cols-1">
-      <div className="space-y-2 lg:sticky lg:top-20 lg:group-has-[[data-list-hidden]]/study:static">
-        <div ref={hostRef} className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black [&_iframe]:h-full [&_iframe]:w-full" />
-        {player.problem && (
-          <p role="alert" className="text-sm leading-relaxed text-rose-400">
-            {PROBLEMS[player.problem]}{' '}
-            <a href={`https://www.youtube.com/watch?v=${videoId}`} target="_blank" rel="noreferrer" className="font-medium underline">
-              Mở trên YouTube
-            </a>
-          </p>
-        )}
-        <div ref={setBelow} className="empty:hidden" />
-        <div className="flex flex-wrap items-center gap-1">
-          <Segments label="Tốc độ" options={RATES} value={player.rate} onChange={player.setRate} />
-          <IconButton
-            label="Lặp lại video"
-            hint="hết video thì phát lại từ đầu"
-            aria-pressed={player.repeat}
-            on={player.repeat}
-            onClick={() => player.setRepeat(!player.repeat)}
-            className="ml-1"
-          >
-            <Repeat aria-hidden="true" className="h-4 w-4" />
-          </IconButton>
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-1">{actions}</div>
-        </div>
-        {error && <p role="alert" className="text-sm text-rose-400">{error}</p>}
-      </div>
-      {children(player, below)}
     </div>
   );
 }

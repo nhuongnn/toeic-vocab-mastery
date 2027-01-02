@@ -7,6 +7,7 @@ import type { VideoNote } from '@/types/dev-english';
 import { useDevEnglishProgress } from '@/hooks/useDevEnglishProgress';
 import { useSpeech } from '@/hooks/useSpeech';
 import { cardId, getItemStatus, introduceItem } from '@/lib/dev-english/progress';
+import { getListenHref, isEpisodeId } from '@/lib/dev-english/podcast/episodes';
 import { deleteNote } from '@/lib/dev-english/video/notes';
 import { splitExample } from '@/lib/dev-english/text';
 import { formatTime } from '@/lib/dev-english/video/youtube';
@@ -49,7 +50,7 @@ export function NoteList({ notes, onPlay }: Props) {
             <div className="flex flex-wrap items-center gap-2">
               {onPlay ? (
                 <SecondaryButton onClick={() => onPlay(note)}>
-                  <Volume2 className="h-4 w-4" /> Nghe trong video
+                  <Volume2 className="h-4 w-4" /> Nghe câu gốc
                 </SecondaryButton>
               ) : (
                 <>
@@ -57,10 +58,10 @@ export function NoteList({ notes, onPlay }: Props) {
                     <Volume2 className="h-4 w-4" /> Giọng máy
                   </SecondaryButton>
                   <Link
-                    href={`/dev-english/videos/watch?v=${note.videoId}&t=${Math.floor(note.start)}`}
+                    href={isEpisodeId(note.videoId) ? getListenHref(note.videoId, note.start) : `/dev-english/videos/watch?v=${note.videoId}&t=${Math.floor(note.start)}`}
                     className="px-2 py-2 text-sm font-medium text-indigo-400 underline"
                   >
-                    {note.videoTitle || 'Mở video'}, {formatTime(note.start)}
+                    {note.videoTitle || 'Mở câu gốc'}, {formatTime(note.start)}
                   </Link>
                 </>
               )}

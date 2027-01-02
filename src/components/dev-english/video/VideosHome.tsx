@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, Plus, Trash2, X } from 'lucide-react';
@@ -9,50 +9,24 @@ import { videoChannels } from '@/data/dev-english/video-channels';
 import { useDevEnglishProgress } from '@/hooks/useDevEnglishProgress';
 import { useMounted } from '@/hooks/useMounted';
 import { MAX_ADDED_CHANNELS, VIDEOS_PER_PAGE, addChannel, listChannels, removeChannel } from '@/lib/dev-english/video/channels';
+import { forgetRecord } from '@/lib/dev-english/video/notes';
 import { removeStoredSummary } from '@/lib/dev-english/video/summary-store';
 import { removeTranscript } from '@/lib/dev-english/video/transcript-store';
 import { formatTime, parseVideoId } from '@/lib/dev-english/video/youtube';
 import { Pager } from '../Pager';
 import { SectionBar } from '../SectionBar';
+import { TabList, getPanelProps } from '../TabList';
 import { PrimaryButton, SecondaryButton, inputClass } from '../ui';
+import { usePage, useRows } from '../usePaging';
 import { CaptionMark, useCaptionSources } from './CaptionMark';
 import { LearningButton } from './LearningButton';
 import { SavedVideoControls } from './SavedVideoControls';
 import { Chip, IconButton, SmallButton } from './controls';
 import { useVideoLibrary } from './useVideoLibrary';
 
-/** Videos on one page of the lists without pictures. */
-const ROWS_PER_PAGE = 10;
 /** Captions are looked up for this many of the latest videos. */
 const MAX_MARKED = 200;
 const LINK = 'text-base font-semibold text-slate-100 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500';
-
-/** The page each list was on, kept until the page is reloaded, so coming back from a video shows the same one. */
-const lastPages: Record<string, number> = {};
-
-/** `list` names the list in lastPages. `topRef` goes on the element to scroll to when the page is turned. */
-function usePage(list: string) {
-  const [page, setPage] = useState(lastPages[list] ?? 1);
-  const topRef = useRef<HTMLDivElement>(null);
-  const turnTo = (next: number) => {
-    lastPages[list] = next;
-    setPage(next);
-    topRef.current?.scrollIntoView({ block: 'start' });
-  };
-  return { page, turnTo, topRef };
-}
-
-/** The same for a list that is here as a whole. */
-function useRows<T>(list: string, all: T[]) {
-  const { page: asked, turnTo, topRef } = usePage(list);
-  // Removing a video can empty the last page.
-  const page = Math.min(asked, Math.max(1, Math.ceil(all.length / ROWS_PER_PAGE)));
-  return {
-    rows: all.slice((page - 1) * ROWS_PER_PAGE, page * ROWS_PER_PAGE),
-    topRef,
-    pager: <Pager page={page} total={all.length} perPage={ROWS_PER_PAGE} onChange={turnTo} />,
-  };
-}
 
 export function VideosHome() {
   const mounted = useMounted();
@@ -156,47 +130,15 @@ function VideoTabs() {
   const hasSaved = controls.library ? controls.library.enabled : chosen === 'saved';
   const tabs = TABS.filter(({ id }) => id !== 'saved' || hasSaved);
   const active = tabs.some(({ id }) => id === chosen) ? chosen : TABS[0].id;
-  const buttons = useRef<Partial<Record<TabId, HTMLButtonElement | null>>>({});
-
   useEffect(() => {
     lastTab = active;
   }, [active]);
-  const onKeyDown = (event: React.KeyboardEvent) => {
-    const at = tabs.findIndex(({ id }) => id === active);
-    const next = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1 }[event.key];
-    if (next === undefined) return;
-    event.preventDefault();
-    const { id } = tabs[(next + tabs.length) % tabs.length];
-    setChosen(id);
-    buttons.current[id]?.focus();
-  };
   // Hidden panels stay in the page, so the chosen channel and its videos are still there on return.
-  const panel = (id: TabId) => ({ role: 'tabpanel', id: `videos-panel-${id}`, 'aria-labelledby': `videos-tab-${id}`, hidden: id !== active });
+  const panel = (id: TabId) => getPanelProps('videos', id, active);
 
   return (
     <div className="space-y-5">
-      <div role="tablist" aria-label="Danh sách video" onKeyDown={onKeyDown} className="flex overflow-x-auto border-b border-slate-800 sm:gap-2">
-        {tabs.map(({ id, label }) => (
-          <button
-            key={id}
-            ref={(button) => {
-              buttons.current[id] = button;
-            }}
-            type="button"
-            role="tab"
-            id={`videos-tab-${id}`}
-            aria-selected={id === active}
-            aria-controls={`videos-panel-${id}`}
-            tabIndex={id === active ? 0 : -1}
-            onClick={() => setChosen(id)}
-            className={`h-11 shrink-0 grow whitespace-nowrap border-b-2 px-1 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-500 sm:grow-0 sm:px-3 sm:text-sm ${
-              id === active ? 'border-indigo-500 text-indigo-400' : 'border-transparent text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <TabList name="videos" label="Danh sách video" tabs={tabs} active={active} onChange={setChosen} />
       <div {...panel('latest')}>
         <Latest />
       </div>
@@ -238,11 +180,7 @@ function VideoList({
   const { update } = useDevEnglishProgress();
   const { rows, topRef, pager } = useRows(list, videos);
   const forget = (id: string) => {
-    update((current) => {
-      const rest = { ...current.videos };
-      delete rest[id];
-      return { ...current, videos: rest, updatedAt: new Date().toISOString() };
-    });
+    update((current) => forgetRecord(current, id));
     void removeTranscript(id);
     removeStoredSummary(id);
   };

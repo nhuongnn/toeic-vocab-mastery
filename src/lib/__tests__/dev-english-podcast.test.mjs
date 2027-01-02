@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { podcastShows } from '../../data/dev-english/podcasts.ts';
 import { pickEpisodes } from '../dev-english/podcast/caption-job.ts';
 import { findShow, getListenHref, getPlayedUrl, getSoundFile, isEpisodeId, parseEpisodeLink, parseEpisodes, searchEpisodes } from '../dev-english/podcast/episodes.ts';
+import { fillGap, findGaps } from '../dev-english/podcast/gaps.ts';
 import { isConstant, readFormat, readFrames } from '../dev-english/podcast/mp3.ts';
 import { buildMp4Header, readRange } from '../dev-english/podcast/mp4.ts';
 import { isStuck, keepWhole, toCues, transcribePart } from '../dev-english/podcast/transcribe.ts';
@@ -295,5 +296,34 @@ describe('Dev English podcasts: sound that jumps to the right moment', () => {
     assert.ok(isConstant(frame('Info')));
     assert.ok(!isConstant(frame('Xing')));
     assert.deepStrictEqual(readFormat(frame('Xing'), 0), { rate: 48_000, samples: 1152, channels: 1 });
+  });
+});
+
+describe('Dev English podcasts: speech that Whisper skipped', () => {
+  const say = (text, start, step = 0.4) => text.split(' ').map((word, at) => ({ text: word, start: start + at * step, end: start + (at + 1) * step }));
+  const join = (words) => words.map(({ text }) => text).join(' ');
+  const lost = 'Thank you for this podcast. I am a staff engineer and I have been very happy until now.';
+
+  it('finds long times without words, also at both ends', () => {
+    const words = [...say('one two', 6), ...say('three four', 30)];
+    assert.deepStrictEqual(findGaps(words, 60, 3).map(({ from, to }) => [Math.round(from), Math.round(to)]), [[0, 6], [7, 30], [31, 60]]);
+    assert.deepStrictEqual(findGaps(words, 60, 1).map(({ from }) => Math.round(from)), [31]);
+    assert.deepStrictEqual(findGaps(say('one two', 0), 3, 3), []);
+  });
+
+  it('puts them back without saying anything twice', () => {
+    // "Got it." was said before the lost words, but Whisper gave it a time behind them.
+    const words = [...say('This comes from Justin.', 10), ...say('Got it. A recent change moved this.', 30)];
+    const heard = [...say('from Justin.', 10.8), ...say(`Got it. ${lost}`, 12, 0.8), ...say('A recent change moved', 30.6)];
+    const filled = fillGap(words, heard, { from: 11.6, to: 30 });
+    assert.strictEqual(join(filled), `This comes from Justin. Got it. ${lost} A recent change moved this.`);
+    filled.slice(1).forEach((word, at) => assert.ok(word.start >= filled[at].start));
+  });
+
+  it('keeps what is there when the gap is music, and fills an end', () => {
+    const words = [...say('This is the news.', 10), ...say('Welcome back to it.', 30)];
+    assert.strictEqual(fillGap(words, say('Thank you.', 15), { from: 11.6, to: 30 }), words);
+    assert.strictEqual(fillGap(words, [], { from: 11.6, to: 30 }), words);
+    assert.strictEqual(join(fillGap(words, say(lost, 32, 0.8), { from: 31.6, to: 48 })), `This is the news. Welcome back to it. ${lost}`);
   });
 });

@@ -1,4 +1,5 @@
 import type { Cue } from '../video/transcript';
+import { fillGap, findGaps } from './gaps';
 import { readFrames, type Frame } from './mp3';
 
 /** Whisper on Cloudflare writes down a few minutes of an episode and gives the time of every word. */
@@ -10,7 +11,13 @@ export const PART_SECONDS = 180;
 const MAX_BYTES = 11 * 1024 * 1024;
 const READ_AGAIN_BYTES = 1024 * 1024;
 const SOUND_TIMEOUT_MS = 40_000;
-const WHISPER_TIMEOUT_MS = 65_000;
+const WHISPER_TIMEOUT_MS = 60_000;
+/** For a stretch of less than a minute, which takes 2 or 3 seconds. */
+const GAP_TIMEOUT_MS = 15_000;
+const MAX_GAPS = 3;
+/** Heard along with a gap, to find the place where the words go on. */
+const GAP_LEAD_SECONDS = 1;
+const GAP_TAIL_SECONDS = 8;
 /** The next part starts a little before its first sentence: a decoder needs a few frames to get going. */
 const LEAD_SECONDS = 0.2;
 
@@ -102,14 +109,14 @@ export function isStuck(segments: Segment[]): boolean {
 /** A prompt with names, capitals and punctuation makes Whisper write in the same way. Without it, whole minutes come without any. */
 const buildPrompt = (about: string) => `${about.replace(/[.?!\s]*$/, '.')} Hello, everyone, and welcome to the show! Today, we have a few things to talk about. Let's get started, shall we?`;
 
-async function askWhisper(sound: string, about: string, remember: boolean): Promise<Segment[]> {
+async function askWhisper(sound: string, about: string, remember: boolean, timeout = WHISPER_TIMEOUT_MS): Promise<Segment[]> {
   const account = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
   const token = process.env.CLOUDFLARE_API_TOKEN?.trim();
   const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/${MODEL}`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ audio: sound, language: 'en', initial_prompt: buildPrompt(about), condition_on_previous_text: remember }),
-    signal: AbortSignal.timeout(WHISPER_TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeout),
   });
   if (res.status === 429) throw new QuotaError('the daily share of Workers AI is used up');
   const body = (await res.json().catch(() => null)) as { success?: boolean; result?: { segments?: Segment[] }; errors?: unknown } | null;
@@ -122,6 +129,24 @@ async function writeDown(sound: Uint8Array, about: string): Promise<Segment[]> {
   const audio = Buffer.from(sound).toString('base64');
   const segments = await askWhisper(audio, about, true);
   return isStuck(segments) ? askWhisper(audio, about, false) : segments;
+}
+
+/** Listens again where Whisper wrote nothing for a while. A failure leaves the words as they are. */
+async function hearGaps(words: Cue[], until: number, bytes: Uint8Array, frames: Frame[], about: string): Promise<Cue[]> {
+  const gaps = findGaps(words, until, MAX_GAPS);
+  const answers = await Promise.allSettled(
+    gaps.map(async ({ from, to }) => {
+      const inside = frames.filter(({ time }) => time >= from - GAP_LEAD_SECONDS && time < to + GAP_TAIL_SECONDS);
+      const sound = Buffer.from(bytes.slice(inside[0].from, inside.at(-1)!.to)).toString('base64');
+      const segments = await askWhisper(sound, about, true, GAP_TIMEOUT_MS);
+      return isStuck(segments) ? [] : toCues(segments, inside[0].time);
+    })
+  );
+  return answers.reduce((all, answer, at) => {
+    if (answer.status === 'fulfilled') return fillGap(all, answer.value, gaps[at]);
+    console.warn('[Dev English] Cannot hear a gap again:', answer.reason);
+    return all;
+  }, words);
 }
 
 export interface Place {
@@ -142,9 +167,10 @@ export async function transcribePart(url: string, { byte, time }: Place, about: 
   const seconds = last.time + last.seconds;
   const segments = await writeDown(bytes.slice(frames[0].from, last.to), about);
   const { kept, next } = keepWhole(segments, seconds, isEnd);
+  const words = await hearGaps(toCues(kept, 0), Math.min(next, seconds), bytes, frames, about);
   const frame = frames.findLast((entry) => entry.time <= next && next < seconds);
   return {
-    cues: toCues(kept, time),
+    cues: words.map((word) => ({ ...word, start: word.start + time, end: word.end + time })),
     next: { byte: byte + (frame ? frame.from : last.to), time: time + (frame ? frame.time : seconds) },
     done: isEnd,
   };

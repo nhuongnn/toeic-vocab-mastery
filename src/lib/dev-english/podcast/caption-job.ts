@@ -14,7 +14,7 @@ const SHOWS = ['softskills', 'news'];
 /** Seconds of sound per night. The free share of Workers AI is enough for about 210 minutes a day, and pictures and chat need it too. */
 export const NIGHTLY_SECONDS = 90 * 60;
 const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
-/** Parts may start until here. The slowest one takes 170 seconds and the route ends at 300. */
+/** Parts may start until here. The slowest one takes 175 seconds and the route ends at 300. */
 const WORK_MS = 120_000;
 
 /** Unfinished episodes first, then those of the last 30 days, newest first. */
